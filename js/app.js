@@ -423,6 +423,20 @@
   }
 
   function exportBackup() {
+    if (H?.exportBackup) {
+      UI.openModal({
+        title: "Save Hunter Backup?",
+        body: `<p>This JSON file includes your progress, training, body records and imported Apple Health data. Anyone with access to the file can read it.</p>
+               <p>Choose a private folder in Google Drive or save on this iPhone.</p>`,
+        actions: [
+          { label: "CANCEL" },
+          { label: "CHOOSE FOLDER", kind: "primary", onClick: () => {
+            H.exportBackup(JSON.stringify({ app: "ARISE", version: state.version, exportedAt: new Date().toISOString(), state }));
+          } }
+        ]
+      });
+      return;
+    }
     if (!Object.keys(state.days).length) {
       UI.toast("warn", "NOTHING TO EXPORT", "Sync an archive before creating a backup.");
       return;
@@ -464,11 +478,10 @@
       }
       const restored = D.normalizeState(next);
       const dayCount = Object.keys(restored.days).length;
-      const logCount = restored.training && Array.isArray(restored.training.logs) ? restored.training.logs.length : 0;
       UI.openModal({
         title: "Restore Hunter Archive?",
         body: `<p>This replaces the current archive with <strong>${dayCount} days</strong> of metrics,
-               <strong>${logCount}</strong> logged sets and all Body Log records from the backup.</p>
+               training progress and Body Log records from the backup.</p>
                <p>Your current local data will be overwritten. Export a backup first if you need to keep it.</p>`,
         actions: [
           { label: "CANCEL" },
@@ -476,8 +489,12 @@
             label: "RESTORE ARCHIVE",
             kind: "danger",
             onClick: () => {
+              const previous = state;
               state = restored;
-              persist("local", "health");
+              if (!persist("local", "health")) {
+                state = previous;
+                return;
+              }
               UI.render(state);
               UI.setView("status");
               UI.toast("success", "ARCHIVE RESTORED", dayCount + " days recovered from the backup.");

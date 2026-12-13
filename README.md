@@ -20,6 +20,15 @@ The native app reads up to 40 days on demand. It keeps a protected state file lo
 bundle Firebase, a cloud login, or remote scripts. Re-sign with the same app identifier to preserve
 local data. Deleting the app removes its local archive.
 
+## Google Drive backup and restore on iPhone
+
+Sign in to the Google Drive app. In Files → Browse → … → Edit, enable Drive.
+In ARISE → Data Link → Sync History, choose **Save Backup → Choose Folder** and select
+a private Drive folder. This is a manual, readable JSON export including imported health
+records and personal progress. Check the file in Drive before removing the app.
+To recover it, choose **Restore Backup**, browse to Drive, select the JSON and confirm
+replacement. This only replaces ARISE data; it does not write to Apple Health.
+
 ## Browser preview
 
 Open `index.html` and choose **Load Demo** or restore an ARISE JSON backup under **Data Link**.

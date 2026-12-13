@@ -59,7 +59,48 @@ struct AriseWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate {
+        private weak var backupView: WKWebView?
+        private var backupFile: URL?
+
+        private func exportBackup(_ json: String, from view: WKWebView) {
+            guard backupFile == nil else { return }
+            backupView = view
+            guard let host = view.window?.rootViewController, host.presentedViewController == nil else {
+                finishBackup("failed")
+                return
+            }
+            let file = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ARISE-\(Int(Date().timeIntervalSince1970)).json")
+            backupFile = file
+            do {
+                try Data(json.utf8).write(to: file, options: [.atomic, .completeFileProtection])
+                let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+                picker.delegate = self
+                host.present(picker, animated: true)
+            } catch {
+                finishBackup("failed")
+            }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            finishBackup("cancelled")
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            finishBackup(urls.isEmpty ? "failed" : "saved")
+        }
+
+        private func finishBackup(_ result: String) {
+            if let file = backupFile { try? FileManager.default.removeItem(at: file) }
+            backupFile = nil
+            backupView?.callAsyncJavaScript(
+                "window.dispatchEvent(new CustomEvent('arise:backup', {detail: result}))",
+                arguments: ["result": result], in: nil, in: .page, completionHandler: nil
+            )
+            backupView = nil
+        }
+
         private func isDashboard(_ url: URL?) -> Bool {
             guard let url = url, url.isFileURL,
                   let root = Bundle.main.url(forResource: "Web", withExtension: nil) else { return false }
@@ -86,6 +127,10 @@ struct AriseWebView: UIViewRepresentable {
                 HealthKitManager.shared.requestAuthorizationAndSync()
             case "state":
                 if let json = body["data"] as? String { StateStore.save(json) }
+            case "exportBackup":
+                if let json = body["data"] as? String, let view = message.webView {
+                    exportBackup(json, from: view)
+                }
             default:
                 break
             }

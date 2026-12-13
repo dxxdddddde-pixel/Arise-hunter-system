@@ -25,7 +25,7 @@
     $("#healthChip").classList.toggle("is-live", !!lastSyncAt && !error);
     $("#healthLastSyncText").textContent = lastSyncAt ? SystemData.fmtDateTime(lastSyncAt) : "NEVER";
     $("#healthNote").textContent = error || message ||
-      "Read up to 40 days of Apple Health data, including workouts from your paired Apple Watch. Choose which categories to share. Data stays on this iPhone.";
+      "Read up to 40 days of Apple Health data, including workouts from your paired Apple Watch. Data stays on this iPhone unless you export a backup.";
     $("#healthLiveBtn").textContent = syncing ? "READING…" : lastSyncAt ? "SYNC APPLE HEALTH" : "CONNECT APPLE HEALTH";
     $("#emptySync").textContent = "CONNECT APPLE HEALTH";
     for (const selector of ["#healthLiveBtn", "#syncBtn", "#emptySync"]) {
@@ -45,6 +45,16 @@
   function mount(context) {
     ctx = context;
     $(".health-panel").hidden = false;
+    $("#exportData").textContent = "SAVE BACKUP";
+    $("#importBackup").textContent = "RESTORE BACKUP";
+    const note = document.createElement("p");
+    note.className = "cloud-note";
+    note.textContent = "Google Drive: sign in to the Drive app and enable Drive in Files → Browse → … → Edit. Choose Drive when saving or restoring a backup.";
+    $("#importHistory").after(note);
+    window.addEventListener("arise:backup", ({ detail }) => {
+      if (detail === "saved") SystemUI.toast("success", "BACKUP SAVED", "Check that the file has finished uploading in Drive before deleting ARISE.");
+      if (detail === "failed") SystemUI.toast("error", "EXPORT FAILED", "Try saving again from Data Link.");
+    });
     $("#healthLiveBtn").addEventListener("click", enableLiveSync);
     $(".note-panel p:last-child").textContent =
       "Wait for your watch to sync with the Health app, then tap Sync. To change access, open Health → profile → Apps and Services → ARISE. Turning off access does not delete previously imported data.";
@@ -74,5 +84,9 @@
     bridge?.postMessage({ type: "state", data });
   }
 
-  window.SystemHealth = { apple: true, mount, enableLiveSync, status, render, saveNative };
+  function exportBackup(data) {
+    bridge.postMessage({ type: "exportBackup", data });
+  }
+
+  window.SystemHealth = { apple: true, mount, enableLiveSync, status, render, saveNative, exportBackup };
 })();
