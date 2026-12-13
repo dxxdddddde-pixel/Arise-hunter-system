@@ -20,6 +20,21 @@ The native app reads up to 40 days on demand. It keeps a protected state file lo
 bundle Firebase, a cloud login, or remote scripts. Re-sign with the same app identifier to preserve
 local data. Deleting the app removes its local archive.
 
+## Hydration and Watch setup
+
+On iPhone open **More → Hydration → Enable Water Logging**, and allow reading and
+writing Water. Each serving or custom entry saves one dietary water sample in Apple
+Health. Daily totals include other apps, reset at local midnight, and use a 2,500 mL
+display target. The iOS 17+ interactive widget logs 250 mL in the small size or
+150/250/500 mL in medium. On iOS 16 tap through to ARISE. Water history lives in
+Apple Health and is not duplicated when you restore an ARISE backup.
+
+To install the watchOS companion, the Watch itself must be registered on the same
+development team as the iPhone. Sign all three targets with HealthKit enabled.
+If **Data Link → Watch Install Check** reports only the phone is provisioned,
+select the paired Watch as the ARISEWatch destination in Xcode, enable automatic
+signing and run the Watch target. Enable Developer Mode on the Watch if requested.
+
 ## Google Drive backup and restore on iPhone
 
 ### Automatic backup
@@ -167,9 +182,16 @@ Scores are heuristics meant for motivation and trend-spotting, not medical diagn
 
 | Score | Range | Inputs |
 | --- | --- | --- |
-| **Recovery** | 0–100 | HRV and resting heart rate vs. your own 28-day baseline (when granted), last night's sleep, respiratory rate, body-temperature deviation |
-| **Strain** | 0–21 | Active energy, exercise minutes, workout duration and workout intensity |
-| **Sleep** | 0–100 | Total sleep, awake time, deep-sleep share, REM share |
+| **Recovery** | 1–100% | Sleep plus HRV, resting heart rate, respiratory rate, wrist temperature and oxygen saturation vs. up to 28 preceding recorded days |
+| **Strain** | 0% and up | Logarithmic load from five-minute heart rate buckets, motion and workout estimates; may exceed 100% |
+| **Sleep** | 0–100% | Sleep duration vs. eight hours, deep and REM time, efficiency, interruptions and heart rate dip |
+
+These are ARISE's own weights and estimates based on public descriptions of
+[strain](https://www.bevel.health/blog/what-is-strain-score),
+[recovery](https://www.bevel.health/blog/what-is-recovery-score) and
+[sleep](https://www.bevel.health/blog/what-is-sleep-score). They do not reproduce
+Bevel's private formulas. Missing measurements reduce the evidence available;
+sync again after updating to collect the new inputs.
 
 The **Vitals** panel shows HRV, resting HR, sleep, active energy, steps, exercise, respiratory rate and
 VO₂ max for the selected day. A 35-day movement heatmap and plain-language insights sit below.
@@ -296,7 +318,7 @@ are included in JSON backups.
    Each sync reads up to 40 days of activity, sleep, workouts and available vitals. Confirm
    replacement when an archive already exists. A failed or empty read keeps the previous archive.
 4. After a Watch workout appears in the iPhone Health app, tap **Sync** again. This is an on-demand
-   HealthKit read, not a watchOS app or a real-time sensor stream. The iPhone archive is separate
+   HealthKit read. The bundled Watch app also reads HealthKit directly. The iPhone archive is separate
    from browser storage. To adjust read permissions, open Health → profile → Apps and Services → ARISE.
 
 ---
