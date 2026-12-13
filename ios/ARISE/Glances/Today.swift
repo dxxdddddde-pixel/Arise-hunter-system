@@ -1,6 +1,15 @@
 import HealthKit
 import SwiftUI
 
+enum HunterTheme {
+    static let cyan = Color(red: 0.34, green: 0.90, blue: 1)
+    static let blue = Color(red: 0.25, green: 0.55, blue: 1)
+    static let violet = Color(red: 0.64, green: 0.52, blue: 1)
+    static let ice = Color(red: 0.75, green: 0.89, blue: 1)
+    static let panel = LinearGradient(colors: [Color(red: 0.04, green: 0.13, blue: 0.24),
+        Color(red: 0.016, green: 0.024, blue: 0.051)], startPoint: .topLeading, endPoint: .bottomTrailing)
+}
+
 enum Metric: String, CaseIterable {
     case steps = "Steps", move = "Active", exercise = "Exercise", sleep = "Sleep"
     case water = "Water", calories = "Food", protein = "Protein", carbs = "Carbs", fat = "Fat"
@@ -21,15 +30,15 @@ enum Metric: String, CaseIterable {
 
     var style: (icon: String, tint: Color, unit: String) {
         switch self {
-        case .steps: return ("figure.walk", .cyan, "")
-        case .move: return ("flame.fill", .orange, "kcal")
-        case .exercise: return ("figure.run", .mint, "min")
-        case .sleep: return ("moon.stars.fill", .indigo, "h")
-        case .water: return ("drop.fill", .cyan, "mL")
-        case .calories: return ("fork.knife", .orange, "kcal")
-        case .protein: return ("p.circle.fill", .mint, "g")
-        case .carbs: return ("c.circle.fill", .yellow, "g")
-        case .fat: return ("f.circle.fill", .pink, "g")
+        case .steps: return ("figure.walk", HunterTheme.cyan, "")
+        case .move: return ("flame.fill", HunterTheme.blue, "kcal")
+        case .exercise: return ("figure.run", HunterTheme.violet, "min")
+        case .sleep: return ("moon.stars.fill", HunterTheme.violet, "h")
+        case .water: return ("drop.fill", HunterTheme.cyan, "mL")
+        case .calories: return ("fork.knife", HunterTheme.ice, "kcal")
+        case .protein: return ("p.circle.fill", HunterTheme.cyan, "g")
+        case .carbs: return ("c.circle.fill", HunterTheme.blue, "g")
+        case .fat: return ("f.circle.fill", HunterTheme.violet, "g")
         }
     }
 }
@@ -37,6 +46,7 @@ enum Metric: String, CaseIterable {
 struct Today {
     var date = Date()
     var values: [Metric: Double] = [:]
+    var percentages: [String: Int] = [:]
     static let navy = Color(red: 0.025, green: 0.067, blue: 0.14)
 
     func text(_ metric: Metric) -> String {

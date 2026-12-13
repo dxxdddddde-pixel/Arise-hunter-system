@@ -37,6 +37,7 @@ WATCH="$APP/Watch/ARISEWatch.app"
 WIDGETS="$APP/PlugIns/ARISEWidgets.appex"
 test -x "$WATCH/ARISEWatch"
 test -x "$WIDGETS/ARISEWidgets"
+test -s "$WIDGETS/data.js"
 test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$WATCH/Info.plist")" = "com.arise.hunter.system"
 test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$WIDGETS/Info.plist")" = "com.apple.widgetkit-extension"
 for target in "$WATCH" "$WIDGETS" "$APP"; do

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B10000000000000000000008 = {isa = PBXBuildFile; fileRef = A10000000000000000000012; };
+		B10000000000000000000009 = {isa = PBXBuildFile; fileRef = B2000000000000000000000B; };
 		B10000000000000000000001 = {isa = PBXBuildFile; fileRef = B20000000000000000000001; };
 		B10000000000000000000002 = {isa = PBXBuildFile; fileRef = B20000000000000000000002; };
 		B10000000000000000000003 = {isa = PBXBuildFile; fileRef = B20000000000000000000001; };
@@ -22,6 +24,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		B2000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = text; name = data.js; path = "../../js/data.js"; sourceTree = SOURCE_ROOT; };
 		B20000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Today.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets.swift; sourceTree = "<group>"; };
 		B20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watch.swift; sourceTree = "<group>"; };
@@ -57,7 +60,7 @@
 			isa = PBXGroup;
 			path = Glances;
 			sourceTree = "<group>";
-			children = (B20000000000000000000001, B20000000000000000000002, B20000000000000000000003,
+			children = (B2000000000000000000000B, B20000000000000000000001, B20000000000000000000002, B20000000000000000000003,
 				B20000000000000000000004, B20000000000000000000007, B20000000000000000000008,
 				B20000000000000000000009, B2000000000000000000000A, );
 		};
@@ -135,7 +138,7 @@
 			productType = "com.apple.product-type.app-extension";
 			productReference = B20000000000000000000005;
 			buildConfigurationList = B70000000000000000000001;
-			buildPhases = (B80000000000000000000001, );
+			buildPhases = (B80000000000000000000001, B80000000000000000000004, );
 			buildRules = ();
 			dependencies = ();
 		};
@@ -207,6 +210,7 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		B80000000000000000000004 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000009, ); runOnlyForDeploymentPostprocessing = 0; };
 		B80000000000000000000003 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000005, ); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000009 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -235,7 +239,7 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		B80000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000001, B10000000000000000000002, ); runOnlyForDeploymentPostprocessing = 0; };
+		B80000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000001, B10000000000000000000002, B10000000000000000000008, ); runOnlyForDeploymentPostprocessing = 0; };
 		B80000000000000000000002 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000003, B10000000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;

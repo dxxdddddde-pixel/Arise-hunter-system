@@ -131,6 +131,14 @@
     $("#healthLiveBtn").addEventListener("click", enableLiveSync);
     $(".note-panel p:last-child").textContent =
       "Wait for your watch to sync with the Health app, then tap Sync. To change access, open Health → profile → Apps and Services → ARISE. Turning off access does not delete previously imported data.";
+    const check = document.createElement("p");
+    check.id = "watchCheck";
+    check.className = "cloud-note";
+    check.setAttribute("aria-live", "polite");
+    const heading = document.createElement("p");
+    heading.className = "eyebrow";
+    heading.textContent = "WATCH INSTALL CHECK";
+    $(".health-panel").append(heading, check);
     window.addEventListener("arise:status", ({ detail }) => {
       available = detail.available;
       syncing = detail.syncing;

@@ -1148,6 +1148,7 @@
     fmtDateTime,
     fmtNum,
     recoveryForDay,
+    strainForDay,
     sleepForDay,
     TABLES: { RANKS, SHADOWS, METRIC_LABELS }
   };

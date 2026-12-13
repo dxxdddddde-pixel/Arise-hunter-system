@@ -1,7 +1,9 @@
 import Foundation
 import HealthKit
+#if !ARISE_WIDGET
 import WebKit
 import WidgetKit
+#endif
 
 /* Reads the last 40 days from HealthKit, shapes them into the same snapshot the
    web dashboard already understands, and pushes it through the WKWebView bridge. */
@@ -9,8 +11,10 @@ final class HealthKitManager {
     static let shared = HealthKitManager()
 
     private let store = HKHealthStore()
+#if !ARISE_WIDGET
     private weak var webView: WKWebView?
     private var isSyncing = false
+#endif
 
     private let dayFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -25,6 +29,7 @@ final class HealthKitManager {
         return formatter
     }()
 
+#if !ARISE_WIDGET
     func attach(webView: WKWebView) {
         self.webView = webView
     }
@@ -113,6 +118,20 @@ final class HealthKitManager {
 
     private func sync() {
         postStatus(message: "Reading Apple Health and Apple Watch data…")
+        snapshot { [weak self] data, failed in
+            guard let self else { return }
+            self.isSyncing = false
+            guard !failed else {
+                self.postStatus(message: "Apple Health could not finish reading. Unlock your iPhone and try again. Your previous archive was kept.", failed: true)
+                return
+            }
+            self.postStatus()
+            self.evaluate(event: "arise:snapshot", detail: data)
+        }
+    }
+#endif
+
+    func snapshot(completion: @escaping ([String: Any], Bool) -> Void) {
 
         let calendar = Calendar.current
         let now = Date()
@@ -202,19 +221,24 @@ final class HealthKitManager {
         }
 
         cumulative(.stepCount, unit: .count(), metric: "steps")
+#if !ARISE_WIDGET
         cumulative(.basalEnergyBurned, unit: .kilocalorie(), metric: "basalEnergy")
+#endif
         cumulative(.activeEnergyBurned, unit: .kilocalorie(), metric: "activeEnergy")
         cumulative(.appleExerciseTime, unit: .minute(), metric: "exerciseMinutes")
 
         average(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), metric: "hrv")
         average(.restingHeartRate, unit: .count().unitDivided(by: .minute()), metric: "rhr")
         average(.respiratoryRate, unit: .count().unitDivided(by: .minute()), metric: "respiratory")
+        #if !ARISE_WIDGET
         let oxygenUnit = HKUnit.literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo)).unitDivided(by: .minute())
         average(.vo2Max, unit: oxygenUnit, metric: "vo2max")
+        #endif
         if #available(iOS 16.0, *) {
             average(.appleSleepingWristTemperature, unit: .degreeCelsius(), metric: "wristTemp")
         }
 
+        #if !ARISE_WIDGET
         if let heartRate = HKQuantityType.quantityType(forIdentifier: .heartRate) {
             group.enter()
             let query = HKStatisticsCollectionQuery(
@@ -239,6 +263,7 @@ final class HealthKitManager {
             store.execute(query)
         }
 
+        #endif
         if let sleepType = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {
             group.enter()
             let query = HKSampleQuery(
@@ -286,8 +311,7 @@ final class HealthKitManager {
         }
         store.execute(workoutQuery)
 
-        group.notify(queue: .main) { [weak self] in
-            guard let self = self else { return }
+        group.notify(queue: .main) {
             var dayMap: [String: [String: Any]] = [:]
             var gates: [[String: Any]] = []
             var count = 0
@@ -297,19 +321,13 @@ final class HealthKitManager {
                 count = records
             }
 
-            self.isSyncing = false
-            guard !readFailed else {
-                self.postStatus(message: "Apple Health could not finish reading. Unlock your iPhone and try again. Your previous archive was kept.", failed: true)
-                return
-            }
-            self.postStatus()
-            self.evaluate(event: "arise:snapshot", detail: [
+            completion([
                 "source": "Apple Health",
                 "filename": "healthkit-live",
                 "records": count,
                 "days": dayMap,
                 "workouts": gates
-            ])
+            ], readFailed)
         }
     }
 
