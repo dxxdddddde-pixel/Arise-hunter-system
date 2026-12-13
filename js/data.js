@@ -189,11 +189,10 @@
       bonusXp: 0,
       days: {},
       workouts: [],
-      imports: [],
       claimed: {},
       lastSync: null,
       lastImport: null,
-      goals: { steps: 10000, exercise: 30, sleep: 7.5 },
+      goals: { steps: 10000, exercise: 30, sleep: 7.5, water: 2500 },
       training: null,
       body: {
         entries: [],
@@ -225,12 +224,14 @@
     const base = defaultState();
     if (!s || typeof s !== "object") return base;
     // Retain imported metrics, but discard retired provider account settings.
-    const { health, fit, ...saved } = s;
+    const { health, fit, imports, ...saved } = s;
+    const water = s.goals?.water;
     return {
       ...base,
       ...saved,
       hunter: { ...base.hunter, ...(s.hunter || {}) },
-      goals: { ...base.goals, ...(s.goals || {}) },
+      goals: { ...base.goals, ...(s.goals || {}),
+        water: Number.isInteger(water) && water >= 100 && water <= 10000 ? water : base.goals.water },
       notifications: s.notifications !== false,
       training: s.training && typeof s.training === "object" ? s.training : null,
       body: s.body && typeof s.body === "object" ? s.body : base.body,
@@ -238,7 +239,6 @@
       cloud: s.cloud && typeof s.cloud === "object" ? { ...base.cloud, ...s.cloud } : base.cloud,
       days: s.days && typeof s.days === "object" ? s.days : {},
       workouts: Array.isArray(s.workouts) ? s.workouts : [],
-      imports: Array.isArray(s.imports) ? s.imports : [],
       claimed: s.claimed && typeof s.claimed === "object" ? s.claimed : {},
       deleted: {
         trainingLogs: s.deleted && s.deleted.trainingLogs && typeof s.deleted.trainingLogs === "object" ? s.deleted.trainingLogs : {},
@@ -942,22 +942,11 @@
 
   function applyImport(state, result) {
     const meta = result.meta;
-    const importRecord = {
-      id: uid(),
-      at: new Date().toISOString(),
-      filename: meta.filename,
-      source: meta.source,
-      days: meta.days,
-      workouts: meta.workouts,
-      records: meta.records,
-      rangeStart: meta.rangeStart,
-      rangeEnd: meta.rangeEnd
-    };
     return {
       ...state,
       days: result.days,
       workouts: result.workouts,
-      lastSync: importRecord.at,
+      lastSync: new Date().toISOString(),
       lastImport: {
         source: meta.source,
         filename: meta.filename,
@@ -967,8 +956,7 @@
         rangeStart: meta.rangeStart,
         rangeEnd: meta.rangeEnd,
         metrics: meta.metrics
-      },
-      imports: [importRecord, ...(state.imports || [])].slice(0, 12)
+      }
     };
   }
 

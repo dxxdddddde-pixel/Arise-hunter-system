@@ -449,8 +449,12 @@ a { color: var(--cyan); }
 #waterAmount { padding-left: 12px; font-size: 16px; }
 #waterMessage { margin: 14px 0; }
 #waterEntries { max-height: 360px; overflow: auto; margin: 14px 0; font: 13px var(--font-mono); color: var(--muted); }
-#waterEntries div { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #173557; }
-#waterEntries strong { color: var(--cyan); }
+#waterEntries div { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #173557; }
+#waterEntries strong { color: var(--cyan); margin-left: auto; }
+#waterEditGoal { margin-top: 10px; }
+#waterTarget { display: block; width: 100%; background: #0d213c; color: white; border: 1px solid #3977ad; border-radius: 10px; padding: 12px; font-size: 18px; margin: 12px 0; }
+#healthAuto { width: 24px; height: 24px; accent-color: var(--cyan); }
+label[for="healthAuto"] { align-self: center; color: var(--cyan); cursor: pointer; }
 .nav-text { display: flex; flex-direction: column; line-height: 1.2; }
 .nav-text strong { font-family: var(--font-display); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
 .nav-text small { font-family: var(--font-mono); font-size: 0.52rem; letter-spacing: 0.08em; color: var(--muted); margin-top: 2px; }
@@ -1148,14 +1152,6 @@ a { color: var(--cyan); }
 }
 .metric-chip i { width: 4px; height: 4px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
 .metric-chip.is-empty { color: var(--muted); border-style: dashed; }
-
-.import-history { display: flex; flex-direction: column; gap: 7px; max-height: 152px; overflow-y: auto; }
-.history-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding-bottom: 7px; border-bottom: 1px dashed rgba(90, 170, 255, 0.1); }
-.history-item:last-child { border-bottom: 0; padding-bottom: 0; }
-.history-item strong { font-family: var(--font-mono); font-size: 0.56rem; font-weight: 400; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.history-item span { font-family: var(--font-mono); font-size: 0.5rem; color: var(--muted); text-align: right; }
-.history-item small { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 0.48rem; color: #55708f; }
-.history-empty { font-family: var(--font-mono); font-size: 0.56rem; color: var(--muted); padding: 4px 0 8px; }
 
 .link-actions { display: flex; gap: 8px; margin-top: 13px; flex-wrap: wrap; }
 .cloud-panel { border-color: rgba(84, 255, 193, 0.2); background: rgba(6, 22, 24, 0.3); }

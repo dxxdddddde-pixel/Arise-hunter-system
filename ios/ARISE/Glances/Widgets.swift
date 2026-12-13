@@ -20,7 +20,7 @@ enum Glance: String {
     var detail: String {
         switch self {
         case .overview: return "Today's strain, recovery and sleep scores. High loads can exceed 100% strain."
-        case .hydration: return "Log water directly to Apple Health. Each full reservoir represents 2,500 mL."
+        case .hydration: return "Log water directly to Apple Health and track your daily target."
         case .nutrition: return "Calories eaten, protein, carbs and fat."
         case .activity: return "Active energy, steps and exercise minutes."
         case .macros: return "Grams and estimated calorie split from protein, carbs and fat."
@@ -31,7 +31,11 @@ enum Glance: String {
 struct DailyProvider: TimelineProvider {
     let glance: Glance
     private func read() async -> Today {
-        guard glance == .overview else { return await Today.read(glance.metrics, store: HKHealthStore()) }
+        guard glance == .overview else {
+            var day = await Today.read(glance.metrics, store: HKHealthStore())
+            if glance == .hydration { day.waterTarget = Water.sharedTarget() }
+            return day
+        }
         guard HKHealthStore.isHealthDataAvailable() else { return Today() }
         let snapshot: [String: Any] = await withCheckedContinuation { continuation in
             HealthKitManager.shared.snapshot { data, _ in continuation.resume(returning: data) }
@@ -65,7 +69,7 @@ struct DailyProvider: TimelineProvider {
     func placeholder(in context: Context) -> Today {
         Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450,
                        .calories: 1350, .protein: 82, .carbs: 138, .fat: 52],
-              percentages: ["Strain": 64, "Recovery": 86, "Sleep": 78])
+              percentages: ["Strain": 64, "Recovery": 86, "Sleep": 78], waterTarget: 2500)
     }
     func getSnapshot(in context: Context, completion: @escaping (Today) -> Void) {
         if context.isPreview { completion(placeholder(in: context)); return }
@@ -130,10 +134,11 @@ struct ScoreDisplay: View {
 
 struct WaterReservoir: View {
     let ml: Double
+    let target: Int
     var body: some View {
         GeometryReader { proxy in
             let w = proxy.size.width, h = proxy.size.height
-            let y = h * (1 - min(1, max(0, ml / 2500)))
+            let y = h * (1 - min(1, max(0, ml / Double(target))))
             ZStack {
                 HunterTheme.blue.opacity(0.14)
                 Path { p in
@@ -159,12 +164,16 @@ struct WaterControls: View {
     var body: some View {
         VStack(spacing: 7) {
             HStack(spacing: 9) {
-                WaterReservoir(ml: day.values[.water] ?? 0)
-                    .frame(width: medium ? 38 : 26, height: medium ? 46 : 36)
+                if let target = day.waterTarget {
+                    WaterReservoir(ml: day.values[.water] ?? 0, target: target)
+                        .frame(width: medium ? 38 : 26, height: medium ? 46 : 36)
+                } else {
+                    Image(systemName: "drop.fill").foregroundStyle(HunterTheme.cyan)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(day.text(.water)).font(.system(size: medium ? 26 : 21, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.55).privacySensitive()
-                    Text("TODAY / 2.5 L").font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    Text(day.waterTarget.map { "GOAL · \($0) mL" } ?? "TODAY").font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundStyle(HunterTheme.ice)
                 }
                 Spacer(minLength: 0)

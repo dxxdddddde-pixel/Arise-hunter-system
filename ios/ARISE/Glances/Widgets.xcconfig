@@ -1,5 +1,6 @@
 #include "Shared.xcconfig"
 APPLICATION_EXTENSION_API_ONLY = YES
+CODE_SIGN_ENTITLEMENTS = Glances/Hydration.entitlements
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) ARISE_WIDGET
 INFOPLIST_FILE = Glances/Widgets.plist
 INFOPLIST_KEY_NSHealthUpdateUsageDescription = Save water you log from the ARISE Hydration widget to Apple Health.

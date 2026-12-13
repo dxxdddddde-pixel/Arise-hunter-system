@@ -47,6 +47,7 @@ struct Today {
     var date = Date()
     var values: [Metric: Double] = [:]
     var percentages: [String: Int] = [:]
+    var waterTarget: Int?
     static let navy = Color(red: 0.025, green: 0.067, blue: 0.14)
 
     func text(_ metric: Metric) -> String {

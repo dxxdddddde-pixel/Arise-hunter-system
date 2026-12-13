@@ -199,19 +199,35 @@
     return ok;
   }
 
-  /* Apple Health reads are initiated by the user on iPhone. */
-  function applyLiveSnapshot(snapshot) {
+  function applyLiveSnapshot(snapshot, automatic = false) {
     let result;
     try {
       result = D.buildLiveResult(snapshot);
     } catch (err) {
       console.error("ARISE live snapshot failed", err);
-      UI.toast("error", "SNAPSHOT FAILED", err && err.message ? err.message : "Apple Health returned an unreadable snapshot.");
+      if (!automatic) UI.toast("error", "SNAPSHOT FAILED", err && err.message ? err.message : "Apple Health returned an unreadable snapshot.");
       return false;
     }
     if (!Object.keys(result.days).length && !result.workouts.length) {
-      UI.toast("warn", "NO NEW DATA", "Apple Health has no records for the requested window yet.");
+      if (!automatic) UI.toast("warn", "NO NEW DATA", "Apple Health has no records for the requested window yet.");
       return false;
+    }
+    if (automatic) {
+      if (state.lastImport?.filename !== "healthkit-live" || result.meta.filename !== "healthkit-live") return false;
+      // Missing read access can look like an empty category. Never silently replace a
+      // richer archive with a partial one, or interrupt a backup/restore prompt.
+      const cutoff = D.keyAdd(D.todayKey(), -39);
+      if (Object.keys(state.days).some(key => key >= cutoff && !result.days[key]) ||
+          state.workouts.filter(w => w.date >= cutoff).length > result.workouts.length ||
+          (state.lastImport.metrics || []).some(m => !(result.meta.metrics || []).includes(m))) return false;
+      const previous = state;
+      state = D.applyImport(state, result);
+      if (!persist("health-auto-sync", "health")) {
+        state = previous;
+        return false;
+      }
+      UI.render(state);
+      return true;
     }
     if (Object.keys(state.days).length > 0) {
       askReplace(result, (incoming) => commitResult(incoming, false, true));
@@ -403,7 +419,9 @@
             const body = state.body;
             const strength = state.strength;
             const cloud = state.cloud;
+            const goals = state.goals;
             state = D.defaultState();
+            state.goals = goals;
             state.hunter.name = name;
             state.sound = sound;
             state.training = training;

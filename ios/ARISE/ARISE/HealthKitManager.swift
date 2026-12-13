@@ -48,7 +48,7 @@ final class HealthKitManager {
         if ready { evaluate(event: "arise:openWater", detail: [:]) }
     }
 
-    func water(action: String, ml: Int?) {
+    func water(action: String, ml: Int?, id: String?) {
         guard !savingWater else { return }
         savingWater = true
         Task { @MainActor in
@@ -61,6 +61,9 @@ final class HealthKitManager {
                 } else if action == "log", let ml {
                     try await Water.log(ml)
                     result["saved"] = ml
+                } else if action == "delete", let id, let uuid = UUID(uuidString: id) {
+                    try await Water.remove(uuid)
+                    result["deleted"] = true
                 }
                 result["entries"] = try await Water.history()
             } catch {
@@ -73,8 +76,28 @@ final class HealthKitManager {
 
     // MARK: - bridge
 
-    func postStatus(message: String? = nil, failed: Bool = false) {
+    var autoEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "healthAutoSync") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "healthAutoSync") }
+    }
+
+    func didBecomeActive() {
+        if ready { evaluate(event: "arise:active", detail: [:]) }
+    }
+
+    func autoSync() {
+        guard autoEnabled, HKHealthStore.isHealthDataAvailable(), !isSyncing else {
+            postStatus()
+            return
+        }
+        isSyncing = true
+        sync()
+    }
+
+    func postStatus(message: String? = nil, failed: Bool = false, initial: Bool = false) {
         evaluate(event: "arise:status", detail: [
+            "initial": initial,
+            "autoEnabled": autoEnabled,
             "available": HKHealthStore.isHealthDataAvailable(),
             "failed": failed,
             "syncing": isSyncing,

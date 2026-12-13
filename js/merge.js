@@ -64,7 +64,6 @@
       goals: s.goals,
       days: s.days,
       workouts: s.workouts,
-      imports: s.imports,
       claimed: s.claimed,
       lastSync: s.lastSync,
       lastImport: s.lastImport,
@@ -168,7 +167,6 @@
     const archiveWinner = remoteArchiveAt > localArchiveAt ? remote : local;
     out.days = clone(archiveWinner.days);
     out.workouts = clone(archiveWinner.workouts);
-    out.imports = clone(archiveWinner.imports);
     out.lastSync = archiveWinner.lastSync || null;
     out.lastImport = clone(archiveWinner.lastImport);
 

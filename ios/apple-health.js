@@ -9,6 +9,21 @@
   let syncing = false;
   let message = "";
   let error = "";
+  let autoEnabled = true;
+  let autoArchive = null;
+  let lastAttempt = 0;
+
+  function refreshHealth() {
+    if (!autoEnabled || !available || syncing || document.hidden || !status().lastSyncAt ||
+        $("#modal").classList.contains("is-open") || Date.now() - lastAttempt < 60000) return;
+    autoArchive = ctx.getState().lastImport;
+    lastAttempt = Date.now();
+    syncing = true;
+    error = "";
+    message = "Refreshing Apple Health…";
+    ctx.render();
+    bridge.postMessage({ type: "autoHealth" });
+  }
 
   function status() {
     const state = ctx.getState();
@@ -24,6 +39,7 @@
     $("#healthChipText").textContent = label;
     $("#healthChip").classList.toggle("is-live", !!lastSyncAt && !error);
     $("#healthLastSyncText").textContent = lastSyncAt ? SystemData.fmtDateTime(lastSyncAt) : "NEVER";
+    $("#healthAuto").checked = autoEnabled;
     $("#healthNote").textContent = error || message ||
       "Read up to 40 days of Apple Health data, including workouts from your paired Apple Watch. Optional backups include imported records.";
     $("#healthLiveBtn").textContent = syncing ? "READING…" : lastSyncAt ? "SYNC APPLE HEALTH" : "CONNECT APPLE HEALTH";
@@ -35,6 +51,8 @@
 
   function enableLiveSync() {
     if (syncing || !available) return;
+    autoArchive = null;
+    lastAttempt = Date.now();
     syncing = true;
     error = "";
     message = "Checking Apple Health access…";
@@ -124,13 +142,49 @@
     $('.sheet-link[data-view="link"]').insertAdjacentHTML("beforebegin",
       `<button class="sheet-link" data-view="hydration">${icon}<strong>HYDRATION</strong><small>water intake</small></button>`);
     let busy = false;
-    const controls = document.querySelectorAll("#view-hydration button, #waterAmount");
-    const send = (action, ml) => {
+    let total = 0;
+    let sharedTarget;
+    function renderGoal() {
+      const target = ctx.getState().goals.water;
+      const progress = total * 100 / target;
+      $("#waterGoal").textContent = `${Math.round(progress)}%  ·  DAILY TARGET ${target.toLocaleString()} mL`;
+      $("#waterOrbit").style.setProperty("--water", `${Math.min(100, progress)}%`);
+      if (target !== sharedTarget) {
+        sharedTarget = target;
+        bridge?.postMessage({ type: "waterTarget", ml: target });
+      }
+    }
+    renderGoal();
+    window.addEventListener("arise:state-changed", renderGoal);
+    $("#waterEditGoal").onclick = () => {
+      const current = ctx.getState().goals.water;
+      SystemUI.openModal({
+        title: "Daily water target",
+        body: `<label for="waterTarget">Daily target in milliliters</label>
+          <input id="waterTarget" type="number" min="100" max="10000" step="1" inputmode="numeric" required value="${current}">
+          <p>100–10,000 mL · 1 liter = 1,000 mL</p>`,
+        actions: [{ label: "CANCEL" }, { label: "SAVE TARGET", kind: "primary", onClick: () => {
+          const field = $("#waterTarget");
+          if (!field.reportValidity()) return true;
+          const state = ctx.getState();
+          state.goals.water = field.valueAsNumber;
+          if (!ctx.persist("water-target", "settings")) {
+            state.goals.water = current;
+            return true;
+          }
+          renderGoal();
+        } }]
+      });
+    };
+    const controls = disabled => document.querySelectorAll("#view-hydration button, #waterAmount")
+      .forEach(b => b.disabled = disabled);
+    const send = (action, ml, id) => {
       if (busy || !bridge) return;
       busy = true;
-      controls.forEach(b => b.disabled = true);
-      $("#waterMessage").textContent = action === "log" ? "Logging water…" : "Checking Apple Health…";
-      bridge.postMessage({ type: "water", action, ml: ml || 0 });
+      controls(true);
+      $("#waterMessage").textContent = action === "delete" ? "Deleting entry…" :
+        action === "log" ? "Logging water…" : "Checking Apple Health…";
+      bridge.postMessage({ type: "water", action, ml: ml || 0, id: id || "" });
     };
     $("#waterEnable").onclick = () => send("enable");
     $("#waterRefresh").onclick = () => send("read");
@@ -146,28 +200,43 @@
     });
     window.addEventListener("arise:water", ({ detail }) => {
       busy = false;
-      controls.forEach(b => b.disabled = false);
+      controls(false);
       $("#waterEnable").hidden = detail.enabled;
       $("#waterControls").hidden = !detail.enabled;
-      if (detail.saved) {
+      if (detail.deleted) {
+        SystemUI.toast("success", "ENTRY DELETED", "Removed from Apple Health.");
+      } else if (detail.saved) {
         $("#waterAmount").value = "";
         SystemUI.toast("success", "WATER LOGGED", `${detail.saved} mL saved to Apple Health.`);
       }
       $("#waterMessage").textContent = detail.error || (detail.enabled ?
         "Choose a serving to log it in Apple Health." : "Allow Water read and write access in Health → Apps and Services → ARISE.");
       if (!detail.entries) return;
-      const total = Math.round(detail.entries.reduce((sum, entry) => sum + entry.ml, 0));
+      total = Math.round(detail.entries.reduce((sum, entry) => sum + entry.ml, 0));
       $("#waterTotal").textContent = detail.entries.length ? total.toLocaleString() : "—";
-      $("#waterGoal").textContent = `${Math.round(total / 25)}%  ·  DAILY TARGET 2,500 mL`;
-      $("#waterOrbit").style.setProperty("--water", `${Math.min(100, total / 25)}%`);
+      renderGoal();
       const list = $("#waterEntries");
       list.textContent = detail.entries.length ? "" : "No readable water entries today.";
       for (const entry of detail.entries) {
         const row = document.createElement("div");
         const amount = document.createElement("strong");
-        row.textContent = new Date(entry.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const time = new Date(entry.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        row.textContent = time;
         amount.textContent = `${Math.round(entry.ml)} mL`;
         row.append(amount);
+        if (entry.canDelete && entry.id) {
+          const remove = document.createElement("button");
+          remove.className = "btn btn-danger btn-sm";
+          remove.textContent = "DELETE";
+          remove.setAttribute("aria-label", `Delete ${amount.textContent} at ${time}`);
+          remove.onclick = () => SystemUI.openModal({
+            title: "Delete water entry?",
+            body: `<p>Remove <strong>${amount.textContent}</strong> logged at ${time} from Apple Health? This cannot be undone.</p>`,
+            actions: [{ label: "CANCEL" }, { label: "DELETE", kind: "danger",
+              onClick: () => send("delete", 0, entry.id) }]
+          });
+          row.append(remove);
+        }
         list.append(row);
       }
     });
@@ -183,14 +252,22 @@
     const note = document.createElement("p");
     note.className = "cloud-note";
     note.textContent = "Google Drive: sign in to the Drive app and enable Drive in Files → Browse → … → Edit. Choose Drive when saving or restoring a backup.";
-    $("#importHistory").after(note);
+    $("#backupNote").append(note);
     window.addEventListener("arise:backup", ({ detail }) => {
       if (detail === "saved") SystemUI.toast("success", "BACKUP SAVED", "Check that the file has finished uploading in Drive before deleting ARISE.");
       if (detail === "failed") SystemUI.toast("error", "EXPORT FAILED", "Try saving again from Data Link.");
     });
     $("#healthLiveBtn").addEventListener("click", enableLiveSync);
+    $("#healthAuto").onchange = e => {
+      autoEnabled = e.target.checked;
+      bridge.postMessage({ type: "autoHealthPreference", enabled: autoEnabled });
+      if (autoEnabled) { lastAttempt = 0; refreshHealth(); }
+    };
+    window.addEventListener("arise:active", refreshHealth);
+    document.addEventListener("visibilitychange", refreshHealth);
+    setInterval(refreshHealth, 15 * 60 * 1000);
     $(".note-panel p:last-child").textContent =
-      "Wait for your watch to sync with the Health app, then tap Sync. To change access, open Health → profile → Apps and Services → ARISE. Turning off access does not delete previously imported data.";
+      "After the first sync, Auto Sync refreshes on launch, on return and every 15 minutes while open. Change access in Health → profile → Apps and Services → ARISE.";
     const check = document.createElement("p");
     check.id = "watchCheck";
     check.className = "cloud-note";
@@ -200,22 +277,32 @@
     heading.textContent = "WATCH INSTALL CHECK";
     $(".health-panel").append(heading, check);
     window.addEventListener("arise:status", ({ detail }) => {
+      if (typeof detail.autoEnabled === "boolean") autoEnabled = detail.autoEnabled;
       available = detail.available;
       syncing = detail.syncing;
       error = !available ? "Apple Health is unavailable on this device." : detail.failed ? detail.message : "";
       message = detail.message;
+      if (detail.failed) autoArchive = null;
       ctx.render();
+      if (detail.initial) refreshHealth();
     });
     window.addEventListener("arise:snapshot", ({ detail }) => {
       syncing = false;
       message = "";
+      const automatic = !!autoArchive;
+      const mayApply = autoEnabled && autoArchive === ctx.getState().lastImport && !$("#modal").classList.contains("is-open");
+      autoArchive = null;
+      if (automatic && !mayApply) { ctx.render(); return; }
       if (!Object.keys(detail.days).length && !detail.workouts.length) {
         error = "No readable records in the last 40 days. Check Health → profile → Apps and Services → ARISE, then sync again.";
         ctx.render();
         return;
       }
       error = "";
-      ctx.applySnapshot(detail);
+      if (!ctx.applySnapshot(detail, automatic) && automatic) {
+        message = "Automatic refresh skipped an incomplete archive. Sync manually to review it.";
+        ctx.render();
+      }
     });
     if (bridge) bridge.postMessage({ type: "ready" });
     else error = "Open the iPhone app to connect Apple Health.";

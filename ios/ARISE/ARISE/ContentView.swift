@@ -7,6 +7,9 @@ struct ContentView: View {
             .ignoresSafeArea()
             .preferredColorScheme(.dark)
             .statusBar(hidden: true)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                HealthKitManager.shared.didBecomeActive()
+            }
             .onOpenURL { url in
                 if url.scheme == "arise-hunter", url.host == "hydration" {
                     HealthKitManager.shared.openWater()
@@ -175,7 +178,7 @@ struct AriseWebView: UIViewRepresentable {
 
             switch body["type"] as? String ?? "" {
             case "ready":
-                HealthKitManager.shared.postStatus()
+                HealthKitManager.shared.postStatus(initial: true)
                 HealthKitManager.shared.dashboardReady()
                 drive.attach(message.webView)
                 message.webView?.callAsyncJavaScript(
@@ -185,8 +188,18 @@ struct AriseWebView: UIViewRepresentable {
                 drive.handle(body)
             case "sync":
                 HealthKitManager.shared.requestAuthorizationAndSync()
+            case "autoHealth":
+                HealthKitManager.shared.autoSync()
+            case "autoHealthPreference":
+                if let enabled = body["enabled"] as? Bool {
+                    HealthKitManager.shared.autoEnabled = enabled
+                }
+            case "waterTarget":
+                if let ml = body["ml"] as? Int,
+                   let prefixes = profile(at: Bundle.main.bundleURL)?["ApplicationIdentifierPrefix"] as? [String],
+                   let prefix = prefixes.first { Water.shareTarget(ml, prefix: prefix) }
             case "water":
-                HealthKitManager.shared.water(action: body["action"] as? String ?? "", ml: body["ml"] as? Int)
+                HealthKitManager.shared.water(action: body["action"] as? String ?? "", ml: body["ml"] as? Int, id: body["id"] as? String)
             case "state":
                 if let json = body["data"] as? String { StateStore.save(json) }
             case "exportBackup":

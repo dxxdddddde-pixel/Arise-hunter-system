@@ -506,15 +506,6 @@
       ? metrics.map((m) => `<span class="metric-chip"><i></i>${esc(D.METRIC_LABELS[m] || m)}</span>`).join("")
       : `<span class="metric-chip is-empty">NO METRICS DETECTED</span>`;
 
-    const imports = state.imports || [];
-    $("#importHistory").innerHTML = imports.length
-      ? imports.map((h) => `<div class="history-item">
-          <strong title="${esc(h.filename)}">${esc(h.filename)}</strong>
-          <span>${D.fmtDateTime(h.at)}</span>
-          <small>${esc(h.source)} · ${h.days} days · ${h.workouts} gates</small>
-        </div>`).join("")
-      : `<div class="history-empty">NO SYNC HISTORY ON RECORD</div>`;
-
     const banner = $("#emptyBanner");
     if (banner) banner.hidden = dash.hasData;
   }

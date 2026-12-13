@@ -16,16 +16,21 @@ XP, quests and unlockable shadows. Training Grounds and Body Log work offline.
    Sync again after Watch workouts appear in the iPhone Health app. If the signing tool drops
    HealthKit, use the [Xcode build](#native-iphone-build) with a HealthKit-enabled team.
 
-The native app reads up to 40 days on demand. It keeps a protected state file locally and does not
-bundle Firebase, a cloud login, or remote scripts. Re-sign with the same app identifier to preserve
+The native app reads up to 40 days. After your first Apple Health import, **Data Link → Auto Sync**
+refreshes the dashboard on launch, on return (at most once per minute), and every 15 minutes while
+open. It does not run while the app is suspended. Automatic refresh skips empty or incomplete
+archives. Use manual Sync to review replacements. Re-sign with the same app identifier to preserve
 local data. Deleting the app removes its local archive.
 
 ## Hydration and Watch setup
 
 On iPhone open **More → Hydration → Enable Water Logging**, and allow reading and
 writing Water. Each serving or custom entry saves one dietary water sample in Apple
-Health. Daily totals include other apps, reset at local midnight, and use a 2,500 mL
-display target. The iOS 17+ interactive widget logs 250 mL in the small size or
+Health. Use **Edit Target** to change the 2,500 mL default. The goal is saved in ARISE backups;
+the app and widget share it via a dedicated keychain group when preserved by signing. If unavailable,
+the widget shows intake only. Confirm **Delete** next to an ARISE entry to remove that individual
+sample from Health. Other apps' entries count toward the total but must be edited in Health.
+The iOS 17+ interactive widget logs 250 mL in the small size or
 150/250/500 mL in medium. On iOS 16 tap through to ARISE. Water history lives in
 Apple Health and is not duplicated when you restore an ARISE backup.
 
@@ -60,7 +65,7 @@ signing and run the Watch target. Enable Developer Mode on the Watch if requeste
 ### Manual backup
 
 Sign in to the Google Drive app. In Files → Browse → … → Edit, enable Drive.
-In ARISE → Data Link → Sync History, choose **Save Backup → Choose Folder** and select
+In ARISE → Data Link → Backup & Restore, choose **Save Backup → Choose Folder** and select
 a private Drive folder. This is a manual, readable JSON export including imported health
 records and personal progress. Check the file in Drive before removing the app.
 To recover it, choose **Restore Backup**, browse to Drive, select the JSON and confirm
@@ -167,7 +172,7 @@ are not required.
 
 ## Backup export / restore
 
-**Data Link → Sync History** keeps **EXPORT BACKUP** and **IMPORT BACKUP**. A backup is an ARISE JSON
+**Data Link → Backup & Restore** keeps **EXPORT BACKUP** and **IMPORT BACKUP**. A backup is an ARISE JSON
 state snapshot — not a health archive file. It includes your metrics, hunter identity, claimed XP,
 Training Grounds, Body Log, Strength Log and link metadata.
 
@@ -317,8 +322,8 @@ are included in JSON backups.
 3. Tap **Sync** or **Link → Connect Apple Health**. Allow the categories you want to share.
    Each sync reads up to 40 days of activity, sleep, workouts and available vitals. Confirm
    replacement when an archive already exists. A failed or empty read keeps the previous archive.
-4. After a Watch workout appears in the iPhone Health app, tap **Sync** again. This is an on-demand
-   HealthKit read. The bundled Watch app also reads HealthKit directly. The iPhone archive is separate
+4. After a Watch workout appears in the iPhone Health app, return to ARISE or tap **Sync**.
+   The bundled Watch app also reads HealthKit directly. The iPhone archive is separate
    from browser storage. To adjust read permissions, open Health → profile → Apps and Services → ARISE.
 
 ---
