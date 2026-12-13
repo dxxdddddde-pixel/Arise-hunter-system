@@ -59,17 +59,8 @@ signing and run the Watch target. Enable Developer Mode on the Watch if requeste
    enable backup. ARISE uploads readable JSON including imported health records about five
    seconds after edits while open and retries on reopening or reconnection. Check Last saved
    before uninstalling. A new connection creates a separate `ARISE Backup.json`; the restore
-   button reads the most recently modified automatic backup. Use Files for older copies.
+   button reads the most recently modified automatic backup.
    Pause stops uploads; Disconnect removes local credentials but keeps Drive files.
-
-### Manual backup
-
-Sign in to the Google Drive app. In Files → Browse → … → Edit, enable Drive.
-In ARISE → Data Link → Backup & Restore, choose **Save Backup → Choose Folder** and select
-a private Drive folder. This is a manual, readable JSON export including imported health
-records and personal progress. Check the file in Drive before removing the app.
-To recover it, choose **Restore Backup**, browse to Drive, select the JSON and confirm
-replacement. This only replaces ARISE data; it does not write to Apple Health.
 
 ## Browser preview
 
@@ -172,7 +163,7 @@ are not required.
 
 ## Backup export / restore
 
-**Data Link → Backup & Restore** keeps **EXPORT BACKUP** and **IMPORT BACKUP**. A backup is an ARISE JSON
+On the web, **Data Link → Cloud Link** includes **EXPORT BACKUP** and **IMPORT BACKUP**. A backup is an ARISE JSON
 state snapshot — not a health archive file. It includes your metrics, hunter identity, claimed XP,
 Training Grounds, Body Log, Strength Log and link metadata.
 

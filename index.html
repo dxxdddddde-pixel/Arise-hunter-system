@@ -805,6 +805,10 @@
                   <button class="btn btn-ghost btn-sm" id="cloudUpload">UPLOAD TO CLOUD</button>
                   <button class="btn btn-danger btn-sm" id="cloudSignOut" hidden>SIGN OUT</button>
                 </div>
+                <div class="link-actions">
+                  <button class="btn btn-ghost btn-sm" id="exportData">EXPORT BACKUP</button>
+                  <button class="btn btn-ghost btn-sm" id="importBackup">IMPORT BACKUP</button>
+                </div>
               </article>
 
               <article class="panel">
@@ -832,6 +836,9 @@
                   <strong id="archiveRange">—</strong>
                 </div>
                 <div class="signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="link-actions">
+                  <button class="btn btn-danger btn-sm" id="clearData">PURGE DATA</button>
+                </div>
               </article>
 
               <article class="panel test-panel">
@@ -857,21 +864,6 @@
                   </div>
                 </div>
                 <div class="metric-chips" id="detectedMetrics"></div>
-              </article>
-
-              <article class="panel">
-                <div class="panel-head">
-                  <div>
-                    <p class="eyebrow">ARCHIVE</p>
-                    <h3>Backup &amp; Restore</h3>
-                  </div>
-                </div>
-                <div id="backupNote"></div>
-                <div class="link-actions">
-                  <button class="btn btn-ghost btn-sm" id="exportData">EXPORT BACKUP</button>
-                  <button class="btn btn-ghost btn-sm" id="importBackup">IMPORT BACKUP</button>
-                  <button class="btn btn-danger btn-sm" id="clearData">PURGE DATA</button>
-                </div>
               </article>
 
               <article class="panel note-panel">

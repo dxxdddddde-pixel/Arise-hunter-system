@@ -626,8 +626,8 @@
 
     $("#editName").addEventListener("click", editName);
     $("#clearData").addEventListener("click", purgeData);
-    $("#exportData").addEventListener("click", exportBackup);
-    $("#importBackup").addEventListener("click", () => $("#backupInput").click());
+    $("#exportData")?.addEventListener("click", exportBackup);
+    $("#importBackup")?.addEventListener("click", () => $("#backupInput").click());
 
     $("#luClose").addEventListener("click", () => {
       UI.hideLevelUp();

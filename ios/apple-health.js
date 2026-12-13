@@ -117,7 +117,7 @@
         b.hidden = !drive.configured || !visible.includes(b.dataset.drive);
         b.disabled = drive.busy;
       });
-      note.textContent = !drive.configured ? "This build needs an iOS Google client ID. Use Save Backup below for manual Drive backups." :
+      note.textContent = !drive.configured ? "This build needs an iOS Google client ID." :
         (drive.message || (!drive.connected ? "Connect to restore or enable backups." :
           drive.enabled ? "Automatic backup on while ARISE is open." : "Automatic backup off.")) +
         (drive.last ? " Last saved: " + new Date(drive.last).toLocaleString() : "");
@@ -247,12 +247,6 @@
     mountWater();
     mountDrive();
     $(".health-panel").hidden = false;
-    $("#exportData").textContent = "SAVE BACKUP";
-    $("#importBackup").textContent = "RESTORE BACKUP";
-    const note = document.createElement("p");
-    note.className = "cloud-note";
-    note.textContent = "Google Drive: sign in to the Drive app and enable Drive in Files → Browse → … → Edit. Choose Drive when saving or restoring a backup.";
-    $("#backupNote").append(note);
     window.addEventListener("arise:backup", ({ detail }) => {
       if (detail === "saved") SystemUI.toast("success", "BACKUP SAVED", "Check that the file has finished uploading in Drive before deleting ARISE.");
       if (detail === "failed") SystemUI.toast("error", "EXPORT FAILED", "Try saving again from Data Link.");
