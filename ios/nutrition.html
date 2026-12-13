@@ -1,0 +1,24 @@
+<section class="view" id="view-nutrition" aria-labelledby="foodTitle">
+  <div class="view-head">
+    <div><p class="eyebrow">TODAY · <span id="foodDate">APPLE HEALTH</span></p><h1 id="foodTitle">Nutrition</h1></div>
+    <button class="btn btn-ghost btn-sm" id="nutritionRefresh">REFRESH</button>
+  </div>
+  <article class="panel food-panel">
+    <div id="foodRing">
+      <div class="water-face">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="29" aria-hidden="true">
+          <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-4 2-5 7-5 10h5"/>
+        </svg>
+        <strong id="foodTotal">—</strong><span>KCAL EATEN</span>
+      </div>
+    </div>
+    <div class="macro-list">
+      <div class="panel-head"><h3>Macros</h3><span class="eyebrow">EST. KCAL SPLIT</span></div>
+      <div data-macro="Protein"><span>Protein</span><strong>—</strong><small>—</small><div><i></i></div></div>
+      <div data-macro="Carbs"><span>Carbs</span><strong>—</strong><small>—</small><div><i></i></div></div>
+      <div data-macro="Fat"><span>Fat</span><strong>—</strong><small>—</small><div><i></i></div></div>
+      <p class="panel-note" id="nutritionNote" role="status">Reading Apple Health…</p>
+      <button class="btn btn-ghost btn-sm" id="foodLink" data-view="link" hidden>Open Data Link</button>
+    </div>
+  </article>
+</section>

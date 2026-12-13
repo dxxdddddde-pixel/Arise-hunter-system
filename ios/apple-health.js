@@ -41,7 +41,7 @@
     $("#healthLastSyncText").textContent = lastSyncAt ? SystemData.fmtDateTime(lastSyncAt) : "NEVER";
     $("#healthAuto").checked = autoEnabled;
     $("#healthNote").textContent = error || message ||
-      "Read up to 40 days of Apple Health data, including workouts from your paired Apple Watch. Optional backups include imported records.";
+      "Read up to 40 days of activity, workouts, sleep and vitals from Apple Health. Optional backups include imported records.";
     $("#healthLiveBtn").textContent = syncing ? "READING…" : lastSyncAt ? "SYNC APPLE HEALTH" : "CONNECT APPLE HEALTH";
     $("#emptySync").textContent = "CONNECT APPLE HEALTH";
     for (const selector of ["#healthLiveBtn", "#syncBtn", "#emptySync"]) {
@@ -138,9 +138,6 @@
     $('.nav-btn[data-view="link"]').insertAdjacentHTML("beforebegin",
       `<button class="nav-btn" data-view="hydration"><span class="nav-icon">${icon}</span>
       <span class="nav-text"><strong>Hydration</strong><small>Water intake</small></span><span class="nav-glow"></span></button>`);
-    $(".sheet-links").classList.add("with-water");
-    $('.sheet-link[data-view="link"]').insertAdjacentHTML("beforebegin",
-      `<button class="sheet-link" data-view="hydration">${icon}<strong>HYDRATION</strong><small>water intake</small></button>`);
     let busy = false;
     let total = 0;
     let sharedTarget;
@@ -194,7 +191,6 @@
       send("log", $("#waterAmount").valueAsNumber);
     };
     window.addEventListener("arise:waterRefresh", () => send("read"));
-    window.addEventListener("arise:openWater", () => SystemUI.setView("hydration"));
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && $("#view-hydration").classList.contains("is-active")) send("read");
     });
@@ -243,9 +239,74 @@
     });
   }
 
+  function mountNutrition() {
+    $('.nav-btn[data-view="link"]').insertAdjacentHTML("beforebegin",
+      `<button class="nav-btn" data-view="nutrition"><span class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-4 2-5 7-5 10h5"/>
+        </svg></span><span class="nav-text"><strong>Nutrition</strong><small>Calories and macros</small></span></button>`);
+    const button = $("#nutritionRefresh");
+    const note = $("#nutritionNote");
+    function refresh() {
+      if (!bridge || button.disabled || SystemUI.getView() !== "nutrition") return;
+      button.disabled = true;
+      note.textContent = "Reading Apple Health…";
+      bridge.postMessage({ type: "nutrition" });
+    }
+    button.onclick = refresh;
+    window.addEventListener("arise:nutritionRefresh", refresh);
+    window.addEventListener("arise:active", refresh);
+    window.addEventListener("arise:nutrition", ({ detail }) => {
+      button.disabled = false;
+      const { shares } = detail;
+      const split = shares?.length === 3 && shares.every(Number.isFinite);
+      const amount = n => Number.isFinite(n) ? Math.round(n).toLocaleString() : "—";
+      $("#foodTotal").textContent = amount(detail.Food);
+      $("#foodDate").textContent = SystemData.fmtFull(SystemData.todayKey());
+      const ring = $("#foodRing");
+      ring.classList.toggle("has-split", split);
+      if (split) {
+        ring.style.setProperty("--protein", `${100 * shares[0]}%`);
+        ring.style.setProperty("--carbs", `${100 * (shares[0] + shares[1])}%`);
+      }
+      ["Protein", "Carbs", "Fat"].forEach((key, i) => {
+        const row = $(`[data-macro="${key}"]`);
+        row.querySelector("strong").textContent = Number.isFinite(detail[key]) ? `${amount(detail[key])} g` : "—";
+        row.querySelector("small").textContent = split ? `${Math.round(shares[i] * 100)}%` : "—";
+        row.querySelector("i").style.width = split ? `${shares[i] * 100}%` : "0%";
+      });
+      note.textContent = split ? "Estimated calorie split from protein, carbs and fat. Food energy is reported separately by Apple Health." :
+        "Log food in Apple Health or a connected app. The split appears when all three macros are available.";
+      $("#foodLink").hidden = split && Number.isFinite(detail.Food);
+    });
+  }
+
+  function mountWidgetLinks() {
+    let pendingScore;
+    function showScore() {
+      if (!pendingScore || syncing) return;
+      const card = pendingScore;
+      pendingScore = null;
+      if (SystemUI.getView() === "status" && !$(".overlay.is-open")) SystemUI.openScore(ctx.getState(), card);
+    }
+    window.addEventListener("arise:widget", ({ detail }) => {
+      const route = detail.route;
+      if (!["status", "strain", "sleep", "recovery", "nutrition", "hydration"].includes(route)) return;
+      if ($("#modal.is-open .score-detail")) SystemUI.closeModal();
+      if ($(".overlay.is-open")) return;
+      pendingScore = $(`.score-card[data-score="${route}"]`);
+      SystemUI.setView(pendingScore ? "status" : route);
+      // On cold launch, wait for the first automatic import before showing a breakdown.
+      showScore();
+    });
+    window.addEventListener("arise:snapshot", showScore);
+    window.addEventListener("arise:status", ({ detail }) => { if (detail.failed) showScore(); });
+  }
+
   function mount(context) {
     ctx = context;
     mountWater();
+    mountNutrition();
     mountDrive();
     $(".health-panel").hidden = false;
     window.addEventListener("arise:backup", ({ detail }) => {
@@ -263,17 +324,6 @@
     setInterval(refreshHealth, 15 * 60 * 1000);
     $(".note-panel p:last-child").textContent =
       "After the first sync, Auto Sync refreshes on launch, on return and every 15 minutes while open. Change access in Health → profile → Apps and Services → ARISE.";
-    const check = document.createElement("p");
-    check.id = "watchCheck";
-    check.className = "cloud-note";
-    check.setAttribute("aria-live", "polite");
-    const diagnostics = document.createElement("details");
-    diagnostics.className = "watch-diagnostics";
-    const heading = document.createElement("summary");
-    heading.className = "eyebrow";
-    heading.textContent = "WATCH INSTALL CHECK";
-    diagnostics.append(heading, check);
-    $(".health-panel").append(diagnostics);
     window.addEventListener("arise:status", ({ detail }) => {
       if (typeof detail.autoEnabled === "boolean") autoEnabled = detail.autoEnabled;
       available = detail.available;
@@ -302,6 +352,7 @@
         ctx.render();
       }
     });
+    mountWidgetLinks();
     if (bridge) bridge.postMessage({ type: "ready" });
     else error = "Open the iPhone app to connect Apple Health.";
   }

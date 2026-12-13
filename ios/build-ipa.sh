@@ -33,22 +33,18 @@ xcodebuild \
 echo "==> Adding HealthKit entitlement placeholder signature"
 cp -R "$BUILD/ARISE.xcarchive/Products/Applications/ARISE.app" "$BUILD/Payload/ARISE.app"
 APP="$BUILD/Payload/ARISE.app"
-WATCH="$APP/Watch/ARISEWatch.app"
 WIDGETS="$APP/PlugIns/ARISEWidgets.appex"
-test -x "$WATCH/ARISEWatch"
+test ! -d "$APP/Watch"
 test -x "$WIDGETS/ARISEWidgets"
 test -s "$WIDGETS/data.js"
-test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$WATCH/Info.plist")" = "com.arise.hunter.system"
+test -s "$WIDGETS/night-gate.png"
 test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$WIDGETS/Info.plist")" = "com.apple.widgetkit-extension"
-for target in "$WATCH" "$WIDGETS" "$APP"; do
-  rights=ios/ARISE/ARISE/ARISE.entitlements
-  if [ "$target" != "$WATCH" ]; then
-    # The sideload signer replaces this temporary prefix with the selected team.
-    identifier=$(plutil -extract CFBundleIdentifier raw "$target/Info.plist")
-    rights="$BUILD/$identifier.entitlements"
-    sed -e 's/$(AppIdentifierPrefix)/AAAAAAAAAA./g' -e 's/$(PRODUCT_BUNDLE_IDENTIFIER)/'"$identifier"'/g' \
-      ios/ARISE/Glances/Hydration.entitlements > "$rights"
-  fi
+for target in "$WIDGETS" "$APP"; do
+  # The sideload signer replaces this temporary prefix with the selected team.
+  identifier=$(plutil -extract CFBundleIdentifier raw "$target/Info.plist")
+  rights="$BUILD/$identifier.entitlements"
+  sed -e 's/$(AppIdentifierPrefix)/AAAAAAAAAA./g' -e 's/$(PRODUCT_BUNDLE_IDENTIFIER)/'"$identifier"'/g' \
+    ios/ARISE/Glances/Hydration.entitlements > "$rights"
   codesign --force --sign - --entitlements "$rights" "$target"
   codesign --verify --strict "$target"
 done

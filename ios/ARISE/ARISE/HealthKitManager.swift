@@ -14,7 +14,7 @@ final class HealthKitManager {
 #if !ARISE_WIDGET
     private weak var webView: WKWebView?
     private var ready = false
-    private var pendingWater = false
+    private var pendingRoute: String?
     private var savingWater = false
     private var isSyncing = false
 #endif
@@ -40,12 +40,21 @@ final class HealthKitManager {
 
     func dashboardReady() {
         ready = true
-        if pendingWater { openWater() }
+        if let pendingRoute { openWidget(pendingRoute) }
     }
 
-    func openWater() {
-        pendingWater = !ready
-        if ready { evaluate(event: "arise:openWater", detail: [:]) }
+    func openWidget(_ route: String) {
+        pendingRoute = ready ? nil : route
+        if ready { evaluate(event: "arise:widget", detail: ["route": route]) }
+    }
+
+    func readNutrition() {
+        Task { @MainActor in
+            let day = await Today.read([.calories] + Metric.macros, store: store)
+            var result: [String: Any] = ["shares": day.macroShares]
+            for (key, value) in day.values { result[key.rawValue] = value }
+            evaluate(event: "arise:nutrition", detail: result)
+        }
     }
 
     func water(action: String, ml: Int?, id: String?) {
@@ -178,7 +187,7 @@ final class HealthKitManager {
     // MARK: - snapshot
 
     private func sync() {
-        postStatus(message: "Reading Apple Health and Apple Watch data…")
+        postStatus(message: "Reading Apple Health…")
         snapshot { [weak self] data, failed in
             guard let self else { return }
             self.isSyncing = false

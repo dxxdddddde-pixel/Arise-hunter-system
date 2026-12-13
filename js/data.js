@@ -186,6 +186,7 @@
       hunter: { name: "SUNG JIN-WOO" },
       sound: true,
       notifications: true,
+      dock: [],
       bonusXp: 0,
       days: {},
       workouts: [],
@@ -233,6 +234,7 @@
       goals: { ...base.goals, ...(s.goals || {}),
         water: Number.isInteger(water) && water >= 100 && water <= 10000 ? water : base.goals.water },
       notifications: s.notifications !== false,
+      dock: Array.isArray(s.dock) ? s.dock.filter(id => typeof id === "string").slice(0, 3) : [],
       training: s.training && typeof s.training === "object" ? s.training : null,
       body: s.body && typeof s.body === "object" ? s.body : base.body,
       strength: s.strength && typeof s.strength === "object" ? s.strength : base.strength,
@@ -348,6 +350,15 @@
     const effort = Math.max(day.zoneLoad || 0, (day.exerciseMinutes || 0) * 0.45, training);
     if (!motion && !effort) return null;
     return Math.round(100 * Math.log1p((motion + effort) / 20) / Math.log(7));
+  }
+
+  function scoreBand(key, value) {
+    if (!Number.isFinite(value)) return "No data";
+    switch (key) {
+      case "strain": return value >= 86 ? "Overdrive" : value >= 62 ? "High" : value >= 33 ? "Moderate" : "Light";
+      case "recovery": return value >= 80 ? "Prime" : value >= 65 ? "Optimal" : value >= 45 ? "Moderate" : "Depleted";
+      case "sleep": return value >= 85 ? "Excellent" : value >= 70 ? "Restful" : value >= 50 ? "Fair" : "Poor";
+    }
   }
 
   function recoveryForDay(state, key) {
@@ -1020,7 +1031,7 @@
           start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 18, 10).toISOString(),
           duration: 52,
           energy: 392,
-          source: "Demo Watch"
+          source: "Demo"
         });
         continue;
       }
@@ -1066,7 +1077,7 @@
           start: startDate.toISOString(),
           duration,
           energy,
-          source: "Demo Watch"
+          source: "Demo"
         });
         if (Math.random() < 0.18) {
           const second = workoutPool[Math.floor(Math.random() * workoutPool.length)];
@@ -1076,14 +1087,14 @@
             start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour + 1, 30).toISOString(),
             duration: dur2,
             energy: Math.round(second.kcal * 0.6),
-            source: "Demo Watch"
+            source: "Demo"
           });
         }
       }
       acc.recordCount++;
     }
 
-    const result = buildResult(acc, "Simulated Watch Archive", "demo-archive.json");
+    const result = buildResult(acc, "Simulated Health Archive", "demo-archive.json");
     result.meta.days = Object.keys(acc.days).length;
     return result;
   }
@@ -1119,6 +1130,7 @@
     fmtFull,
     fmtDateTime,
     fmtNum,
+    scoreBand,
     recoveryForDay,
     strainForDay,
     sleepForDay,

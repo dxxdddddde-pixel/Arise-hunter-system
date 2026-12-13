@@ -11,8 +11,9 @@ struct ContentView: View {
                 HealthKitManager.shared.didBecomeActive()
             }
             .onOpenURL { url in
-                if url.scheme == "arise-hunter", url.host == "hydration" {
-                    HealthKitManager.shared.openWater()
+                if url.scheme == "arise-hunter", let route = url.host,
+                   ["status", "hydration", "nutrition", "strain", "recovery", "sleep"].contains(route) {
+                    HealthKitManager.shared.openWidget(route)
                 }
             }
     }
@@ -84,41 +85,6 @@ struct AriseWebView: UIViewRepresentable {
                 options: [], format: nil) as? [String: Any]
         }
 
-        private func watchCheck() -> String {
-            let phone = Bundle.main.bundleURL
-            let watch = phone.appendingPathComponent("Watch/ARISEWatch.app")
-            guard let companion = Bundle(url: watch), let id = companion.bundleIdentifier,
-                  let parent = Bundle.main.bundleIdentifier else {
-                return "Watch bundle not found. Install the full IPA with Watch content included."
-            }
-            guard (companion.object(forInfoDictionaryKey: "WKCompanionAppBundleIdentifier") as? String) == parent,
-                  id.hasPrefix(parent + ".") else {
-                return "Watch and iPhone bundle IDs do not match. Sign both targets together."
-            }
-            guard let watchProfile = profile(at: watch) else {
-                return "No readable Watch profile. For sideloading, sign ARISEWatch with a profile covering your Watch."
-            }
-            if let expiry = watchProfile["ExpirationDate"] as? Date, expiry <= Date() {
-                return "Watch provisioning expired. Renew signing for both devices."
-            }
-            let rights = watchProfile["Entitlements"] as? [String: Any]
-            guard let appID = rights?["application-identifier"] as? String, appID.hasSuffix("." + id),
-                  rights?["com.apple.developer.healthkit"] as? Bool == true else {
-                return "Watch profile does not match ARISEWatch or lacks HealthKit. Re-sign the Watch target."
-            }
-            if let phoneProfile = profile(at: phone) {
-                if let team = phoneProfile["TeamIdentifier"] as? [String],
-                   let other = watchProfile["TeamIdentifier"] as? [String], team != other {
-                    return "Sign the Watch and iPhone apps with the same Apple development team."
-                }
-                if let devices = watchProfile["ProvisionedDevices"] as? [String], devices.count == 1,
-                   let phones = phoneProfile["ProvisionedDevices"] as? [String], phones == devices {
-                    return "Only the iPhone is provisioned. Register the paired Watch and regenerate its profile."
-                }
-            }
-            return "Watch profile present. If installation stalls, check Watch Developer Mode and confirm the profile covers your Watch."
-        }
-
         private func exportBackup(_ json: String, from view: WKWebView) {
             guard backupFile == nil else { return }
             backupView = view
@@ -181,9 +147,8 @@ struct AriseWebView: UIViewRepresentable {
                 HealthKitManager.shared.postStatus(initial: true)
                 HealthKitManager.shared.dashboardReady()
                 drive.attach(message.webView)
-                message.webView?.callAsyncJavaScript(
-                    "document.getElementById('watchCheck').textContent = result",
-                    arguments: ["result": watchCheck()], in: nil, in: .page, completionHandler: nil)
+            case "nutrition":
+                HealthKitManager.shared.readNutrition()
             case "drive":
                 drive.handle(body)
             case "haptic":

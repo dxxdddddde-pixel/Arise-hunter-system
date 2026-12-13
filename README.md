@@ -13,7 +13,7 @@ XP, quests and unlockable shadows. Training Grounds and Body Log work offline.
 3. Enable Developer Mode under **Settings → Privacy & Security** if prompted. If iOS requests trust,
    verify your signing identity under **Settings → General → VPN & Device Management**.
 4. Open **ARISE → Sync**, select the health categories you want to share and tap **Allow**.
-   Sync again after Watch workouts appear in the iPhone Health app. If the signing tool drops
+   Sync again after workouts appear in the iPhone Health app. If the signing tool drops
    HealthKit, use the [Xcode build](#native-iphone-build) with a HealthKit-enabled team.
 
 The native app reads up to 40 days. After your first Apple Health import, **Data Link → Auto Sync**
@@ -22,9 +22,20 @@ open. It does not run while the app is suspended. Automatic refresh skips empty 
 archives. Use manual Sync to review replacements. Re-sign with the same app identifier to preserve
 local data. Deleting the app removes its local archive.
 
-## Hydration and Watch setup
+## Navigation and widgets
 
-On iPhone open **More → Hydration → Enable Water Logging**, and allow reading and
+The iPhone dock starts with **Status · Water · Train · Quests · More**. Open
+**More → Customize tabs** to replace or swap any of the three middle shortcuts.
+Unpinned screens stay in More. The badge counts unclaimed rewards.
+
+Add the small or medium Night Gate widgets from the Home Screen. Tap a ring in
+the medium Daily Overview to inspect that score. Activity opens Strain, and
+Nutrition and Macros open today's Apple Health food totals. The calorie split
+uses 4 kcal/g for protein and carbs and 9 kcal/g for fat.
+
+## Hydration
+
+On iPhone open **Water → Enable Water Logging**, and allow reading and
 writing Water. Each serving or custom entry saves one dietary water sample in Apple
 Health. Use **Edit Target** to change the 2,500 mL default. The goal is saved in ARISE backups;
 the app and widget share it via a dedicated keychain group when preserved by signing. If unavailable,
@@ -33,12 +44,6 @@ sample from Health. Other apps' entries count toward the total but must be edite
 The iOS 17+ interactive widget logs 250 mL in the small size or
 150/250/500 mL in medium. On iOS 16 tap through to ARISE. Water history lives in
 Apple Health and is not duplicated when you restore an ARISE backup.
-
-To install the watchOS companion, the Watch itself must be registered on the same
-development team as the iPhone. Sign all three targets with HealthKit enabled.
-If **Data Link → Watch Install Check** reports only the phone is provisioned,
-select the paired Watch as the ARISEWatch destination in Xcode, enable automatic
-signing and run the Watch target. Enable Developer Mode on the Watch if requested.
 
 ## Google Drive backup and restore on iPhone
 
@@ -287,8 +292,8 @@ The **Body Log** view keeps long-term physical records separate from the daily T
   calculation; no step field is typed by hand.
 - **Checkpoint reminders** — starting 14 days after the first entry, a due checkpoint triggers
   an in-app popup every **2 hours** until you log the entry. System notifications are controlled
-  by the **NOTIFICATIONS ON/OFF** toggle in **Data Link → Test Window** and mirrored in Body Log.
-  Reminders can be paused/resumed there, and **TEST ALERT** in Test Window previews the popup.
+  by the **NOTIFICATIONS ON/OFF** toggle in **Data Link → Diagnostics & data controls** and mirrored in Body Log.
+  Reminders can be paused/resumed there, and **TEST ALERT** previews the popup.
   Reminders run while the app is open.
 - **Body trend** — weight and waist are plotted together over your checkpoints, with change since the
   first record and the average step count across all checkpoints shown in the caption.
@@ -318,8 +323,8 @@ are included in JSON backups.
 3. Tap **Sync** or **Link → Connect Apple Health**. Allow the categories you want to share.
    Each sync reads up to 40 days of activity, sleep, workouts and available vitals. Confirm
    replacement when an archive already exists. A failed or empty read keeps the previous archive.
-4. After a Watch workout appears in the iPhone Health app, return to ARISE or tap **Sync**.
-   The bundled Watch app also reads HealthKit directly. The iPhone archive is separate
+4. After a workout appears in the iPhone Health app, return to ARISE or tap **Sync**.
+   The iPhone archive is separate
    from browser storage. To adjust read permissions, open Health → profile → Apps and Services → ARISE.
 
 ---

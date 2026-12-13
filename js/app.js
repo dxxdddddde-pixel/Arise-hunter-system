@@ -19,7 +19,7 @@
   let booted = false;
 
   const VIEWS = ["status", "gates", "quests", "training", "body", "army", "link"];
-  if (H?.apple) VIEWS.push("hydration");
+  if (H?.apple) VIEWS.push("hydration", "nutrition");
 
   /* ---------------------------------------------------------
      audio
@@ -307,7 +307,7 @@
   async function runDemo() {
     if (busy) return;
     busy = true;
-    UI.working(true, "SIMULATING WATCH ARCHIVE");
+    UI.working(true, "SIMULATING HEALTH ARCHIVE");
     await delay(160);
     try {
       const result = D.generateDemo();
@@ -424,7 +424,9 @@
             const strength = state.strength;
             const cloud = state.cloud;
             const goals = state.goals;
+            const dock = state.dock;
             state = D.defaultState();
+            state.dock = dock;
             state.goals = goals;
             state.hunter.name = name;
             state.sound = sound;
@@ -565,6 +567,17 @@
      events
      --------------------------------------------------------- */
   function bindEvents() {
+    $("#editDock").onclick = () => UI.editDock(state.dock, tabs => {
+      const previous = state.dock;
+      state.dock = tabs;
+      if (!persist("dock", "settings")) {
+        state.dock = previous;
+        return false;
+      }
+      UI.render(state);
+      UI.haptic("success");
+      return true;
+    });
     // Let the sheet follow a downward swipe from its handle without stealing list scrolls.
     const sheet = $("#mobileSheet");
     let dragStart = null;
@@ -682,7 +695,7 @@
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || $(".overlay.is-open")) return;
-      if (/^[1-8]$/.test(e.key)) {
+      if (/^[1-9]$/.test(e.key)) {
         UI.setView(VIEWS[Number(e.key) - 1]);
         sfx.tick();
       }

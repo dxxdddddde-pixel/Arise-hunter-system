@@ -173,6 +173,12 @@
       badge.textContent = String(left);
       badge.style.display = left > 0 ? "" : "none";
     });
+    const badge = $(".dock-badge");
+    const ready = [...dash.quests.daily, ...dash.quests.weekly].filter(q => q.complete && !q.claimed).length;
+    badge.hidden = !ready;
+    badge.textContent = String(ready);
+    badge.parentElement.setAttribute("aria-label", (badge.parentElement.id ? "More" : "Quests") +
+      (ready ? `, ${ready} rewards ready` : ""));
 
     const statCode = $("#statCode");
     if (statCode) statCode.textContent = "SYS-" + rank.key + String(lvl.level).padStart(2, "0");
@@ -184,19 +190,16 @@
   const scoreTypes = {
     strain: {
       name: "Strain", icon: "M14 2 4 14h7l-1 8 10-13h-7Z",
-      tag: v => v >= 86 ? "Overdrive" : v >= 62 ? "High" : v >= 33 ? "Moderate" : "Light",
       note: "Strain measures effort from movement, exercise, workouts and heart rate zones. Heavy days can exceed 100%.",
       metrics: [["activeEnergy", "Active energy", "kcal"], ["exerciseMinutes", "Exercise", "min"], ["steps", "Steps", ""]]
     },
     recovery: {
       name: "Recovery", icon: "M3 12h5l3-9 3 18 3-9h4",
-      tag: v => v >= 80 ? "Prime" : v >= 65 ? "Optimal" : v >= 45 ? "Moderate" : "Depleted",
       note: "Recovery combines sleep with available vitals. Heart rate variability and resting heart rate are compared with your personal baseline.",
       metrics: [["hrv", "Heart rate variability", "ms"], ["rhr", "Resting heart rate", "bpm"], ["sleepHours", "Sleep", "h"]]
     },
     sleep: {
       name: "Sleep", icon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
-      tag: v => v >= 85 ? "Excellent" : v >= 70 ? "Restful" : v >= 50 ? "Fair" : "Poor",
       note: "Sleep compares time asleep with an 8-hour target. Stages, interruptions and overnight heart rate changes count when available.",
       metrics: [["sleepHours", "Time asleep", "h"], ["deepHours", "Deep sleep", "h"], ["remHours", "REM sleep", "h"]]
     }
@@ -205,10 +208,10 @@
   function renderScores(dash) {
     for (const card of $$(".score-card")) {
       const key = card.dataset.score;
-      const { name, icon, tag } = scoreTypes[key];
+      const { name, icon } = scoreTypes[key];
       const value = dash.scores[key];
       const series = dash.series[key];
-      const label = value == null ? "No data" : tag(value);
+      const label = D.scoreBand(key, value);
       if (!$(".score-ring", card)) {
         card.innerHTML = `<span class="score-name">${name}<span aria-hidden="true">›</span></span>
           <span class="score-ring">
@@ -271,7 +274,7 @@
         return `<div><span>${label}</span><strong>${text}</strong></div>`;
       });
       $("#selectedScore").innerHTML = `<div><span>${D.fmtFull(dates[i])}</span>
-        <strong>${v == null ? "No data" : `${v}% · ${type.tag(v)}`}</strong></div>${rows.join("")}`;
+        <strong>${v == null ? "No data" : `${v}% · ${D.scoreBand(key, v)}`}</strong></div>${rows.join("")}`;
     }
     buttons.forEach((b, i) => b.onclick = () => { select(i); haptic(); });
     select(6);
@@ -527,7 +530,7 @@
         const title = health.syncing ? "READING APPLE HEALTH" : health.lastError ? "APPLE HEALTH"
           : imp ? "ARCHIVE ACTIVE" : "CONNECT APPLE HEALTH";
         const detail = health.lastError || (imp ? `${imp.source} · ${imp.days} days · ${imp.workouts} workouts`
-          : "Sync the Health app on your iPhone to import Apple Watch activity.");
+          : "Connect Apple Health to import your iPhone health records.");
         status.innerHTML = `<div class="import-status-mark">${health.lastError ? "!" : imp ? "✓" : "·"}</div>
           <div><strong>${title}</strong><p>${esc(detail)}</p></div>`;
       } else if (imp) {
@@ -586,6 +589,7 @@
      --------------------------------------------------------- */
   function render(state) {
     const dash = D.computeDashboard(state);
+    renderDock(state);
     renderProfile(state, dash);
     renderScores(dash);
     renderStats(dash);
@@ -621,6 +625,105 @@
   /* ---------------------------------------------------------
      mobile command deck
      --------------------------------------------------------- */
+  // Keep destinations stable between visits. Only the three middle tabs are editable.
+  const destinations = {
+    status: ["Status", "Status", "Hunter vitals"],
+    hydration: ["Water", "Hydration", "Log water and set your target"],
+    training: ["Train", "Training Grounds", "Workouts and sets"],
+    quests: ["Quests", "Quests", "Daily and weekly rewards"],
+    nutrition: ["Food", "Nutrition", "Calories and macros"],
+    body: ["Body", "Body Log", "Checkpoints and strength"],
+    gates: ["Gates", "Gate Log", "Workout history"],
+    army: ["Army", "Shadow Army", "Unlocked allies"],
+    link: ["Link", "Data Link", "Apple Health and backups"]
+  };
+
+  function shortcuts() {
+    return Object.keys(destinations).filter(id => id !== "status" && $("#view-" + id));
+  }
+
+  function dockTabs(saved) {
+    const available = shortcuts();
+    const defaults = [available.includes("hydration") ? "hydration" : "gates", "training", "quests"];
+    return Array.isArray(saved) && new Set(saved).size === 3 && saved.length === 3 &&
+      saved.every(id => available.includes(id)) ? saved.slice() : defaults;
+  }
+
+  function navIcon(id) {
+    return $(`.nav-btn[data-view="${id}"] svg`).outerHTML;
+  }
+
+  function highlightTab() {
+    const more = $("#mobileMore");
+    const inMore = !!$(`.sheet-link[data-view="${currentView}"]`);
+    $$(".dock-btn, .sheet-link, .nav-btn").forEach(button => {
+      const selected = button === more ? inMore : button.dataset.view === currentView;
+      button.classList.toggle("is-active", selected);
+      if (selected) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+  }
+
+  function renderDock(state) {
+    const tabs = dockTabs(state.dock);
+    const dock = $(".dock-inner");
+    if (dock.dataset.tabs === tabs.join()) return;
+    dock.dataset.tabs = tabs.join();
+    $$(".dock-btn[data-view], .dock-badge").forEach(b => b.remove());
+    $("#mobileMore").setAttribute("aria-label", "More");
+    $("#mobileMore").insertAdjacentHTML("beforebegin", ["status", ...tabs].map(id =>
+      `<button class="dock-btn" data-view="${id}" aria-label="${destinations[id][1]}">
+         <span class="dock-icon">${navIcon(id)}</span><span class="dock-label">${destinations[id][0]}</span>
+       </button>`).join(""));
+    ($('.dock-btn[data-view="quests"]') || $("#mobileMore")).insertAdjacentHTML("beforeend",
+      '<span class="dock-badge" aria-hidden="true" hidden></span>');
+    $(".sheet-links").innerHTML = shortcuts().filter(id => !tabs.includes(id)).map(id =>
+      `<button class="sheet-link" data-view="${id}">${navIcon(id)}
+        <span><strong>${destinations[id][1]}</strong><small>${destinations[id][2]}</small></span>
+        <span class="sheet-arrow" aria-hidden="true">›</span></button>`).join("");
+    highlightTab();
+  }
+
+  function editDock(saved, save) {
+    const tabs = dockTabs(saved);
+    const choices = shortcuts();
+    let selected = 0;
+    closeMobileSheet();
+    openModal({
+      eyebrow: "Navigation",
+      title: "Customize tabs",
+      body: `<p>Choose a position, then tap a shortcut. The rest stay in More.</p>
+        <div class="dock-slots" role="group" aria-label="Middle tab positions"></div>
+        <div class="dock-options">${choices.map(id =>
+          `<button>${navIcon(id)}<span>${destinations[id][1]}</span></button>`).join("")}</div>
+        <button class="link-btn" id="dockReset">RESTORE DEFAULTS</button>`,
+      actions: [{ label: "CANCEL" }, { label: "SAVE TABS", kind: "primary", onClick: () => !save(tabs) }]
+    });
+    function update() {
+      $(".dock-slots").innerHTML = tabs.map((id, i) =>
+        `<button aria-pressed="${i === selected}" aria-label="Position ${i + 1}: ${destinations[id][1]}">
+          ${navIcon(id)}${destinations[id][0]}</button>`).join("");
+      $$(".dock-slots button").forEach((btn, i) => btn.onclick = () => {
+        selected = i;
+        update();
+        $$(".dock-slots button")[i].focus({ preventScroll: true });
+      });
+      $$(".dock-options button").forEach((btn, i) => {
+        const id = choices[i];
+        btn.setAttribute("aria-pressed", String(id === tabs[selected]));
+        btn.onclick = () => {
+          const other = tabs.indexOf(id);
+          if (other >= 0) tabs[other] = tabs[selected];
+          tabs[selected] = id;
+          update();
+          haptic();
+        };
+      });
+    }
+    $("#dockReset").onclick = () => { tabs.splice(0, 3, ...dockTabs()); update(); };
+    update();
+  }
+
   function toggleMobileSheet(force) {
     const sheet = $("#mobileSheet");
     const scrim = $("#mobileSheetScrim");
@@ -647,20 +750,15 @@
     scrollPositions.set(currentView, window.scrollY);
     currentView = view;
     document.body.dataset.screen = view;
-    $$(".nav-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
-    $$(".dock-btn[data-view], .sheet-link[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
-    const dockMore = $("#mobileMore");
-    if (dockMore) dockMore.classList.toggle("is-active", ["quests", "army", "link", "hydration"].includes(view));
+    highlightTab();
     closeMobileSheet();
     $$(".view").forEach((v) => v.classList.toggle("is-active", v.id === "view-" + view));
     if (location.hash !== "#" + view) {
       try { history.replaceState(null, "", "#" + view); } catch (err) { /* file protocol */ }
     }
-    const titles = {
-      status: "Status", gates: "Gate Log", quests: "Quests", training: "Training Grounds", body: "Body Log", army: "Shadow Army", link: "Data Link", hydration: "Hydration"
-    };
-    document.title = "ARISE // " + (titles[view] || "Hunter System");
+    document.title = "ARISE // " + destinations[view][1];
     if (view === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
+    if (view === "nutrition") window.dispatchEvent(new Event("arise:nutritionRefresh"));
     window.scrollTo(0, restoreY || 0);
   }
 
@@ -766,6 +864,7 @@
 
   window.SystemUI = {
     haptic,
+    editDock,
     openScore,
     render,
     renderClock,

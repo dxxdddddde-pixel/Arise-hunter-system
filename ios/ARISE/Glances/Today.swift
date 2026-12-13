@@ -2,15 +2,16 @@ import HealthKit
 import SwiftUI
 
 enum HunterTheme {
-    static let cyan = Color(red: 0.34, green: 0.90, blue: 1)
-    static let blue = Color(red: 0.25, green: 0.55, blue: 1)
-    static let violet = Color(red: 0.64, green: 0.52, blue: 1)
+    static let cyan = Color(red: 0.31, green: 0.93, blue: 1)
+    static let blue = Color(red: 0.35, green: 0.61, blue: 1)
+    static let violet = Color(red: 0.63, green: 0.54, blue: 1)
     static let ice = Color(red: 0.75, green: 0.89, blue: 1)
     static let panel = LinearGradient(colors: [Color(red: 0.04, green: 0.13, blue: 0.24),
         Color(red: 0.016, green: 0.024, blue: 0.051)], startPoint: .topLeading, endPoint: .bottomTrailing)
 }
 
 enum Metric: String, CaseIterable {
+    static let macros: [Metric] = [.protein, .carbs, .fat]
     case steps = "Steps", move = "Active", exercise = "Exercise", sleep = "Sleep"
     case water = "Water", calories = "Food", protein = "Protein", carbs = "Carbs", fat = "Fat"
 
@@ -47,8 +48,17 @@ struct Today {
     var date = Date()
     var values: [Metric: Double] = [:]
     var percentages: [String: Int] = [:]
+    var bands: [String: String] = [:]
     var waterTarget: Int?
     static let navy = Color(red: 0.025, green: 0.067, blue: 0.14)
+
+    // Missing samples are not zero grams. Only estimate a split from a complete set.
+    var macroShares: [Double] {
+        guard Metric.macros.allSatisfy({ values[$0] != nil }) else { return [] }
+        let energy = Metric.macros.map { max(0, values[$0] ?? 0) * ($0 == .fat ? 9 : 4) }
+        let total = energy.reduce(0, +)
+        return total > 0 ? energy.map { $0 / total } : []
+    }
 
     func text(_ metric: Metric) -> String {
         guard let value = values[metric] else { return "—" }
@@ -99,43 +109,5 @@ struct Today {
             }
         }
         return day
-    }
-}
-
-struct MacroSplit: View {
-    let day: Today
-    var body: some View {
-        let macros: [Metric] = [.protein, .carbs, .fat]
-        let energy = macros.map { (day.values[$0] ?? 0) * ($0 == .fat ? 9 : 4) }
-        let total = energy.reduce(0, +)
-        if total > 0 && macros.allSatisfy({ day.values[$0] != nil }) {
-            VStack(alignment: .leading, spacing: 3) {
-                GeometryReader { geometry in
-                    HStack(spacing: 0) {
-                        ForEach(macros.indices, id: \.self) { index in
-                            Rectangle().fill(macros[index].style.tint)
-                                .frame(width: geometry.size.width * energy[index] / total)
-                        }
-                    }.clipShape(Capsule())
-                }.frame(height: 9)
-                Text("Est. calorie split").font(.caption2).foregroundStyle(.secondary)
-            }.privacySensitive()
-        } else {
-            Text("Split unavailable").font(.caption2).foregroundStyle(.secondary)
-        }
-    }
-}
-
-struct MetricLine: View {
-    let metric: Metric
-    let day: Today
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: metric.style.icon).foregroundStyle(metric.style.tint).frame(width: 16)
-            Text(metric.rawValue).foregroundStyle(.secondary)
-            Spacer(minLength: 2)
-            Text(day.text(metric)).bold().monospacedDigit().privacySensitive()
-        }
-        .font(.caption).lineLimit(1).minimumScaleFactor(0.7)
     }
 }

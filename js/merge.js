@@ -62,6 +62,7 @@
       notifications: s.notifications !== false,
       bonusXp: num(s.bonusXp),
       goals: s.goals,
+      dock: s.dock,
       days: s.days,
       workouts: s.workouts,
       claimed: s.claimed,
@@ -161,6 +162,7 @@
     out.sound = settingsWinner.sound !== false;
     out.notifications = settingsWinner.notifications !== false;
     out.goals = clone(settingsWinner.goals || local.goals);
+    out.dock = clone(settingsWinner.dock);
 
     const remoteArchiveAt = Math.max(sectionTime(remote, "health"), Date.parse(remote.lastSync) || 0);
     const localArchiveAt = Math.max(sectionTime(local, "health"), Date.parse(local.lastSync) || 0);
