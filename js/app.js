@@ -198,28 +198,25 @@
     return ok;
   }
 
-  /* Apply a live snapshot from Google Health through the shared import pipeline. */
-  function applyLiveSnapshot(snapshot, options) {
-    const opts = options || {};
-    const auto = opts.auto === true;
-    const silent = auto || opts.silent === true;
+  /* Apple Health reads are initiated by the user on iPhone. */
+  function applyLiveSnapshot(snapshot) {
     let result;
     try {
       result = D.buildLiveResult(snapshot);
     } catch (err) {
       console.error("ARISE live snapshot failed", err);
-      if (!silent) UI.toast("error", "SNAPSHOT FAILED", err && err.message ? err.message : "The live source returned an unreadable snapshot.");
+      UI.toast("error", "SNAPSHOT FAILED", err && err.message ? err.message : "Apple Health returned an unreadable snapshot.");
       return false;
     }
     if (!Object.keys(result.days).length && !result.workouts.length) {
-      if (!silent) UI.toast("warn", "NO NEW DATA", "Google Health has no records for the requested window yet.");
+      UI.toast("warn", "NO NEW DATA", "Apple Health has no records for the requested window yet.");
       return false;
     }
-    if (!silent && Object.keys(state.days).length > 0) {
+    if (Object.keys(state.days).length > 0) {
       askReplace(result, (incoming) => commitResult(incoming, false, true));
       return false;
     }
-    return commitResult(result, false, true, { auto, silent });
+    return commitResult(result, false, true);
   }
 
   function levelUpIfNeeded(before, sourceText, quiet) {
@@ -266,28 +263,24 @@
     });
   }
 
-  function commitResult(result, demo, live, options) {
-    const opts = options || {};
-    const auto = opts.auto === true;
-    const silent = auto || opts.silent === true;
+  function commitResult(result, demo, live) {
     const before = D.levelInfo(D.totalXp(state)).level;
     state = D.applyImport(state, result);
-    persist(silent ? (auto ? "health-auto-sync" : "health-live-sync") : "health-sync", "health");
+    persist("health-sync", "health");
     UI.render(state);
-    if (!silent) UI.setView("status");
+    UI.setView("status");
     const summary = summarize(result);
     const source = String(result.meta.source || "Health archive");
     const label = demo ? "SIMULATION LOADED" : live ? source.toUpperCase() + " SYNCED" : "ARCHIVE SYNCED";
-    if (!silent) UI.toast("success", label, summary.text + (demo ? " · demo data" : ""));
+    UI.toast("success", label, summary.text + (demo ? " · demo data" : ""));
     UI.addLog(
       state,
       "good",
-      (demo ? "Demo archive loaded" : silent ? source + (auto ? " auto-sync" : " live sync") : live ? source + " live sync" : source + " archive synced") +
+      (demo ? "Demo archive loaded" : source + " synced") +
         ": " + result.meta.days + " days, " + result.meta.workouts + " gates, " + result.meta.records + " records."
     );
-    if (live && H && typeof H.markSynced === "function") H.markSynced(state.cloud && state.cloud.email);
-    if (!silent) sfx.confirm();
-    levelUpIfNeeded(before, silent ? (auto ? "auto-sync" : "live sync") : demo ? "simulation" : live ? source : "sync", silent);
+    sfx.confirm();
+    levelUpIfNeeded(before, demo ? "simulation" : source);
     return true;
   }
 
@@ -316,7 +309,7 @@
       UI.openModal({
         title: "Load Simulated Archive?",
         body: `<p>This loads 40 days of realistic health data so you can preview the full interface.</p>
-               <p>Your current archive will be <strong>replaced</strong>. Identity and quest bonuses are preserved. You can sync your Google Health data at any time.</p>`,
+               <p>Your current archive will be <strong>replaced</strong>. Identity and quest bonuses are preserved.</p>`,
         actions: [
           { label: "CANCEL" },
           { label: "LOAD DEMO", kind: "primary", onClick: () => runDemo() }
@@ -409,7 +402,6 @@
             const body = state.body;
             const strength = state.strength;
             const cloud = state.cloud;
-            const health = state.health;
             state = D.defaultState();
             state.hunter.name = name;
             state.sound = sound;
@@ -417,7 +409,6 @@
             state.body = body;
             state.strength = strength;
             state.cloud = cloud;
-            state.health = health;
             state.logs = [];
             D.saveState(state);
             UI.render(state);
@@ -572,9 +563,8 @@
 
     function startLiveSync() {
       UI.setView("link");
-      if (!H) return;
-      if (typeof H.enableLiveSync === "function") H.enableLiveSync();
-      else if (typeof H.toggleAutoSync === "function") H.toggleAutoSync();
+      if (H) H.enableLiveSync();
+      else $("#appleHealthGuide").open = true;
     }
 
     $("#syncBtn").addEventListener("click", startLiveSync);
@@ -691,7 +681,7 @@
 
     if (!Object.keys(state.days).length) {
       setTimeout(() => {
-        UI.toast("warn", "AWAITING SYNC", "Connect Google Health or load a demo archive to begin.");
+        UI.toast("warn", "AWAITING SYNC", H ? "Connect Apple Health or load a demo archive to begin." : "Import a backup or load a demo archive to begin.");
       }, 2200);
     }
   }

@@ -6,6 +6,16 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>ARISE</string>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>AppIcon60x60</string>
+			</array>
+		</dict>
+	</dict>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,7 +33,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>ARISE reads steps, workouts, sleep and heart data from your Apple Watch to calculate recovery, strain and sleep scores. All processing happens on your iPhone; nothing is uploaded.</string>
+	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, wrist temperature and cardio fitness from Apple Health to calculate your daily scores. Data is processed locally on this iPhone.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiredDeviceCapabilities</key>

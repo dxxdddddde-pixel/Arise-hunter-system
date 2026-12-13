@@ -6,8 +6,9 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-BUILD="$ROOT/build"
-rm -rf "$BUILD"
+BUILD="$ROOT/build/iphone"
+rm -rf "$BUILD/Payload" "$BUILD/ARISE.xcarchive"
+rm -f "$BUILD/ARISE-HealthKit.ipa"
 mkdir -p "$BUILD/Payload"
 
 echo "==> Building ARISE.app"
@@ -28,11 +29,17 @@ codesign --force --sign - \
   --entitlements ios/ARISE/ARISE/ARISE.entitlements \
   "$BUILD/Payload/ARISE.app"
 
-codesign -d --entitlements :- "$BUILD/Payload/ARISE.app"
+APP="$BUILD/Payload/ARISE.app"
+codesign --verify --strict "$APP"
+codesign -d --entitlements - "$APP" > "$BUILD/ARISE.entitlements"
+python3 -c 'import plistlib, sys; assert plistlib.load(open(sys.argv[1], "rb"))["com.apple.developer.healthkit"] is True' "$BUILD/ARISE.entitlements"
+test -f "$APP/Web/js/apple-health.js"
+test -f "$APP/AppIcon60x60@3x.png"
+test -x "$APP/ARISE"
 
 echo "==> Zipping IPA"
 cd "$BUILD"
 zip -qry ARISE-HealthKit.ipa Payload
-cp "$ROOT/ios/ARISE/ARISE/ARISE.entitlements" "$BUILD/ARISE.entitlements"
+unzip -tq ARISE-HealthKit.ipa
 ls -lh ARISE-HealthKit.ipa
 echo "Done: $BUILD/ARISE-HealthKit.ipa"

@@ -30,6 +30,10 @@ enum StateStore {
 
     static func save(_ json: String) {
         guard let url = fileURL, let data = json.data(using: .utf8) else { return }
-        try? data.write(to: url, options: .atomic)
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        var protectedURL = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? protectedURL.setResourceValues(values)
     }
 }

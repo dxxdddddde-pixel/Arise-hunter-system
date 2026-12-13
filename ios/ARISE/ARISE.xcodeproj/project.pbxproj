@@ -139,7 +139,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nSRC=\"${SRCROOT}/../..\"\nDST=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Web\"\nrm -rf \"$DST\"\nmkdir -p \"$DST\"\ncp -R \"$SRC/index.html\" \"$SRC/styles.css\" \"$SRC/js\" \"$SRC/assets\" \"$DST/\"\necho \"ARISE: bundled web dashboard into $DST\"\n";
+			shellScript = "set -e\nAPP=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nrm -rf \"$APP/Web\"\n/usr/bin/python3 \"$SRCROOT/../bundle_web.py\" \"$APP/Web\"\ncp \"$APP/Web/assets/icons/apple-touch-icon.png\" \"$APP/AppIcon60x60@3x.png\"\nsips -z 120 120 \"$APP/AppIcon60x60@3x.png\" --out \"$APP/AppIcon60x60@2x.png\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -201,8 +201,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ARISE/ARISE.entitlements;
-				CODE_SIGN_IDENTITY = "";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ARISE/Info.plist;
@@ -219,8 +218,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ARISE/ARISE.entitlements;
-				CODE_SIGN_IDENTITY = "";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ARISE/Info.plist;

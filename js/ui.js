@@ -202,7 +202,7 @@
       s.recovery >= 65 ? "OPTIMAL" :
       s.recovery >= 45 ? "MODERATE" : "DEPLETED";
     $("#recoveryDesc").textContent = s.recovery === null
-      ? "Sync Google Health data to calculate recovery from sleep, heart rate and body temperature."
+      ? "Sync Apple Health data to calculate recovery from sleep, heart rate and body temperature."
       : "HRV " + (day.hrv || "—") + " ms · resting HR " + (day.rhr || "—") + " bpm · sleep " + (day.sleepHours || 0) + "h.";
     $("#recoverySpark").innerHTML = sparkline(dash.series.recovery, "#54ffc1", 100);
 
@@ -341,7 +341,7 @@
     $("#gateCount").textContent = list.length + " RECORDS";
 
     if (!list.length) {
-      $("#gateList").innerHTML = `<div class="empty-list">NO GATES IN THIS WINDOW<br/><button class="btn btn-ghost btn-sm" data-view="link">TURN ON LIVE SYNC</button></div>`;
+      $("#gateList").innerHTML = `<div class="empty-list">NO GATES IN THIS WINDOW<br/><button class="btn btn-ghost btn-sm" data-view="link">OPEN DATA LINK</button></div>`;
       return;
     }
 
@@ -443,8 +443,8 @@
   function renderLink(state, dash) {
     const imp = state.lastImport;
     const health = window.SystemHealth ? window.SystemHealth.status() : null;
-    const healthLive = !!(health && (health.authorized || health.lastSyncAt));
-    const live = !!imp || healthLive;
+    if (health) window.SystemHealth.render();
+    const live = !!imp;
     const chip = $("#linkChip");
     const syncChip = $("#syncChip");
     const stateEl = $("#linkState");
@@ -455,31 +455,17 @@
     [chip, syncChip, stateEl].forEach((el) => {
       if (el) el.classList.toggle("is-live", live);
     });
-    if (linkChipText) {
-      linkChipText.textContent = health && health.syncing ? "HEALTH SYNCING"
-        : health && health.partial ? "PARTIAL HEALTH LINK"
-        : healthLive ? "GOOGLE HEALTH LINK"
-        : live ? "ARCHIVE LINKED" : "AWAITING SYNC";
-    }
-    if (syncChipText) {
-      syncChipText.textContent = health && health.syncing ? "HEALTH SYNCING"
-        : health && health.partial ? "PARTIAL HEALTH LINK"
-        : healthLive ? "GOOGLE HEALTH LIVE"
-        : live ? "ARCHIVE SYNCED" : "AWAITING SYNC";
-    }
-    if (label) {
-      label.textContent = health && health.partial ? "PARTIAL HEALTH LINK"
-        : healthLive ? "GOOGLE HEALTH LIVE"
-        : live ? "ARCHIVE LINKED" : "SIGNAL LOST";
-    }
+    const signal = health?.syncing ? "HEALTH SYNCING" : health?.lastError ? "CHECK ACCESS"
+      : health?.lastSyncAt ? "APPLE HEALTH SYNCED" : live ? "ARCHIVE LINKED" : "";
+    if (linkChipText) linkChipText.textContent = signal || "AWAITING SYNC";
+    if (syncChipText) syncChipText.textContent = signal || "AWAITING SYNC";
+    if (label) label.textContent = signal || "SIGNAL LOST";
 
     $("#linkStatusText").textContent = health && health.syncing ? "SYNCING"
       : health && health.lastError ? "ERROR"
-      : health && health.authorized ? (health.partial ? "PARTIAL" : "LIVE")
-      : health && health.lastSyncAt ? "LINKED"
       : live ? "SYNCED" : "STANDBY";
     $("#lastSyncText").textContent = D.fmtDateTime(state.lastSync);
-    $("#linkSourceText").textContent = imp ? imp.source : healthLive ? "Google Health" : "—";
+    $("#linkSourceText").textContent = imp ? imp.source : "—";
     $("#linkSourceText").title = imp ? imp.filename : "";
     $("#archiveRange").textContent = imp && imp.rangeStart && imp.rangeEnd
       ? (imp.rangeStart === imp.rangeEnd
@@ -493,40 +479,22 @@
     const status = $("#importStatus");
     if (status) {
       status.classList.toggle("is-live", live);
-      if (health && health.lastError) {
-        status.innerHTML = `<div class="import-status-mark">!</div><div>
-             <strong>GOOGLE HEALTH ERROR</strong>
-             <p>${esc(health.lastError)}</p>
-           </div>`;
-      } else if (health && health.authorized) {
-        const autoNote = health.autoSync
-          ? health.autoSyncPaused
-            ? ` Live sync is paused (${esc(health.autoSyncPaused)}); press RENEW GOOGLE HEALTH SYNC to resume.`
-            : " Live sync refreshes the archive every minute while this tab is open."
-          : " Press TURN ON GOOGLE HEALTH SYNC to refresh the archive.";
-        status.innerHTML = `<div class="import-status-mark">✓</div><div>
-             <strong>${health.partial ? "PARTIAL GOOGLE HEALTH LINK" : "GOOGLE HEALTH CONNECTED"}</strong>
-             <p>Authorized for this browser session. ${health.partial ? "Some read scopes were not granted, so those metrics stay blank. " : ""}${autoNote}</p>
-           </div>`;
+      if (health?.apple) {
+        const title = health.syncing ? "READING APPLE HEALTH" : health.lastError ? "APPLE HEALTH"
+          : imp ? "ARCHIVE ACTIVE" : "CONNECT APPLE HEALTH";
+        const detail = health.lastError || (imp ? `${imp.source} · ${imp.days} days · ${imp.workouts} workouts`
+          : "Sync the Health app on your iPhone to import Apple Watch activity.");
+        status.innerHTML = `<div class="import-status-mark">${health.lastError ? "!" : imp ? "✓" : "·"}</div>
+          <div><strong>${title}</strong><p>${esc(detail)}</p></div>`;
       } else if (imp) {
         status.innerHTML = `<div class="import-status-mark">✓</div><div>
              <strong>ARCHIVE ACTIVE · ${imp.days} DAYS · ${imp.workouts} GATES</strong>
              <p>${esc(imp.filename || "health archive")} processed locally. Scores recalculated from ${D.fmtShort(imp.rangeStart || dash.activeKey)}${imp.rangeEnd ? " – " + D.fmtShort(imp.rangeEnd) : ""}.</p>
            </div>`;
-      } else if (health && health.lastSyncAt) {
-        const autoNote = health.autoSync
-          ? health.autoSyncPaused
-            ? ` Live sync is paused (${esc(health.autoSyncPaused)}). Press RENEW GOOGLE HEALTH SYNC to resume.`
-            : " Live sync will resume after the next successful refresh."
-          : " Press TURN ON GOOGLE HEALTH SYNC to refresh your archive.";
-        status.innerHTML = `<div class="import-status-mark">✓</div><div>
-             <strong>GOOGLE HEALTH LINKED</strong>
-             <p>Authorization is session-only.${autoNote}</p>
-           </div>`;
       } else {
         status.innerHTML = `<div class="import-status-mark">!</div><div>
              <strong>NO ARCHIVE DETECTED</strong>
-             <p>Connect Google Health and sync at least one day of data to initialize scores, stats and quests.</p>
+              <p>Import a backup or load the demo to initialize scores, stats and quests.</p>
            </div>`;
       }
     }

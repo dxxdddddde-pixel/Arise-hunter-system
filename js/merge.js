@@ -55,7 +55,6 @@
     const training = s.training || {};
     const body = s.body || {};
     const strength = s.strength || {};
-    const health = s.health || {};
     const pick = {
       version: s.version,
       hunter: s.hunter,
@@ -77,13 +76,6 @@
       },
       body: { entries: body.entries || [] },
       strength: { entries: strength.entries || [] },
-      health: {
-        lastSyncAt: num(health.lastSyncAt),
-        autoSync: health.autoSync === true,
-        scopes: health.scopes || [],
-        email: health.email || null,
-        lastError: health.lastError || null
-      },
       deleted: s.deleted,
       sync: { sections: s.sync.sections || {} }
     };
@@ -170,20 +162,15 @@
     out.sound = settingsWinner.sound !== false;
     out.notifications = settingsWinner.notifications !== false;
     out.goals = clone(settingsWinner.goals || local.goals);
-    out.health.autoSync = settingsWinner.health.autoSync === true;
-    out.health.scopes = Array.isArray(settingsWinner.health.scopes) ? clone(settingsWinner.health.scopes) : [];
-    out.health.email = settingsWinner.health.email || null;
-    out.health.lastError = settingsWinner.health.lastError || null;
 
-    const remoteArchiveAt = Math.max(num(remote.health.lastSyncAt), num(remote.lastSync));
-    const localArchiveAt = Math.max(num(local.health.lastSyncAt), num(local.lastSync));
+    const remoteArchiveAt = Math.max(sectionTime(remote, "health"), Date.parse(remote.lastSync) || 0);
+    const localArchiveAt = Math.max(sectionTime(local, "health"), Date.parse(local.lastSync) || 0);
     const archiveWinner = remoteArchiveAt > localArchiveAt ? remote : local;
     out.days = clone(archiveWinner.days);
     out.workouts = clone(archiveWinner.workouts);
     out.imports = clone(archiveWinner.imports);
     out.lastSync = archiveWinner.lastSync || null;
     out.lastImport = clone(archiveWinner.lastImport);
-    out.health.lastSyncAt = archiveWinner.health.lastSyncAt || null;
 
     const claimed = {};
     Object.keys(local.claimed || {}).forEach((key) => { if (local.claimed[key]) claimed[key] = true; });

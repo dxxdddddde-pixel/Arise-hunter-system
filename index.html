@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#04060d" />
-  <meta name="description" content="ARISE — a Solo Leveling inspired health system for your Google Health data." />
+  <meta name="description" content="ARISE — a Solo Leveling inspired health system with Apple Health on iPhone." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -168,7 +168,7 @@
                 <path d="M9 18.5h.01"/><path d="M12 9v3l2 1.5"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Link</strong><small>Google Health sync</small></span>
+            <span class="nav-text"><strong>Link</strong><small>Apple Health</small></span>
             <span class="nav-glow"></span>
           </button>
         </nav>
@@ -198,10 +198,10 @@
             <div class="empty-copy">
               <p class="eyebrow">NO SIGNAL DETECTED</p>
               <h3>The System awaits your first sync.</h3>
-              <p>Turn on Google Health live sync to awaken your status window, or load a simulated hunter archive to preview the interface.</p>
+              <p>Sync Apple Health in the ARISE iPhone app, or load a simulated hunter archive to preview the interface.</p>
             </div>
             <div class="empty-actions">
-              <button class="btn btn-primary" id="emptySync">ENABLE LIVE SYNC</button>
+              <button class="btn btn-primary" id="emptySync">APPLE HEALTH SETUP</button>
               <button class="btn btn-ghost" id="emptyDemo">LOAD DEMO</button>
             </div>
           </div>
@@ -220,7 +220,7 @@
                     <em id="recoveryRaw">RAW -- / 100</em>
                   </div>
                 </div>
-                <p class="score-desc" id="recoveryDesc">Sync Google Health data to calculate recovery from resting heart rate, body temperature and sleep.</p>
+                <p class="score-desc" id="recoveryDesc">Sync Apple Health data to calculate recovery from resting heart rate, body temperature and sleep.</p>
               </div>
               <div class="spark" id="recoverySpark"></div>
             </article>
@@ -667,7 +667,7 @@
             <div class="body-chart" id="bodyChart"></div>
             <div class="chart-caption" id="bodyCaption"></div>
             <div class="body-checkpoint-list" id="bodyCheckpointList"></div>
-            <p class="panel-note">Log weight and waist once every 14 days. Average steps are read from your synced Google Health archive for the 14 days ending on the checkpoint date.</p>
+            <p class="panel-note">Log weight and waist once every 14 days. Average steps are read from your synced archive for the 14 days ending on the checkpoint date.</p>
           </article>
 
           <article class="panel strength-panel">
@@ -718,7 +718,7 @@
         <section class="view" id="view-link" aria-labelledby="linkTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">GOOGLE HEALTH UPLINK</p>
+              <p class="eyebrow">APPLE HEALTH UPLINK</p>
               <h1 id="linkTitle">Data Link</h1>
             </div>
             <span class="sync-chip is-static" id="linkChip">
@@ -729,11 +729,11 @@
 
           <div class="link-grid">
             <div class="link-main">
-              <article class="panel health-panel">
+              <article class="panel health-panel" hidden>
                 <div class="panel-head">
                   <div>
-                    <p class="eyebrow">GOOGLE HEALTH UPLINK</p>
-                    <h3>Live Biometrics</h3>
+                    <p class="eyebrow">IPHONE · APPLE WATCH</p>
+                    <h3>Apple Health</h3>
                   </div>
                   <span class="sync-chip is-static" id="healthChip">
                     <span class="sync-chip-dot"></span>
@@ -746,31 +746,30 @@
                   <strong id="healthStatusText">READY</strong>
                 </div>
                 <div class="link-detail">
-                  <span>ACCOUNT</span>
-                  <strong id="healthAccountText">NOT LINKED</strong>
+                  <span>SOURCE</span>
+                  <strong>HEALTHKIT</strong>
                 </div>
                 <div class="link-detail">
                   <span>LAST SYNC</span>
                   <strong id="healthLastSyncText">NEVER</strong>
                 </div>
                 <div class="link-detail">
-                  <span>LIVE SYNC</span>
-                  <strong id="healthAutoSyncText">OFF</strong>
-                </div>
-                <div class="link-detail">
-                  <span>NEXT SYNC</span>
-                  <strong id="healthNextSyncText">—</strong>
+                  <span>SYNC MODE</span>
+                  <strong>ON DEMAND</strong>
                 </div>
 
-                <p class="cloud-note" id="healthNote">Turn on live sync to refresh the last 40 days every minute while this app is open.</p>
+                <p class="cloud-note" id="healthNote" aria-live="polite"></p>
                 <div class="link-actions health-actions">
-                  <button class="btn btn-primary btn-sm" id="healthLiveBtn" type="button" aria-pressed="false">TURN ON GOOGLE HEALTH SYNC</button>
-                  <button class="btn btn-ghost btn-sm" id="healthLiveOffBtn" type="button" hidden>TURN OFF</button>
-                  <button class="btn btn-danger btn-sm" id="healthDisconnectBtn" type="button" hidden>DISCONNECT</button>
+                  <button class="btn btn-primary btn-sm" id="healthLiveBtn" type="button">CONNECT APPLE HEALTH</button>
                 </div>
               </article>
 
 
+              <details class="panel" id="appleHealthGuide" open>
+                <summary style="cursor:pointer;color:var(--cyan)">Apple Health &amp; Apple Watch</summary>
+                <p class="cloud-note">Direct access requires the native ARISE iPhone app. Safari and Home Screen web apps cannot read HealthKit.</p>
+                <p class="cloud-note">On your iPhone, open the native app, tap Sync, and choose which Apple Health categories to share. Watch activity appears after it reaches the Health app.</p>
+              </details>
             </div>
 
             <div class="link-side">
@@ -877,7 +876,7 @@
 
               <article class="panel note-panel">
                 <p class="eyebrow">TECHNICAL NOTE</p>
-                <p>Google Health is the only live source. Health data must already exist in your Google Health / Fitbit profile; ARISE does not read Apple Health files. Grant any subset of the three read scopes — ungranted metrics stay blank.</p>
+                <p>Apple Health sync is available in the native iPhone app. In a browser, load the demo or import an ARISE backup.</p>
               </article>
             </div>
           </div>
@@ -1050,14 +1049,13 @@
   <input type="file" id="backupInput" accept=".json,application/json" hidden />
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="firebase-config.js?v=18"></script>
-  <script src="js/data.js?v=18"></script>
-  <script src="js/ui.js?v=18"></script>
+  <script src="firebase-config.js?v=24"></script>
+  <script src="js/data.js?v=24"></script>
+  <script src="js/ui.js?v=24"></script>
   <script src="js/training.js?v=18"></script>
-  <script src="js/body.js?v=18"></script>
-  <script src="js/merge.js?v=18"></script>
+  <script src="js/body.js?v=24"></script>
+  <script src="js/merge.js?v=24"></script>
   <script src="js/cloud.js?v=18"></script>
-  <script src="js/health.js?v=18"></script>
-  <script src="js/app.js?v=18"></script>
+  <script src="js/app.js?v=24"></script>
 </body>
 </html>

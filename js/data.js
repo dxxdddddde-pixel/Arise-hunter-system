@@ -200,13 +200,6 @@
         reminder: { enabled: true, nextAt: null, lastPromptAt: null }
       },
       strength: { entries: [] },
-      health: {
-        lastSyncAt: null,
-        lastError: null,
-        email: null,
-        scopes: [],
-        autoSync: false
-      },
       cloud: {
         uid: null,
         email: null,
@@ -231,24 +224,17 @@
   function normalizeState(s) {
     const base = defaultState();
     if (!s || typeof s !== "object") return base;
+    // Retain imported metrics, but discard retired provider account settings.
+    const { health, fit, ...saved } = s;
     return {
       ...base,
-      ...s,
+      ...saved,
       hunter: { ...base.hunter, ...(s.hunter || {}) },
       goals: { ...base.goals, ...(s.goals || {}) },
       notifications: s.notifications !== false,
       training: s.training && typeof s.training === "object" ? s.training : null,
       body: s.body && typeof s.body === "object" ? s.body : base.body,
       strength: s.strength && typeof s.strength === "object" ? s.strength : base.strength,
-      health: (() => {
-        const saved = s.health && typeof s.health === "object"
-          ? s.health
-          : s.fit && typeof s.fit === "object" ? s.fit : null;
-        const merged = saved ? { ...base.health, ...saved } : { ...base.health };
-        merged.scopes = Array.isArray(merged.scopes) ? merged.scopes : [];
-        merged.autoSync = merged.autoSync === true;
-        return merged;
-      })(),
       cloud: s.cloud && typeof s.cloud === "object" ? { ...base.cloud, ...s.cloud } : base.cloud,
       days: s.days && typeof s.days === "object" ? s.days : {},
       workouts: Array.isArray(s.workouts) ? s.workouts : [],
@@ -280,7 +266,9 @@
 
   function saveState(state) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const data = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, data);
+      window.SystemHealth?.saveNative?.(data);
       return true;
     } catch (err) {
       console.warn("ARISE: could not persist save data", err);
@@ -877,7 +865,7 @@
       delete d._avg;
 
       const staged = (d.deepHours || 0) + (d.remHours || 0) + (d.coreHours || 0);
-      if (staged > 0) d.sleepHours = staged;
+      if (staged > 0) d.sleepHours = Math.max(d.sleepHours || 0, staged);
 
       if (!(d.exerciseMinutes > 0) && map[key] && map[key].length) {
         d.exerciseMinutes = Math.round(map[key].reduce((s, w) => s + w.duration, 0));
@@ -948,7 +936,7 @@
         end: w.end || null,
         duration: w.duration,
         energy: w.energy,
-        source: w.source || "Google Health"
+        source: w.source || "Apple Health"
       });
     });
 
@@ -963,8 +951,8 @@
 
     return buildResult(
       acc,
-      snapshot.source || "Google Health",
-      snapshot.filename || "google-health-live"
+      snapshot.source || "Apple Health",
+      snapshot.filename || "healthkit-live"
     );
   }
 
