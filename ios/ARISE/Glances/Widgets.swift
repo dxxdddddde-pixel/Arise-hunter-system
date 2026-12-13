@@ -57,7 +57,10 @@ struct DailyProvider: TimelineProvider {
         let calculate = context.evaluateScript("""
             (function(snapshot) {
               const d = window.SystemData, key = d.todayKey();
-              const state = d.buildLiveResult(snapshot);
+              // A first launch or a denied read may have no supported samples.
+              let state;
+              try { state = d.buildLiveResult(snapshot); }
+              catch { return {}; }
               if (!state.days[key]) return {};
               const result = {};
               for (const name of ["Strain", "Recovery", "Sleep"]) {
