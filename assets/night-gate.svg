@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 180" fill="none">
+  <defs>
+    <radialGradient id="sky" cx="77%" cy="48%" r="63%" gradientTransform="translate(0 -0.48) scale(1 2)">
+      <stop stop-color="#8cfaff"/><stop offset=".17" stop-color="#298bff"/>
+      <stop offset=".4" stop-color="#273ca4"/><stop offset=".72" stop-color="#102653"/>
+      <stop offset="1" stop-color="#081528"/>
+    </radialGradient>
+    <linearGradient id="moon" x2=".2" y2="1">
+      <stop stop-color="#e9ffff"/><stop offset=".48" stop-color="#81e8ff"/><stop offset="1" stop-color="#428aff"/>
+    </linearGradient>
+    <linearGradient id="stone" x2="0" y2="1">
+      <stop stop-color="#273e85"/><stop offset=".6" stop-color="#0a1d4d"/><stop offset="1" stop-color="#2566c0"/>
+    </linearGradient>
+    <radialGradient id="mist">
+      <stop stop-color="#bfffff"/><stop offset=".29" stop-color="#3bbfff" stop-opacity=".82"/><stop offset="1" stop-color="#4359ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop offset=".48" stop-color="#061127" stop-opacity="0"/><stop offset=".9" stop-color="#051023"/>
+    </linearGradient>
+    <path id="tower" d="M-6 0v-24l-2-3h3v-10l2 2 3-30 3 30 2-2v10h3l-2 3V0" fill="url(#stone)"/>
+    <path id="flare" fill="#cdfaff" d="M0-6 .7-1 4 0 .7.8 0 6-.7.8-4 0l3.3-1Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h440v180H0z"/>
+  <g fill="#b7eaff">
+    <circle cx="235" cy="57" r=".9"/><circle cx="281" cy="24" r=".8"/><circle cx="247" cy="13" r=".7"/>
+    <circle cx="406" cy="36" r="1.1"/><circle cx="413" cy="12" r=".8"/><circle cx="298" cy="10" r=".8"/>
+    <circle cx="272" cy="49" r="1"/><circle cx="393" cy="62" r=".8"/><circle cx="359" cy="5" r=".7"/>
+    <path d="m207 78 50-38-48 38zm51-53 32-22-30 22zm124 9 47-32-45 32z" opacity=".45"/>
+  </g>
+  <ellipse cx="342" cy="65" rx="101" ry="91" fill="url(#mist)"/>
+  <g stroke="#b0eaff" stroke-width=".6">
+    <circle cx="342" cy="64" r="51" opacity=".7"/>
+    <circle cx="342" cy="64" r="55" stroke-dasharray="1 5" opacity=".7"/>
+    <path d="m342 0 59 64-59 64-59-64Z" opacity=".48"/>
+    <circle cx="342" cy="64" r="41" fill="url(#moon)" stroke="#efffff"/>
+  </g>
+  <path fill="#c5faff" opacity=".57" d="m238 71 60-10 12 1 19-2-41 8-9-2zm120-21 43-10 14 1 25-5-48 11zm-38 34 88-20-23 9-36 5z"/>
+  <path fill="#2d60bb" d="m173 114 44-45 17 8 9-6 19 17 16-6 14 9 19-12 27 23 27-20 8 4 15-15 8 7 23-19 21-6v87H173z"/>
+  <g>
+    <use href="#tower" transform="translate(293 108) scale(.6 .7)"/>
+    <use href="#tower" transform="translate(301 103) scale(.65 .53)"/>
+    <use href="#tower" transform="translate(318 102) scale(.9 1.06)"/>
+    <use href="#tower" transform="translate(326 94) scale(.65 .74)"/>
+    <use href="#tower" transform="translate(342 93) scale(1.25 1.27)"/>
+    <use href="#tower" transform="translate(355 92) scale(.53 .77)"/>
+    <use href="#tower" transform="translate(365 105) scale(.88 1.14)"/>
+    <use href="#tower" transform="translate(387 102) scale(.7 .72)"/>
+    <use href="#tower" transform="translate(396 104) scale(.5 .6)"/>
+  </g>
+  <path fill="#0b1c46" d="m273 112 25-19 10-3V71l3-7 3 7v12l12-10 5-19 3 7 8-14 10 15 2-6 4 18 12 10V69l4-11 3 11v24l23 14v24H273Z"/>
+  <path fill="#4c97fc" d="m331 86 11-24 11 24-11-19zm-14-24h2v9h-2zm47-1h2v10h-2zm-23-20h2v5h-2zm-33 37h1v7h-1zm64-4h1v8h-1z"/>
+  <path fill="#99faff" d="M335 111V88q1-9 7-15 6 6 7 15v23z"/>
+  <ellipse cx="342" cy="103" rx="92" ry="35" fill="url(#mist)"/>
+  <path fill="#102457" d="m176 114 44-36 19 1 12-19 26 42 20 2 20 17 25-17 26 14 51-51 21 6v107H176z"/>
+  <path fill="#4179e4" d="m251 60 15 31-11-11 8 16zm168 7-19 30 5-14-17 16z"/>
+  <path fill="#05102b" d="m153 122 43-40 31 11 10-6 16 21 26 3 17 13 32-6 11-4 21 4 33-9 29-22 18-17v110H153Z"/>
+  <path stroke="#56d7ff" d="m280 111 16 13 32-6 11-4 21 4 33-9 29-22" opacity=".7"/>
+  <path fill="#07112c" d="m265 40 8-6-3 17zm17 33 5-8-1 13zm114-26 5 3-5 10zm18 15 7-10 2 6z"/>
+  <use href="#flare" x="283" y="64"/><use href="#flare" x="401" y="64"/><use href="#flare" x="342" y="10"/>
+  <path fill="url(#shade)" d="M0 0h440v180H0z"/>
+</svg>

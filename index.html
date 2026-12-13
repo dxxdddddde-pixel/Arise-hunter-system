@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="assets/fonts.css" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body data-rank="E">
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -80,14 +80,22 @@
     <div class="layout">
       <aside class="sidebar">
         <div class="hunter-card">
+          <div class="gate-sky" aria-hidden="true"></div>
           <div class="rank-seal" id="rankSeal">
             <span id="rankLetter">E</span>
-            <i></i>
+            <svg viewBox="0 0 60 68" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M30 2 57 17v31L30 66 3 48V17Z" fill="currentColor" fill-opacity=".1"/>
+              <path d="M30 8 52 20v25L30 60 8 45V20Z" stroke-opacity=".45"/>
+              <path d="m15 11 15-9 15 9M3 37v11l14 9m40-20v11l-14 9" stroke-width="2.5"/>
+            </svg>
           </div>
           <div class="hunter-id">
             <p class="eyebrow">DESIGNATED HUNTER</p>
             <h2 id="hunterName">SUNG JIN-WOO</h2>
-            <button class="link-btn" id="editName">EDIT IDENTIFIER</button>
+            <button class="link-btn" id="editName">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 15 12-12 5 5L9 20l-6 1zm9-9 5 5"/></svg>
+              EDIT IDENTIFIER
+            </button>
           </div>
           <div class="level-row">
             <span>LV.</span>
@@ -184,7 +192,7 @@
         <section class="view is-active" id="view-status" aria-labelledby="statusTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">STATUS WINDOW <span class="eyebrow-dot"></span> <span id="statusDate">--</span></p>
+              <p class="eyebrow" id="statusDate">--</p>
               <h1 id="statusTitle">Hunter Status</h1>
             </div>
             <button class="sync-chip" id="syncChip" data-view="link">
@@ -196,9 +204,8 @@
 
           <div class="empty-banner" id="emptyBanner">
             <div class="empty-copy">
-              <p class="eyebrow">NO SIGNAL DETECTED</p>
-              <h3>The System awaits your first sync.</h3>
-              <p>Sync Apple Health in the ARISE iPhone app, or load a simulated hunter archive to preview the interface.</p>
+              <h3>Awaken your scores</h3>
+              <p>Sync Apple Health on iPhone to see your daily scores, or try a demo with sample data.</p>
             </div>
             <div class="empty-actions">
               <button class="btn btn-primary" id="emptySync">APPLE HEALTH SETUP</button>
@@ -206,61 +213,19 @@
             </div>
           </div>
 
-          <div class="score-grid score-bevel" role="group" aria-label="Hunter readiness scores">
-            <article class="score-card" data-tone="vitality" id="cardRecovery">
-              <div class="score-top">
-                <span class="eyebrow">RECOVERY</span>
-                <span class="score-tag" id="recoveryTag">NO DATA</span>
-              </div>
-              <div class="score-main">
-                <div class="bevel-gauge" id="recoveryBevel" role="img" aria-label="Recovery: no data">
-                  <i class="bevel-fill" aria-hidden="true"></i>
-                  <div class="bevel-value">
-                    <strong id="recoveryVal">--</strong><span>%</span>
-                    <em id="recoveryRaw">RAW -- / 100</em>
-                  </div>
-                </div>
-                <p class="score-desc" id="recoveryDesc">Sync Apple Health data to calculate recovery from resting heart rate, body temperature and sleep.</p>
-              </div>
-              <div class="spark" id="recoverySpark"></div>
-            </article>
-
-            <article class="score-card" data-tone="strain" id="cardStrain">
-              <div class="score-top">
-                <span class="eyebrow">STRAIN</span>
-                <span class="score-tag" id="strainTag">NO DATA</span>
-              </div>
-              <div class="score-main">
-                <div class="bevel-gauge" id="strainBevel" role="img" aria-label="Strain: no data">
-                  <i class="bevel-fill" aria-hidden="true"></i>
-                  <div class="bevel-value">
-                    <strong id="strainVal">--</strong><span>%</span>
-                    <em id="strainRaw">ACTIVITY ESTIMATE</em>
-                  </div>
-                </div>
-                <p class="score-desc" id="strainDesc">Daily cardiovascular load from active energy, exercise minutes and gate activity.</p>
-              </div>
-              <div class="spark" id="strainSpark"></div>
-            </article>
-
-            <article class="score-card" data-tone="sleep" id="cardSleep">
-              <div class="score-top">
-                <span class="eyebrow">SLEEP</span>
-                <span class="score-tag" id="sleepTag">NO DATA</span>
-              </div>
-              <div class="score-main">
-                <div class="bevel-gauge" id="sleepBevel" role="img" aria-label="Sleep: no data">
-                  <i class="bevel-fill" aria-hidden="true"></i>
-                  <div class="bevel-value">
-                    <strong id="sleepVal">--</strong><span>%</span>
-                    <em id="sleepRaw">RAW -- / 100</em>
-                  </div>
-                </div>
-                <p class="score-desc" id="sleepDesc">Sleep debt, duration and stage balance from your watch's overnight readings.</p>
-              </div>
-              <div class="spark" id="sleepSpark"></div>
-            </article>
+          <div class="score-grid" role="group" aria-label="Hunter readiness scores">
+            <button class="score-card" data-score="strain" id="cardStrain" aria-haspopup="dialog">Strain</button>
+            <button class="score-card" data-score="recovery" id="cardRecovery" aria-haspopup="dialog">Recovery</button>
+            <button class="score-card" data-score="sleep" id="cardSleep" aria-haspopup="dialog">Sleep</button>
           </div>
+          <button class="quest-brief" data-view="quests" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M5 3h14v18l-7-4-7 4Z"/><path d="m8 9 3 3 5-5"/>
+            </svg>
+            <span><strong>Daily quests</strong><span id="briefProgress"></span></span>
+            <span id="briefReward"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
 
           <div class="grid-2">
             <article class="panel">
@@ -1043,11 +1008,11 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="firebase-config.js?v=24"></script>
   <script src="js/data.js?v=25"></script>
-  <script src="js/ui.js?v=25"></script>
+  <script src="js/ui.js?v=26"></script>
   <script src="js/training.js?v=18"></script>
-  <script src="js/body.js?v=24"></script>
+  <script src="js/body.js?v=26"></script>
   <script src="js/merge.js?v=25"></script>
   <script src="js/cloud.js?v=18"></script>
-  <script src="js/app.js?v=25"></script>
+  <script src="js/app.js?v=26"></script>
 </body>
 </html>

@@ -105,11 +105,16 @@
       build();
     }
 
+    let lastFrame = 0;
     function frame(t) {
+      requestAnimationFrame(frame);
+      if (t - lastFrame < 1000 / 30) return;
+      const dt = Math.min(4, (t - lastFrame) * .06);
+      lastFrame = t;
       ctx.clearRect(0, 0, w, h);
       for (const p of particles) {
-        p.y += p.vy;
-        p.x += p.vx;
+        p.y += p.vy * dt;
+        p.x += p.vx * dt;
         if (p.y < -8) { p.y = h + 8; p.x = Math.random() * w; }
         if (p.x < -8) p.x = w + 8;
         if (p.x > w + 8) p.x = -8;
@@ -119,7 +124,6 @@
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
       }
-      requestAnimationFrame(frame);
     }
 
     resize();
@@ -142,9 +146,8 @@
       sessionStorage.setItem("arise-booted", "1");
     } catch (err) { /* private mode */ }
 
-    if (skipped) {
-      el.classList.add("is-done");
-      setTimeout(() => el.remove(), 800);
+    if (skipped || state.lastImport || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.remove();
       return;
     }
 
@@ -166,7 +169,7 @@
           el.classList.add("is-done");
           el.setAttribute("aria-hidden", "true");
           setTimeout(() => el.remove(), 800);
-        }, 440);
+        }, 180);
         clearInterval(timer);
         return;
       }
@@ -177,7 +180,7 @@
       bar.style.width = Math.round((i / lines.length) * 100) + "%";
     };
 
-    const timer = setInterval(step, 330);
+    const timer = setInterval(step, 175);
     step();
   }
 
@@ -352,6 +355,7 @@
     persist("local", "claimed");
     UI.render(state);
     UI.toast("success", "QUEST CLAIMED", "+" + quest.xp + " XP · " + quest.title);
+    UI.haptic("success");
     UI.addLog(state, "good", "Directive claimed: " + quest.title + " (+" + quest.xp + " XP).");
     sfx.claim();
     levelUpIfNeeded(before, "quest clearance");
@@ -561,8 +565,37 @@
      events
      --------------------------------------------------------- */
   function bindEvents() {
+    // Let the sheet follow a downward swipe from its handle without stealing list scrolls.
+    const sheet = $("#mobileSheet");
+    let dragStart = null;
+    sheet.addEventListener("pointerdown", e => {
+      if (!e.isPrimary || e.target.closest("button, .sheet-links") || e.button !== 0) return;
+      dragStart = e.clientY;
+      sheet.setPointerCapture(e.pointerId);
+    });
+    sheet.addEventListener("pointermove", e => {
+      if (dragStart == null || !sheet.hasPointerCapture(e.pointerId)) return;
+      sheet.style.transition = "none";
+      sheet.style.transform = `translateY(${Math.max(0, e.clientY - dragStart)}px)`;
+    });
+    sheet.addEventListener("lostpointercapture", e => {
+      if (dragStart == null || !e.isPrimary) return;
+      sheet.style.removeProperty("transition");
+      sheet.style.removeProperty("transform");
+      if (e.clientY - dragStart > 60) UI.closeMobileSheet();
+      dragStart = null;
+    });
+
     document.addEventListener("click", (e) => {
+      const score = e.target.closest(".score-card");
+      if (score) {
+        UI.openScore(state, score);
+        UI.haptic();
+        sfx.tick();
+        return;
+      }
       if (e.target.closest("#mobileMore")) {
+        UI.haptic();
         UI.toggleMobileSheet();
         sfx.tick();
         return;
@@ -574,7 +607,8 @@
 
       const viewBtn = e.target.closest("[data-view]");
       if (viewBtn && VIEWS.indexOf(viewBtn.dataset.view) !== -1) {
-        UI.setView(viewBtn.dataset.view);
+        if (UI.getView() !== viewBtn.dataset.view) UI.haptic();
+        UI.setView(viewBtn.dataset.view, viewBtn.matches(".dock-btn, .sheet-link"));
         sfx.tick();
         return;
       }
@@ -647,7 +681,7 @@
         else if ($("#mobileSheet").classList.contains("is-open")) UI.closeMobileSheet();
         return;
       }
-      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || $(".overlay.is-open")) return;
       if (/^[1-8]$/.test(e.key)) {
         UI.setView(VIEWS[Number(e.key) - 1]);
         sfx.tick();
@@ -710,17 +744,12 @@
 
     const hash = (location.hash || "").replace(/^#/, "");
     if (VIEWS.indexOf(hash) !== -1) UI.setView(hash);
+    else document.body.dataset.screen = "status";
 
     bootSequence();
     startParticles();
     setInterval(UI.renderClock, 30000);
     registerServiceWorker();
-
-    if (!Object.keys(state.days).length) {
-      setTimeout(() => {
-        UI.toast("warn", "AWAITING SYNC", H ? "Connect Apple Health or load a demo archive to begin." : "Import a backup or load a demo archive to begin.");
-      }, 2200);
-    }
   }
 
   if (document.readyState === "loading") {

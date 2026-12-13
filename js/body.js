@@ -158,7 +158,7 @@
   }
 
   function bodyIsDue(t) {
-    return D.todayKey() >= nextCheckpoint(t);
+    return !!lastCheckpoint(t) && D.todayKey() >= nextCheckpoint(t);
   }
 
   function scheduleReminder(state) {
@@ -345,8 +345,8 @@
     const until = daysBetween(D.todayKey(), due);
     const label = $("#bodyCheckpointLabel");
     if (label) {
-      label.textContent = until > 0 ? "NEXT CHECKPOINT IN " + until + "D" : "CHECKPOINT DUE";
-      $("#bodyCheckpointChip").classList.toggle("is-due", until <= 0);
+      label.textContent = !latest ? "FIRST CHECKPOINT" : until > 0 ? "NEXT CHECKPOINT IN " + until + "D" : "CHECKPOINT DUE";
+      $("#bodyCheckpointChip").classList.toggle("is-due", bodyIsDue(t));
     }
 
     const stepsNow = latest ? latest.avgSteps : stepsAverage(state, D.todayKey()).avg;
@@ -379,6 +379,7 @@
     if (next) {
       next.textContent = !reminder.enabled
         ? "REMINDERS PAUSED · LOG MANUALLY"
+        : !lastCheckpoint(t) ? "LOG YOUR FIRST CHECKPOINT TO START"
         : due
           ? "CHECKPOINT DUE · ALERT EVERY 2H"
           : "NEXT CHECKPOINT " + D.fmtShort(nextCheckpoint(t)).toUpperCase();
@@ -725,9 +726,6 @@
      checkpoint reminders
      --------------------------------------------------------- */
   function showReminder(test) {
-    const state = ctx.getState();
-    const t = ensure(state);
-    const due = bodyIsDue(t);
     UI.openModal({
       title: test ? "Body Log Alert Test" : "Body Log Checkpoint Due",
       body: `<p>${test
@@ -736,8 +734,8 @@
         <div class="train-suggestion"><strong>WHAT TO LOG</strong><span>Body weight, waist (cm) and calculated average steps for the trailing 14 days.</span></div>`,
       actions: [
         {
-          label: "REMIND IN 2H",
-          onClick: () => UI.toast("info", "REMINDER SNOOZED", "Next alert in 2 hours.")
+          label: test ? "CLOSE" : "REMIND IN 2H",
+          onClick: () => { if (!test) UI.toast("info", "REMINDER SNOOZED", "Next alert in 2 hours."); }
         },
         {
           label: "LOG CHECKPOINT",
@@ -745,6 +743,7 @@
           onClick: () => {
             UI.setView("body");
             openBodyModal(null);
+            return true;
           }
         }
       ]
@@ -753,7 +752,6 @@
     const message = test
       ? "Reminder system active. Real alerts start at the 14-day checkpoint."
       : "Weight + waist checkpoint due. Log it to stop the 2-hour alerts.";
-    UI.toast(test ? "info" : "warn", title, message);
     const s = ctx ? ctx.getState() : null;
     if (s && s.notifications !== false && typeof Notification !== "undefined" && Notification.permission === "granted") {
       try { new Notification(title, { body: message, tag: "arise-body-log", renotify: true }); } catch (err) { /* alerts are optional */ }

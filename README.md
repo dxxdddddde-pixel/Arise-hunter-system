@@ -174,6 +174,11 @@ confirmation. Existing training logs, body records, strength entries and quest c
 
 ## What the scores mean
 
+Tap a **Strain**, **Recovery** or **Sleep** ring in Hunter Status, then select a day to see
+its readings. The seven-day average skips missing scores. **Daily quests** shows XP ready
+to claim. On iPhone, switching dock tabs remembers your place; tap the active tab to go
+back to the top. Swipe down from the More sheet's header to dismiss it.
+
 Scores are heuristics meant for motivation and trend-spotting, not medical diagnosis.
 
 | Score | Range | Inputs |
@@ -280,8 +285,8 @@ The **Body Log** view keeps long-term physical records separate from the daily T
 - **Calculated average steps** — the System reads your synced archive and averages daily
   steps over the 14 days ending on the checkpoint date. The modal shows how many daily records fed the
   calculation; no step field is typed by hand.
-- **Checkpoint reminders** — once a checkpoint is due, an in-app popup appears immediately and repeats
-  every **2 hours** until you log the entry. A toast always appears; system notifications are controlled
+- **Checkpoint reminders** — starting 14 days after the first entry, a due checkpoint triggers
+  an in-app popup every **2 hours** until you log the entry. System notifications are controlled
   by the **NOTIFICATIONS ON/OFF** toggle in **Data Link → Test Window** and mirrored in Body Log.
   Reminders can be paused/resumed there, and **TEST ALERT** in Test Window previews the popup.
   Reminders run while the app is open.

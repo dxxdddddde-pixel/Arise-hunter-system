@@ -203,6 +203,7 @@
       controls(false);
       $("#waterEnable").hidden = detail.enabled;
       $("#waterControls").hidden = !detail.enabled;
+      if (detail.deleted || detail.saved) SystemUI.haptic("success");
       if (detail.deleted) {
         SystemUI.toast("success", "ENTRY DELETED", "Removed from Apple Health.");
       } else if (detail.saved) {
@@ -266,10 +267,13 @@
     check.id = "watchCheck";
     check.className = "cloud-note";
     check.setAttribute("aria-live", "polite");
-    const heading = document.createElement("p");
+    const diagnostics = document.createElement("details");
+    diagnostics.className = "watch-diagnostics";
+    const heading = document.createElement("summary");
     heading.className = "eyebrow";
     heading.textContent = "WATCH INSTALL CHECK";
-    $(".health-panel").append(heading, check);
+    diagnostics.append(heading, check);
+    $(".health-panel").append(diagnostics);
     window.addEventListener("arise:status", ({ detail }) => {
       if (typeof detail.autoEnabled === "boolean") autoEnabled = detail.autoEnabled;
       available = detail.available;

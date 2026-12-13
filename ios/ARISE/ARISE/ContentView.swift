@@ -186,6 +186,13 @@ struct AriseWebView: UIViewRepresentable {
                     arguments: ["result": watchCheck()], in: nil, in: .page, completionHandler: nil)
             case "drive":
                 drive.handle(body)
+            case "haptic":
+                guard UIApplication.shared.applicationState == .active else { break }
+                if body["kind"] as? String == "success" {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                } else {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                }
             case "sync":
                 HealthKitManager.shared.requestAuthorizationAndSync()
             case "autoHealth":

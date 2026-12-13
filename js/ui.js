@@ -14,27 +14,15 @@
 
   let gateFilter = "week";
   let currentView = "status";
+  const scrollPositions = new Map();
 
   const monthNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
   /* ---------------------------------------------------------
      small view helpers
      --------------------------------------------------------- */
-  function scorePercent(value, max) {
-    if (value === null || value === undefined || !Number(max)) return null;
-    return Math.max(0, Math.min(100, (Number(value) / Number(max)) * 100));
-  }
-
-  function setBevel(el, value, max, rawEl, label) {
-    if (!el) return;
-    const pct = scorePercent(value, max);
-    el.style.setProperty("--fill", (pct === null ? 0 : pct).toFixed(2) + "%");
-    el.setAttribute("aria-label", label + ": " + (pct === null ? "no data" : Math.round(pct) + " percent"));
-    if (rawEl) {
-      rawEl.textContent = value === null || value === undefined
-        ? "RAW -- / " + max
-        : "RAW " + (Math.round(Number(value) * 10) / 10) + " / " + max;
-    }
+  function haptic(kind = "selection") {
+    window.webkit?.messageHandlers?.ariseBridge?.postMessage({ type: "haptic", kind });
   }
 
   function sparkline(values, color, max) {
@@ -176,6 +164,11 @@
     }
 
     const left = Math.max(0, dash.quests.dailyAvailable - dash.quests.dailyDone);
+    const daily = dash.quests.daily.filter(q => q.available);
+    const reward = daily.reduce((sum, q) => sum + (q.complete && !q.claimed ? q.xp : 0), 0);
+    $(".quest-brief").hidden = !daily.length;
+    $("#briefProgress").textContent = `${dash.quests.dailyDone} of ${daily.length} complete`;
+    $("#briefReward").textContent = reward ? `${reward} XP ready` : left ? "View quests" : "All claimed";
     $$(".quest-badge").forEach((badge) => {
       badge.textContent = String(left);
       badge.style.display = left > 0 ? "" : "none";
@@ -188,53 +181,101 @@
   /* ---------------------------------------------------------
      scores
      --------------------------------------------------------- */
+  const scoreTypes = {
+    strain: {
+      name: "Strain", icon: "M14 2 4 14h7l-1 8 10-13h-7Z",
+      tag: v => v >= 86 ? "Overdrive" : v >= 62 ? "High" : v >= 33 ? "Moderate" : "Light",
+      note: "Strain measures effort from movement, exercise, workouts and heart rate zones. Heavy days can exceed 100%.",
+      metrics: [["activeEnergy", "Active energy", "kcal"], ["exerciseMinutes", "Exercise", "min"], ["steps", "Steps", ""]]
+    },
+    recovery: {
+      name: "Recovery", icon: "M3 12h5l3-9 3 18 3-9h4",
+      tag: v => v >= 80 ? "Prime" : v >= 65 ? "Optimal" : v >= 45 ? "Moderate" : "Depleted",
+      note: "Recovery combines sleep with available vitals. Heart rate variability and resting heart rate are compared with your personal baseline.",
+      metrics: [["hrv", "Heart rate variability", "ms"], ["rhr", "Resting heart rate", "bpm"], ["sleepHours", "Sleep", "h"]]
+    },
+    sleep: {
+      name: "Sleep", icon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
+      tag: v => v >= 85 ? "Excellent" : v >= 70 ? "Restful" : v >= 50 ? "Fair" : "Poor",
+      note: "Sleep compares time asleep with an 8-hour target. Stages, interruptions and overnight heart rate changes count when available.",
+      metrics: [["sleepHours", "Time asleep", "h"], ["deepHours", "Deep sleep", "h"], ["remHours", "REM sleep", "h"]]
+    }
+  };
+
   function renderScores(dash) {
-    const day = dash.day || {};
-    const s = dash.scores;
+    for (const card of $$(".score-card")) {
+      const key = card.dataset.score;
+      const { name, icon, tag } = scoreTypes[key];
+      const value = dash.scores[key];
+      const series = dash.series[key];
+      const label = value == null ? "No data" : tag(value);
+      if (!$(".score-ring", card)) {
+        card.innerHTML = `<span class="score-name">${name}<span aria-hidden="true">›</span></span>
+          <span class="score-ring">
+            <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+              <circle cx="50" cy="50" r="48" stroke="currentColor" stroke-dasharray="1 5.28" stroke-opacity=".5"/>
+              <circle cx="50" cy="50" r="41" stroke="#203450" stroke-width="6"/>
+              <circle class="ring-arc" cx="50" cy="50" r="41" transform="rotate(-90 50 50)"
+                pathLength="100" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="100 100"/>
+            </svg>
+            <svg class="score-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icon}"/></svg>
+            <strong id="${key}Val"></strong>
+          </span>
+          <span class="score-tag"></span><span class="spark" aria-hidden="true"></span>`;
+      }
+      card.classList.toggle("is-empty", value == null);
+      card.setAttribute("aria-label", `${name}: ${value == null ? label : value + "% · " + label}. View seven-day breakdown`);
+      $(".ring-arc", card).style.strokeDashoffset = 100 - Math.min(100, value || 0);
+      $("strong", card).textContent = value == null ? "—" : String(value);
+      $(".score-tag", card).textContent = label;
+      $(".spark", card).innerHTML = sparkline(series, "currentColor", Math.max(100, ...series));
+    }
+  }
 
-    // recovery
-    setBevel($("#recoveryBevel"), s.recovery, 100, $("#recoveryRaw"), "Recovery");
-    $("#recoveryVal").textContent = s.recovery === null ? "--" : String(Math.round(scorePercent(s.recovery, 100)));
-    $("#cardRecovery").classList.toggle("is-empty", s.recovery === null);
-    $("#recoveryTag").textContent =
-      s.recovery === null ? "NO DATA" :
-      s.recovery >= 80 ? "PRIME" :
-      s.recovery >= 65 ? "OPTIMAL" :
-      s.recovery >= 45 ? "MODERATE" : "DEPLETED";
-    $("#recoveryDesc").textContent = s.recovery === null
-      ? "Sync Apple Health data to calculate recovery from sleep, heart rate and body temperature."
-      : "HRV " + (day.hrv || "—") + " ms · resting HR " + (day.rhr || "—") + " bpm · sleep " + (day.sleepHours || 0) + "h.";
-    $("#recoverySpark").innerHTML = sparkline(dash.series.recovery, "#54ffc1", 100);
-
-    // strain
-    setBevel($("#strainBevel"), s.strain, 100, $("#strainRaw"), "Strain");
-    $("#strainVal").textContent = s.strain === null ? "--" : String(s.strain);
-    $("#strainRaw").textContent = day.zoneLoad > 0 ? "HR ZONES + MOTION" : "ACTIVITY ESTIMATE";
-    $("#strainBevel").setAttribute("aria-label", s.strain === null ? "Strain: no data" : `Strain: ${s.strain} percent`);
-    $("#cardStrain").classList.toggle("is-empty", s.strain === null);
-    $("#strainTag").textContent =
-      s.strain === null ? "NO DATA" :
-      s.strain >= 86 ? "OVERDRIVE" :
-      s.strain >= 62 ? "HIGH" :
-      s.strain >= 33 ? "MODERATE" : "LIGHT";
-    $("#strainDesc").textContent = s.strain === null
-      ? "Daily cardiovascular load from active energy, exercise minutes and gate activity."
-      : D.fmtNum(day.activeEnergy || 0) + " kcal · " + (day.exerciseMinutes || 0) + " active min · " + dash.workoutsToday.length + " gate" + (dash.workoutsToday.length === 1 ? "" : "s") + ".";
-    $("#strainSpark").innerHTML = sparkline(dash.series.strain, "#ff9a5c", Math.max(100, ...dash.series.strain));
-
-    // sleep
-    setBevel($("#sleepBevel"), s.sleep, 100, $("#sleepRaw"), "Sleep");
-    $("#sleepVal").textContent = s.sleep === null ? "--" : String(Math.round(scorePercent(s.sleep, 100)));
-    $("#cardSleep").classList.toggle("is-empty", s.sleep === null);
-    $("#sleepTag").textContent =
-      s.sleep === null ? "NO DATA" :
-      s.sleep >= 85 ? "EXCELLENT" :
-      s.sleep >= 70 ? "RESTFUL" :
-      s.sleep >= 50 ? "FAIR" : "POOR";
-    $("#sleepDesc").textContent = s.sleep === null
-      ? "Sleep debt, duration and stage balance from your watch's overnight readings."
-      : (day.sleepHours || 0) + "h total · " + (day.deepHours || 0) + "h deep · " + (day.remHours || 0) + "h REM.";
-    $("#sleepSpark").innerHTML = sparkline(dash.series.sleep, "#8a6bff", 100);
+  function openScore(state, card) {
+    const dash = D.computeDashboard(state);
+    const key = card.dataset.score;
+    const type = scoreTypes[key];
+    const series = dash.series[key];
+    const readings = series.filter(Number.isFinite);
+    const average = readings.length ? Math.round(readings.reduce((a, b) => a + b) / readings.length) + "%" : "—";
+    const max = Math.max(100, ...readings);
+    const dates = series.map((_, i) => D.keyAdd(dash.activeKey, i - 6));
+    const chart = series.map((v, i) => {
+      const weekday = D.parseKey(dates[i]).toLocaleDateString("en", { weekday: "short" });
+      return `<button aria-label="${D.fmtFull(dates[i])}: ${v == null ? "No data" : v + "%"}">
+        ${v ?? "—"}<span><i style="height:${100 * (v || 0) / max}%"></i></span>${weekday}</button>`;
+    }).join("");
+    openModal({
+      eyebrow: "Score breakdown",
+      title: type.name,
+      body: `<div class="score-detail" data-score="${key}">
+        <div class="trend-heading"><span>Last 7 days</span><span>Average ${average}</span></div>
+        <div class="score-week">${chart}</div>
+        <div id="selectedScore" aria-live="polite"></div>
+        <p>${type.note}</p></div>`,
+      actions: readings.length ? [{ label: "DONE", kind: "primary" }] :
+        [{ label: "CLOSE" }, { label: "DATA LINK", kind: "primary", onClick: () => setView("link") }]
+    });
+    const buttons = $$(".score-week button");
+    function select(i) {
+      buttons.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+      const v = series[i];
+      const day = state.days[dates[i]] || {};
+      const rows = type.metrics.map(([metric, label, unit]) => {
+        const n = day[metric];
+        const minutes = Math.round(n * 60);
+        const text = !Number.isFinite(n) ? "—" : unit === "h" ?
+          `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${n.toLocaleString()} ${unit}`;
+        return `<div><span>${label}</span><strong>${text}</strong></div>`;
+      });
+      $("#selectedScore").innerHTML = `<div><span>${D.fmtFull(dates[i])}</span>
+        <strong>${v == null ? "No data" : `${v}% · ${type.tag(v)}`}</strong></div>${rows.join("")}`;
+    }
+    buttons.forEach((b, i) => b.onclick = () => { select(i); haptic(); });
+    select(6);
+    buttons[6].focus({ preventScroll: true });
   }
 
   /* ---------------------------------------------------------
@@ -446,7 +487,7 @@
     const imp = state.lastImport;
     const health = window.SystemHealth ? window.SystemHealth.status() : null;
     if (health) window.SystemHealth.render();
-    const live = !!imp;
+    const live = !!imp && !health?.lastError;
     const chip = $("#linkChip");
     const syncChip = $("#syncChip");
     const stateEl = $("#linkState");
@@ -460,7 +501,8 @@
     const signal = health?.syncing ? "HEALTH SYNCING" : health?.lastError ? "CHECK ACCESS"
       : health?.lastSyncAt ? "APPLE HEALTH SYNCED" : live ? "ARCHIVE LINKED" : "";
     if (linkChipText) linkChipText.textContent = signal || "AWAITING SYNC";
-    if (syncChipText) syncChipText.textContent = signal || "AWAITING SYNC";
+    if (syncChipText) syncChipText.textContent = health?.syncing ? "SYNCING" : health?.lastError ? "ACCESS"
+      : health?.lastSyncAt ? "SYNCED" : live ? "ARCHIVE" : "LINK";
     if (label) label.textContent = signal || "SIGNAL LOST";
 
     $("#linkStatusText").textContent = health && health.syncing ? "SYNCING"
@@ -561,7 +603,7 @@
 
     const statusDate = $("#statusDate");
     if (statusDate) {
-      statusDate.textContent = D.fmtFull(dash.activeKey) + (dash.activeKey !== dash.today ? " · LATEST RECORD" : "");
+      statusDate.textContent = (dash.activeKey === dash.today ? "TODAY" : "LATEST") + " · " + D.fmtFull(dash.activeKey);
     }
     renderClock();
     return dash;
@@ -598,9 +640,13 @@
   /* ---------------------------------------------------------
      views
      --------------------------------------------------------- */
-  function setView(view) {
+  function setView(view, resume = false) {
     if (!view) return;
+    // Switching dock tabs resumes a long log; tapping the active tab returns to its top.
+    const restoreY = resume && currentView !== view ? scrollPositions.get(view) : 0;
+    scrollPositions.set(currentView, window.scrollY);
     currentView = view;
+    document.body.dataset.screen = view;
     $$(".nav-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
     $$(".dock-btn[data-view], .sheet-link[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
     const dockMore = $("#mobileMore");
@@ -615,7 +661,7 @@
     };
     document.title = "ARISE // " + (titles[view] || "Hunter System");
     if (view === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo(0, restoreY || 0);
   }
 
   function getView() {
@@ -648,7 +694,7 @@
       setTimeout(() => el.remove(), 280);
     };
     el.addEventListener("click", remove);
-    setTimeout(remove, 5600);
+    setTimeout(remove, type === "success" ? 2900 : 5600);
   }
 
   function working(on, text) {
@@ -688,6 +734,8 @@
   function openModal(opts) {
     const overlay = $("#modal");
     if (!overlay) return;
+    $(".modal-card", overlay).scrollTop = 0;
+    $(".modal-head .eyebrow", overlay).textContent = opts.eyebrow || "System prompt";
     $("#modalTitle").textContent = opts.title || "System Prompt";
     $("#modalBody").innerHTML = opts.body || "";
     const actions = $("#modalActions");
@@ -717,6 +765,8 @@
   }
 
   window.SystemUI = {
+    haptic,
+    openScore,
     render,
     renderClock,
     setView,
