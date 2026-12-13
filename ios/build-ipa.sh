@@ -32,12 +32,17 @@ xcodebuild \
 
 echo "==> Adding HealthKit entitlement placeholder signature"
 cp -R "$BUILD/ARISE.xcarchive/Products/Applications/ARISE.app" "$BUILD/Payload/ARISE.app"
-codesign --force --sign - \
-  --entitlements ios/ARISE/ARISE/ARISE.entitlements \
-  "$BUILD/Payload/ARISE.app"
-
 APP="$BUILD/Payload/ARISE.app"
-codesign --verify --strict "$APP"
+WATCH="$APP/Watch/ARISEWatch.app"
+WIDGETS="$APP/PlugIns/ARISEWidgets.appex"
+test -x "$WATCH/ARISEWatch"
+test -x "$WIDGETS/ARISEWidgets"
+test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$WATCH/Info.plist")" = "com.arise.hunter.system"
+test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$WIDGETS/Info.plist")" = "com.apple.widgetkit-extension"
+for target in "$WATCH" "$WIDGETS" "$APP"; do
+  codesign --force --sign - --entitlements ios/ARISE/ARISE/ARISE.entitlements "$target"
+  codesign --verify --strict "$target"
+done
 # codesign display output varies by Xcode version. Check its entitlement
 # listing for the key and ship the original plist for re-signing.
 codesign -d --entitlements - "$APP" 2>&1 | grep -aF 'com.apple.developer.healthkit'

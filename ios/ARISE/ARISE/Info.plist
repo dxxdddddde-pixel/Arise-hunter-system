@@ -44,7 +44,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, wrist temperature and cardio fitness to calculate scores on this iPhone. Optional backups include imported records.</string>
+	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, wrist temperature and cardio fitness to calculate scores. Widgets also show water, food calories, protein, carbs and fat. Optional backups include imported records.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiredDeviceCapabilities</key>

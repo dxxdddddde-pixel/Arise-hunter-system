@@ -1,10 +1,10 @@
 import Foundation
 import HealthKit
 import WebKit
+import WidgetKit
 
 /* Reads the last 40 days from HealthKit, shapes them into the same snapshot the
-   web dashboard already understands, and pushes it through the WKWebView bridge.
-   Nothing leaves the device. */
+   web dashboard already understands, and pushes it through the WKWebView bridge. */
 final class HealthKitManager {
     static let shared = HealthKitManager()
 
@@ -59,6 +59,7 @@ final class HealthKitManager {
         var types = Set<HKObjectType>()
         let quantities: [HKQuantityTypeIdentifier] = [
             .stepCount,
+            .dietaryWater, .dietaryEnergyConsumed, .dietaryProtein, .dietaryCarbohydrates, .dietaryFatTotal,
             .basalEnergyBurned,
             .activeEnergyBurned,
             .appleExerciseTime,
@@ -102,6 +103,7 @@ final class HealthKitManager {
                     self.postStatus(message: error?.localizedDescription ?? "Could not request Apple Health access.", failed: true)
                     return
                 }
+                WidgetCenter.shared.reloadAllTimelines()
                 self.sync()
             }
         }
