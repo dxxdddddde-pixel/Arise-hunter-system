@@ -28,6 +28,23 @@ The iPhone dock starts with **Status · Water · Train · Quests · More**. Open
 **More → Customize tabs** to replace or swap any of the three middle shortcuts.
 Unpinned screens stay in More. The badge counts unclaimed rewards.
 
+Use the sun or moon in the header to switch between dark and light. Your choice
+travels with your backup. On larger screens the left sidebar opens each section.
+
+- **Status**: tap a score ring to compare seven days and inspect its underlying
+  readings. Tap a date in Movement or use the arrow keys to explore the last 35 days.
+  The latest recorded day stays visible when today's readings are missing. Only
+  today's activity can earn today's quest rewards.
+- **Train**: log sets from Today, change exercises in Plan, compare records in
+  Progress, and search or sort every logged set in History. Start a rest countdown
+  from any planned exercise or use the 90-second preset. It catches up on return
+  to ARISE; it does not schedule a background alarm.
+- **Quests**: claim one reward or collect all available daily and weekly XP.
+- **Gate Log**: search workouts by name or date, choose a time window and sort by
+  duration, energy, XP or recency. Totals follow the filtered list.
+- **Body Log**: log a checkpoint every 14 days. Monthly strength peaks come from
+  logged sets. Manual peaks cover lifts without sets in the selected month.
+
 Four Night Gate widgets are available in small and medium sizes: **Daily Overview**,
 **Hydration**, **Macros** and **Activity**. Tap a ring in the medium Daily Overview
 to inspect that score. Activity opens Strain, Hydration opens the water log and
@@ -70,7 +87,7 @@ Apple Health and is not duplicated when you restore an ARISE backup.
 
 ## Browser preview
 
-Open `index.html` and choose **Load Demo** or restore an ARISE JSON backup under **Data Link**.
+Open `index.html` and choose **Try sample data** or restore an ARISE JSON backup under **Data Link**.
 Browsers and Home Screen web apps cannot read HealthKit. The web dashboard stores state in
 `localStorage` under `arise-hunter-system-v1`. Optional Cloud Link requires an HTTPS site or localhost.
 

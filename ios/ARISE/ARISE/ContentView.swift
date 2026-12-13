@@ -2,10 +2,24 @@ import SwiftUI
 import WebKit
 
 struct ContentView: View {
+    @State private var storageUnavailable = false
+
     var body: some View {
-        AriseWebView()
-            .ignoresSafeArea()
-            .preferredColorScheme(.dark)
+        Group {
+            if storageUnavailable {
+                VStack(spacing: 16) {
+                    Image(systemName: "lock.icloud").font(.largeTitle)
+                    Text("Archive unavailable").font(.title2.bold())
+                    Text("ARISE couldn’t open your saved data. Unlock your iPhone and try again.")
+                        .multilineTextAlignment(.center)
+                    Button("Try again") { storageUnavailable = false }
+                        .buttonStyle(.borderedProminent)
+                }.padding(32)
+            } else {
+                AriseWebView(storageUnavailable: $storageUnavailable)
+                    .ignoresSafeArea(.container)
+            }
+        }
             .statusBar(hidden: true)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 HealthKitManager.shared.didBecomeActive()
@@ -20,6 +34,8 @@ struct ContentView: View {
 }
 
 struct AriseWebView: UIViewRepresentable {
+    @Binding var storageUnavailable: Bool
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -27,17 +43,22 @@ struct AriseWebView: UIViewRepresentable {
         contentController.add(context.coordinator, name: "ariseBridge")
 
         // Restore the last saved state into localStorage before the page scripts run.
-        if let saved = StateStore.load(),
-           let wrapped = try? JSONSerialization.data(withJSONObject: [saved], options: []),
-           let literal = String(data: wrapped, encoding: .utf8) {
-            let restore = "try{localStorage.setItem('\(StateStore.key)',\(literal)[0]);}catch(e){}"
-            contentController.addUserScript(
-                WKUserScript(
-                    source: restore,
-                    injectionTime: .atDocumentStart,
-                    forMainFrameOnly: true
+        do {
+            if let saved = try StateStore.load() {
+                let wrapped = try JSONSerialization.data(withJSONObject: [saved])
+                let literal = String(decoding: wrapped, as: UTF8.self)
+                let restore = "try{localStorage.setItem('\(StateStore.key)',\(literal)[0]);}catch(e){window.ariseReadFailed=true;}"
+                contentController.addUserScript(
+                    WKUserScript(
+                        source: restore,
+                        injectionTime: .atDocumentStart,
+                        forMainFrameOnly: true
+                    )
                 )
-            )
+            }
+        } catch {
+            DispatchQueue.main.async { storageUnavailable = true }
+            return WKWebView()
         }
 
         let configuration = WKWebViewConfiguration()
@@ -171,7 +192,9 @@ struct AriseWebView: UIViewRepresentable {
             case "water":
                 HealthKitManager.shared.water(action: body["action"] as? String ?? "", ml: body["ml"] as? Int, id: body["id"] as? String)
             case "state":
-                if let json = body["data"] as? String { StateStore.save(json) }
+                if let json = body["data"] as? String, !StateStore.save(json) {
+                    message.webView?.evaluateJavaScript("window.dispatchEvent(new Event('arise:saveFailed'))")
+                }
             case "exportBackup":
                 if let json = body["data"] as? String, let view = message.webView {
                     exportBackup(json, from: view)

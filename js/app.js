@@ -16,7 +16,6 @@
   let state = D.loadState();
   let busy = false;
   let audioCtx = null;
-  let booted = false;
 
   const VIEWS = ["status", "gates", "quests", "training", "body", "army", "link"];
   if (H?.apple) VIEWS.push("hydration");
@@ -67,138 +66,29 @@
   };
 
   /* ---------------------------------------------------------
-     particles
-     --------------------------------------------------------- */
-  function startParticles() {
-    const canvas = $("#fx");
-    if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    let w = 0;
-    let h = 0;
-    let dpr = 1;
-    let particles = [];
-
-    function build() {
-      const count = Math.min(64, Math.round(w / 24));
-      particles = [];
-      for (let i = 0; i < count; i++) {
-        particles.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          r: Math.random() * 1.5 + 0.4,
-          vy: -(Math.random() * 0.22 + 0.05),
-          vx: (Math.random() - 0.5) * 0.16,
-          a: Math.random() * 0.4 + 0.12,
-          phase: Math.random() * Math.PI * 2
-        });
-      }
-    }
-
-    function resize() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      build();
-    }
-
-    let lastFrame = 0;
-    function frame(t) {
-      requestAnimationFrame(frame);
-      if (t - lastFrame < 1000 / 30) return;
-      const dt = Math.min(4, (t - lastFrame) * .06);
-      lastFrame = t;
-      ctx.clearRect(0, 0, w, h);
-      for (const p of particles) {
-        p.y += p.vy * dt;
-        p.x += p.vx * dt;
-        if (p.y < -8) { p.y = h + 8; p.x = Math.random() * w; }
-        if (p.x < -8) p.x = w + 8;
-        if (p.x > w + 8) p.x = -8;
-        const alpha = p.a * (0.65 + 0.35 * Math.sin(t / 1700 + p.phase));
-        ctx.beginPath();
-        ctx.fillStyle = "rgba(110, 215, 255, " + alpha.toFixed(3) + ")";
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    resize();
-    window.addEventListener("resize", resize);
-    requestAnimationFrame(frame);
-  }
-
-  /* ---------------------------------------------------------
-     boot
-     --------------------------------------------------------- */
-  function bootSequence() {
-    if (booted) return;
-    booted = true;
-    const el = $("#boot");
-    if (!el) return;
-
-    let skipped = false;
-    try {
-      skipped = sessionStorage.getItem("arise-booted") === "1";
-      sessionStorage.setItem("arise-booted", "1");
-    } catch (err) { /* private mode */ }
-
-    if (skipped || state.lastImport || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.remove();
-      return;
-    }
-
-    const hasData = Object.keys(state.days).length > 0;
-    const lines = [
-      "SYSTEM CORE ONLINE",
-      "HUNTER SIGNATURE VERIFIED",
-      hasData ? "BIOMETRIC ARCHIVE RESTORED" : "BIOMETRIC ARCHIVE: AWAITING SYNC",
-      "STATUS WINDOW READY"
-    ];
-    const log = $("#bootLog");
-    const bar = $("#bootBar");
-    let i = 0;
-
-    const step = () => {
-      if (i >= lines.length) {
-        bar.style.width = "100%";
-        setTimeout(() => {
-          el.classList.add("is-done");
-          el.setAttribute("aria-hidden", "true");
-          setTimeout(() => el.remove(), 800);
-        }, 180);
-        clearInterval(timer);
-        return;
-      }
-      const row = document.createElement("div");
-      row.textContent = lines[i];
-      log.appendChild(row);
-      i++;
-      bar.style.width = Math.round((i / lines.length) * 100) + "%";
-    };
-
-    const timer = setInterval(step, 175);
-    step();
-  }
-
-  /* ---------------------------------------------------------
      persistence + level up
      --------------------------------------------------------- */
   function persist(source, section) {
+    const priorStamp = state.sync?.sections?.[section];
     if (section && state.sync && typeof state.sync === "object") {
       state.sync.sections[section] = Date.now();
     }
     const ok = D.saveState(state);
     if (!ok) {
-      UI.toast("error", "SAVE FAILED", "Browser storage is full. Export a backup and purge older data.");
+      if (section && state.sync?.sections) state.sync.sections[section] = priorStamp;
+      UI.toast("error", "Changes not saved", "Check available storage and try again.");
     } else {
       window.dispatchEvent(new CustomEvent("arise:state-changed", {
         detail: { source: source || "local", section: section || "", at: Date.now() }
       }));
     }
+    return ok;
+  }
+
+  function commit(section) {
+    const ok = persist("local", section);
+    if (!ok) state = D.rollback();
+    UI.render(state);
     return ok;
   }
 
@@ -263,7 +153,7 @@
     const range = m.rangeStart
       ? D.fmtShort(m.rangeStart) + (m.rangeEnd && m.rangeEnd !== m.rangeStart ? " – " + D.fmtFull(m.rangeEnd) : " " + D.fmtFull(m.rangeStart).split(" ").pop())
       : "unknown range";
-    return { range, text: m.days + " days · " + m.workouts + " gates · " + range };
+    return { range, text: `${m.days} ${m.days === 1 ? "day" : "days"} · ${m.workouts} ${m.workouts === 1 ? "gate" : "gates"} · ${range}` };
   }
 
   function askReplace(result, onConfirm) {
@@ -274,7 +164,7 @@
     UI.openModal({
       title: "Replace Active Archive?",
       body: `<p>An existing archive holds <strong>${oldDays} days</strong> and <strong>${oldGates} gates</strong>.</p>
-             <p>The incoming archive <strong>${UI.escape(result.meta.filename || "health archive")}</strong> contains <strong>${summary.text}</strong>.</p>
+             <p>The incoming archive <strong>${UI.escape(result.meta.source || "health archive")}</strong> contains <strong>${UI.escape(summary.text)}</strong>.</p>
              <p>Importing will overwrite movement, sleep and workout history. Your hunter identity, claimed quest XP and preferences are preserved.</p>`,
       actions: [
         { label: "CANCEL" },
@@ -285,8 +175,13 @@
 
   function commitResult(result, demo, live) {
     const before = D.levelInfo(D.totalXp(state)).level;
+    const previous = state;
     state = D.applyImport(state, result);
-    persist("health-sync", "health");
+    if (!persist("health-sync", "health")) {
+      state = previous;
+      UI.render(state);
+      return false;
+    }
     UI.render(state);
     UI.setView("status");
     const summary = summarize(result);
@@ -311,7 +206,6 @@
     await delay(160);
     try {
       const result = D.generateDemo();
-      result.meta.records = 38740;
       UI.working(false);
       commitResult(result, true);
     } catch (err) {
@@ -343,20 +237,26 @@
   /* ---------------------------------------------------------
      quests
      --------------------------------------------------------- */
-  function claimQuest(type, id) {
+  function claimQuests(type, id) {
     const dash = D.computeDashboard(state);
-    const list = type === "weekly" ? dash.quests.weekly : dash.quests.daily;
-    const quest = list.find((q) => q.id === id);
-    if (!quest || !quest.complete || quest.claimed) return;
-
+    const ready = [...dash.quests.daily, ...dash.quests.weekly].filter(q =>
+      q.complete && !q.claimed && (!type || (q.type === type && q.id === id)));
+    if (!ready.length) return;
     const before = D.levelInfo(D.totalXp(state)).level;
-    state.claimed[D.questKey(quest)] = true;
-    state.bonusXp = (state.bonusXp || 0) + quest.xp;
-    persist("local", "claimed");
+    const xp = ready.reduce((sum, q) => sum + q.xp, 0);
+    const oldXp = state.bonusXp || 0;
+    for (const q of ready) state.claimed[D.questKey(q)] = true;
+    state.bonusXp = oldXp + xp;
+    if (!persist("local", "claimed")) {
+      state.bonusXp = oldXp;
+      for (const q of ready) delete state.claimed[D.questKey(q)];
+      return;
+    }
     UI.render(state);
-    UI.toast("success", "QUEST CLAIMED", "+" + quest.xp + " XP · " + quest.title);
+    const title = ready.length === 1 ? ready[0].title : ready.length + " quests";
+    UI.toast("success", `+${xp} XP`, title + " claimed");
     UI.haptic("success");
-    UI.addLog(state, "good", "Directive claimed: " + quest.title + " (+" + quest.xp + " XP).");
+    UI.addLog(state, "good", `${title} claimed (+${xp} XP).`);
     sfx.claim();
     levelUpIfNeeded(before, "quest clearance");
   }
@@ -382,8 +282,7 @@
               return true;
             }
             state.hunter.name = value.slice(0, 22);
-            persist("local", "settings");
-            UI.render(state);
+            if (!commit("settings")) return true;
             UI.toast("success", "IDENTITY UPDATED", "The System will now address you as " + state.hunter.name + ".");
             UI.addLog(state, "good", "Hunter identifier updated to " + state.hunter.name + ".");
             sfx.confirm();
@@ -417,26 +316,9 @@
           label: "PURGE ARCHIVE",
           kind: "danger",
           onClick: () => {
-            const name = state.hunter.name;
-            const sound = state.sound;
-            const training = state.training;
-            const body = state.body;
-            const strength = state.strength;
-            const cloud = state.cloud;
-            const goals = state.goals;
-            const dock = state.dock;
-            state = D.defaultState();
-            state.dock = dock;
-            state.goals = goals;
-            state.hunter.name = name;
-            state.sound = sound;
-            state.training = training;
-            state.body = body;
-            state.strength = strength;
-            state.cloud = cloud;
-            state.logs = [];
-            D.saveState(state);
-            UI.render(state);
+            state = { ...state, days: {}, workouts: [], lastSync: null, lastImport: null,
+              claimed: {}, bonusXp: 0, logs: [] };
+            if (!commit("health")) return true;
             UI.setView("status");
             UI.toast("warn", "ARCHIVE PURGED", "The status window has been reset. Awaiting a new sync.");
             UI.addLog(state, "bad", "Hunter archive purged by operator.");
@@ -460,10 +342,6 @@
           } }
         ]
       });
-      return;
-    }
-    if (!Object.keys(state.days).length) {
-      UI.toast("warn", "NOTHING TO EXPORT", "Sync an archive before creating a backup.");
       return;
     }
     try {
@@ -497,11 +375,26 @@
         UI.toast("error", "INVALID BACKUP", "This is not a valid ARISE JSON backup.");
         return;
       }
-      if (!next || typeof next !== "object" || !(next.days || next.training || next.body || next.strength)) {
+      const record = value => !!value && typeof value === "object" && !Array.isArray(value);
+      const records = list => Array.isArray(list) && list.every(record);
+      if (!record(next) || ![next.days, next.training, next.body, next.strength].some(record) ||
+          (next.days != null && (!record(next.days) || !Object.entries(next.days)
+            .every(([key, day]) => /^\d{4}-\d\d-\d\d$/.test(key) && record(day)))) ||
+          [next.workouts, next.logs, next.training?.logs, next.training?.weeks, next.body?.entries, next.strength?.entries]
+            .some(list => list != null && !records(list)) ||
+          (next.lastImport?.metrics != null && !Array.isArray(next.lastImport.metrics))) {
         UI.toast("error", "INVALID BACKUP", "No ARISE archive was found in that file.");
         return;
       }
       const restored = D.normalizeState(next);
+      try {
+        T?.ensure(restored);
+        B?.syncFromLogs(restored);
+        D.computeDashboard(restored);
+      } catch {
+        UI.toast("error", "Invalid backup", "The saved records could not be read. Choose a different backup.");
+        return;
+      }
       const dayCount = Object.keys(restored.days).length;
       UI.openModal({
         title: "Restore Hunter Archive?",
@@ -542,31 +435,17 @@
   }
 
   /* ---------------------------------------------------------
-     viewport lock (installed iPhone app)
-     --------------------------------------------------------- */
-  function lockViewport() {
-    const cancel = (e) => {
-      if (e && e.cancelable) e.preventDefault();
-    };
-
-    /* Safari proprietary pinch gestures. */
-    ["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
-      document.addEventListener(type, cancel, { passive: false });
-    });
-
-    /* Multi-touch pinch on browsers that use touch events. */
-    document.addEventListener("touchmove", (e) => {
-      if (e.touches && e.touches.length > 1) cancel(e);
-    }, { passive: false });
-
-    /* Double-tap zoom. */
-    document.addEventListener("dblclick", cancel, { passive: false });
-  }
-
-  /* ---------------------------------------------------------
      events
      --------------------------------------------------------- */
   function bindEvents() {
+    $("#appearance").onclick = () => {
+      const previous = state.appearance;
+      state.appearance = previous === "light" ? "dark" : "light";
+      if (!persist("appearance", "settings")) state.appearance = previous;
+      UI.applyAppearance(state);
+      UI.haptic();
+    };
+    $("#claimAll").onclick = () => claimQuests();
     $("#editDock").onclick = () => UI.editDock(state.dock, tabs => {
       const previous = state.dock;
       state.dock = tabs;
@@ -620,6 +499,11 @@
 
       const viewBtn = e.target.closest("[data-view]");
       if (viewBtn && VIEWS.indexOf(viewBtn.dataset.view) !== -1) {
+        if (viewBtn.id === "allGates") {
+          $("#gateSearch").value = "";
+          $("#gateSort").value = "new";
+          UI.setGateFilter("all");
+        }
         if (UI.getView() !== viewBtn.dataset.view) UI.haptic();
         UI.setView(viewBtn.dataset.view, viewBtn.matches(".dock-btn, .sheet-link"));
         sfx.tick();
@@ -630,7 +514,7 @@
       if (claim) {
         e.preventDefault();
         const parts = claim.dataset.claim.split(":");
-        claimQuest(parts[0], parts[1]);
+        claimQuests(parts[0], parts[1]);
         return;
       }
 
@@ -654,18 +538,23 @@
 
     $("#demoBtn").addEventListener("click", startDemo);
     $("#emptyDemo").addEventListener("click", startDemo);
-    $("#emptySync").addEventListener("click", startLiveSync);
+    $("#emptySync").addEventListener("click", H ? startLiveSync : () => $("#backupInput").click());
 
     $("#gateFilters").addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-filter]");
       if (!btn) return;
-      UI.setGateFilter(state, btn.dataset.filter);
+      UI.setGateFilter(btn.dataset.filter);
     });
+    $("#gateSearch").oninput = $("#gateSort").onchange = () => UI.setGateFilter();
+    $("#armyFilters").onclick = event => {
+      const button = event.target.closest("[data-army]");
+      if (button) UI.filterArmy(button.dataset.army);
+    };
 
     $("#soundToggle").addEventListener("click", () => {
       state.sound = !state.sound;
-      persist("local", "settings");
-      updateSoundButton();
+      if (!persist("local", "settings")) { state.sound = !state.sound; return; }
+      UI.applyAppearance(state);
       if (state.sound) sfx.confirm();
       UI.toast(state.sound ? "success" : "warn", "AUDIO " + (state.sound ? "ENABLED" : "MUTED"), state.sound ? "System feedback online." : "System feedback silenced.");
       UI.addLog(state, "", "System audio " + (state.sound ? "enabled" : "muted") + ".");
@@ -689,12 +578,12 @@
     document.addEventListener("keydown", (e) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement ? document.activeElement.tagName : "");
       if (e.key === "Escape") {
-        if ($("#modal").classList.contains("is-open")) UI.closeModal();
-        else if ($("#levelup").classList.contains("is-open")) UI.hideLevelUp();
+        if ($("#levelup").classList.contains("is-open")) UI.hideLevelUp();
+        else if ($("#modal").classList.contains("is-open")) UI.closeModal();
         else if ($("#mobileSheet").classList.contains("is-open")) UI.closeMobileSheet();
         return;
       }
-      if (typing || e.metaKey || e.ctrlKey || e.altKey || $(".overlay.is-open")) return;
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || $(".overlay.is-open, .mobile-sheet.is-open")) return;
       if (/^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) {
         UI.setView(VIEWS[Number(e.key) - 1]);
         sfx.tick();
@@ -706,16 +595,9 @@
       if (VIEWS.indexOf(view) !== -1) UI.setView(view);
     });
 
-    window.addEventListener("resize", () => {
-      /* purely cosmetic; particles handle their own resize */
+    matchMedia("(min-width: 981px)").addEventListener("change", e => {
+      if (e.matches) UI.closeMobileSheet();
     });
-  }
-
-  function updateSoundButton() {
-    const btn = $("#soundToggle");
-    if (!btn) return;
-    btn.classList.toggle("is-muted", !state.sound);
-    btn.title = state.sound ? "Mute system audio" : "Enable system audio";
   }
 
   /* ---------------------------------------------------------
@@ -734,12 +616,18 @@
   }
 
   function init() {
+    if (window.ariseReadFailed) {
+      document.body.innerHTML = `<main class="panel" role="alert"><h1>Archive unavailable</h1>
+        <p class="panel-note">Your saved data could not be opened. Check available storage and reopen ARISE.</p>
+        <button class="btn btn-primary">Try again</button></main>`;
+      $("button").onclick = () => location.reload();
+      return;
+    }
     seedLog();
-    updateSoundButton();
     const moduleContext = {
       getState: () => state,
       setState: (next) => { state = next; },
-      commit: (section) => { persist("local", section); UI.render(state); },
+      commit,
       persist: (source, section) => persist(source, section),
       render: () => UI.render(state),
       applySnapshot: applyLiveSnapshot,
@@ -753,15 +641,21 @@
     UI.render(state);
     persist();
     bindEvents();
-    lockViewport();
 
     const hash = (location.hash || "").replace(/^#/, "");
     if (VIEWS.indexOf(hash) !== -1) UI.setView(hash);
     else document.body.dataset.screen = "status";
 
-    bootSequence();
-    startParticles();
-    setInterval(UI.renderClock, 30000);
+    let date = D.todayKey();
+    const refreshDate = () => {
+      if (document.hidden) return;
+      if (date === D.todayKey()) return UI.renderClock();
+      date = D.todayKey();
+      UI.render(state);
+      if (UI.getView() === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
+    };
+    document.addEventListener("visibilitychange", refreshDate);
+    setInterval(refreshDate, 30000);
     registerServiceWorker();
   }
 

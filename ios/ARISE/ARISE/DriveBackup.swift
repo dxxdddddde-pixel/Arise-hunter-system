@@ -20,7 +20,7 @@ final class DriveBackup: NSObject, ASWebAuthenticationPresentationContextProvidi
 
     func attach(_ webView: WKWebView?) {
         view = webView
-        if enabled && StateStore.load() == nil {
+        if enabled && (try? StateStore.load()) == nil {
             defaults.set(false, forKey: "drive.enabled")
             defaults.removeObject(forKey: "drive.file")
         }

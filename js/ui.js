@@ -13,6 +13,9 @@
     }[c]));
 
   let gateFilter = "week";
+  let armyFilter = "all";
+  let selectedDay;
+  let dashboard, archive;
   let currentView = "status";
   const scrollPositions = new Map();
 
@@ -23,6 +26,17 @@
      --------------------------------------------------------- */
   function haptic(kind = "selection") {
     window.webkit?.messageHandlers?.ariseBridge?.postMessage({ type: "haptic", kind });
+  }
+
+  function applyAppearance(state) {
+    const light = state.appearance === "light";
+    document.documentElement.dataset.mode = light ? "light" : "dark";
+    $('meta[name="theme-color"]').content = light ? "#f1f5fb" : "#080f1d";
+    $("#appearance").setAttribute("aria-pressed", String(light));
+    $("#appearance").title = `Switch to ${light ? "dark" : "light"} mode`;
+    $("#soundToggle").classList.toggle("is-muted", !state.sound);
+    $("#soundToggle").setAttribute("aria-pressed", String(!!state.sound));
+    $("#soundToggle").title = state.sound ? "Mute system audio" : "Enable system audio";
   }
 
   function sparkline(values, color, max) {
@@ -165,16 +179,20 @@
 
     const left = Math.max(0, dash.quests.dailyAvailable - dash.quests.dailyDone);
     const daily = dash.quests.daily.filter(q => q.available);
-    const reward = daily.reduce((sum, q) => sum + (q.complete && !q.claimed ? q.xp : 0), 0);
-    $(".quest-brief").hidden = !daily.length;
-    $("#briefProgress").textContent = `${dash.quests.dailyDone} of ${daily.length} complete`;
+    const rewards = [...dash.quests.daily, ...dash.quests.weekly].filter(q => q.complete && !q.claimed);
+    const ready = rewards.length;
+    const reward = rewards.reduce((sum, q) => sum + q.xp, 0);
+    $(".quest-brief").hidden = !daily.length && !ready;
+    $("#briefProgress").textContent = daily.length ? `${dash.quests.dailyDone} of ${daily.length} complete` : "Weekly rewards available";
+    $("#questActions").hidden = !ready;
+    $("#claimSummary").textContent = `${ready} ${ready === 1 ? "reward" : "rewards"} ready`;
+    $("#claimAll").textContent = `Claim all · +${reward} XP`;
     $("#briefReward").textContent = reward ? `${reward} XP ready` : left ? "View quests" : "All claimed";
     $$(".quest-badge").forEach((badge) => {
-      badge.textContent = String(left);
-      badge.style.display = left > 0 ? "" : "none";
+      badge.textContent = String(ready);
+      badge.hidden = !ready;
     });
     const badge = $(".dock-badge");
-    const ready = [...dash.quests.daily, ...dash.quests.weekly].filter(q => q.complete && !q.claimed).length;
     badge.hidden = !ready;
     badge.textContent = String(ready);
     badge.parentElement.setAttribute("aria-label", (badge.parentElement.id ? "More" : "Quests") +
@@ -216,10 +234,9 @@
         card.innerHTML = `<span class="score-name">${name}<span aria-hidden="true">›</span></span>
           <span class="score-ring">
             <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
-              <circle cx="50" cy="50" r="48" stroke="currentColor" stroke-dasharray="1 5.28" stroke-opacity=".5"/>
-              <circle cx="50" cy="50" r="41" stroke="#203450" stroke-width="6"/>
+              <circle cx="50" cy="50" r="41" stroke="var(--track)" stroke-width="7"/>
               <circle class="ring-arc" cx="50" cy="50" r="41" transform="rotate(-90 50 50)"
-                pathLength="100" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="100 100"/>
+                pathLength="100" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-dasharray="100 100"/>
             </svg>
             <svg class="score-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
               stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icon}"/></svg>
@@ -247,8 +264,8 @@
     const dates = series.map((_, i) => D.keyAdd(dash.activeKey, i - 6));
     const chart = series.map((v, i) => {
       const weekday = D.parseKey(dates[i]).toLocaleDateString("en", { weekday: "short" });
-      return `<button aria-label="${D.fmtFull(dates[i])}: ${v == null ? "No data" : v + "%"}">
-        ${v ?? "—"}<span><i style="height:${100 * (v || 0) / max}%"></i></span>${weekday}</button>`;
+      return `<button title="${D.fmtFull(dates[i])}">
+        ${v ?? "—"}<span aria-hidden="true"><i style="height:${100 * (v || 0) / max}%"></i></span>${weekday}<small class="sr-only">, ${D.fmtFull(dates[i])}, ${v == null ? "no data" : v + " percent"}</small></button>`;
     }).join("");
     openModal({
       eyebrow: "Score breakdown",
@@ -315,7 +332,7 @@
       const cfg = rows[key];
       const strong = el.querySelector("strong");
       const bar = el.querySelector(".vital-bar i");
-      if (!cfg || cfg.value === null || cfg.value === undefined || cfg.value === 0) {
+      if (!cfg || !Number.isFinite(cfg.value) || cfg.value === 0) {
         strong.innerHTML = "--";
         bar.style.width = "0%";
         return;
@@ -332,14 +349,42 @@
      heatmap + insights
      --------------------------------------------------------- */
   function renderHeatmap(dash) {
-    $("#heatmap").innerHTML = dash.heat.map((cell) => {
-      const title = D.fmtShort(cell.key) + " · " + D.fmtNum(cell.steps) + " steps";
-      return `<div class="heat-cell${cell.isToday ? " is-today" : ""}${cell.isFuture ? " is-future" : ""}" data-level="${cell.level}" title="${esc(title)}"></div>`;
+    const grid = $("#heatmap");
+    grid.innerHTML = dash.heat.map(cell => {
+      const label = D.fmtFull(cell.key).replace(/^0/, "") + " · " + (cell.recorded ? D.fmtNum(cell.steps) + " steps" : "No readings");
+      return `<button class="heat-cell" data-day="${cell.key}" data-level="${cell.level}" aria-label="${esc(label)}"
+        title="${esc(label)}">${Number(cell.key.slice(-2))}</button>`;
     }).join("");
+    const days = $$("button", grid);
+    const inspect = button => {
+      selectedDay = button.dataset.day;
+      for (const day of days) {
+        day.tabIndex = day === button ? 0 : -1;
+        day.setAttribute("aria-pressed", String(day === button));
+      }
+      const data = archive.days[selectedDay];
+      const metric = n => Number.isFinite(n) ? D.fmtNum(Math.round(n)) : "—";
+      const details = data ? `${metric(data.steps)} steps · ${metric(data.exerciseMinutes)} min · ${metric(data.activeEnergy)} kcal` : "No readings for this day";
+      $("#heatDetail").textContent = `${D.fmtShort(selectedDay)}  ·  ${details}`;
+    };
+    grid.onclick = e => { if (days.includes(e.target)) inspect(e.target); };
+    grid.onkeydown = e => {
+      const offset = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[e.key];
+      if (!offset) return;
+      e.preventDefault();
+      const next = days[days.indexOf(e.target) + offset];
+      if (next) { inspect(next); next.focus({preventScroll:true}); }
+    };
+    inspect(days.find(day => day.dataset.day === (selectedDay || dash.activeKey)) || days.at(-1));
   }
 
   function renderInsights(dash) {
-    $("#insights").innerHTML = dash.insights.map((i) => {
+    const focus = $("#dayFocus");
+    focus.hidden = !dash.hasData;
+    const first = dash.insights[0];
+    focus.dataset.tone = first.tone;
+    focus.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="m10 3 2.8 6.2L19 12l-6.2 2.8L10 21l-2.8-6.2L1 12l6.2-2.8zM19 1v6m-3-3h6"/></svg><p>${first.text}</p>`;
+    $("#insights").innerHTML = dash.insights.slice(1).map((i) => {
       const mark = i.tone === "warn" ? "!" : i.tone === "good" ? "✓" : "◆";
       return `<div class="insight" data-tone="${i.tone || ""}">
         <span class="insight-mark">${mark}</span>
@@ -350,16 +395,16 @@
     const recent = dash.workouts.slice(0, 4);
     if (!recent.length) {
       $("#recentGates").innerHTML = `<div class="recent-gates-title"><span class="eyebrow">RECENT CLEARANCE</span></div>
-        <p class="empty-list">NO GATES CLEARED YET</p>`;
+        <p class="empty-list">Sync a workout from Apple Health to see your first cleared gate.</p>`;
       return;
     }
     $("#recentGates").innerHTML = `<div class="recent-gates-title">
         <span class="eyebrow">RECENT CLEARANCE</span>
-        <button class="link-btn" data-view="gates">VIEW ALL</button>
+        <button class="link-btn" data-view="gates" id="allGates">View all</button>
       </div>` + recent.map((w) => `<div class="recent-gate">
-        <span class="mini-rank rank-${w.rank}">${w.rank}</span>
+        <span class="mini-rank rank-${esc(w.rank)}">${esc(w.rank)}</span>
         <span class="recent-gate-name">${esc(w.name)}</span>
-        <span class="recent-gate-xp">+${w.xp} XP</span>
+        <span class="recent-gate-xp">+${esc(w.xp)} XP</span>
       </div>`).join("");
   }
 
@@ -374,34 +419,47 @@
   }
 
   function renderGates(dash) {
-    $$("#gateFilters button").forEach((b) => b.classList.toggle("is-active", b.dataset.filter === gateFilter));
+    $$("#gateFilters button").forEach(b => {
+      b.setAttribute("aria-pressed", String(b.dataset.filter === gateFilter));
+      b.classList.toggle("is-active", b.dataset.filter === gateFilter);
+    });
     const cutoff = gateCutoff(gateFilter);
-    const list = dash.workouts.filter((w) => w.date >= cutoff);
+    const query = $("#gateSearch").value.trim().toLowerCase();
+    const sort = $("#gateSort").value;
+    const list = dash.workouts.filter(w => w.date >= cutoff &&
+      `${w.name} ${w.raw} ${w.type} ${w.date}`.toLowerCase().includes(query));
+    if (sort !== "new") list.sort((a, b) => b[sort] - a[sort]);
 
     $("#gatesCleared").textContent = String(list.length);
     $("#gatesLoad").textContent = String(Math.round(list.reduce((s, w) => s + (w.strain || 0), 0) * 10) / 10);
     const top = list.reduce((t, w) => ("EDCBAS".indexOf(w.rank) > "EDCBAS".indexOf(t) ? w.rank : t), "E");
     $("#gatesRank").textContent = list.length ? top : "--";
     const mins = list.reduce((s, w) => s + (w.duration || 0), 0);
-    $("#gatesTime").textContent = mins >= 60 ? (mins / 60).toFixed(1) + "h" : mins + "m";
-    $("#gateCount").textContent = list.length + " RECORDS";
+    $("#gatesTime").textContent = mins >= 60 ? (mins / 60).toFixed(1) + "h" : Math.round(mins) + "m";
+    $("#gateCount").textContent = list.length + (list.length === 1 ? " record" : " records");
 
     if (!list.length) {
-      $("#gateList").innerHTML = `<div class="empty-list">NO GATES IN THIS WINDOW<br/><button class="btn btn-ghost btn-sm" data-view="link">OPEN DATA LINK</button></div>`;
+      $("#gateList").innerHTML = dash.workouts.length ?
+        `<div class="empty-list">No matching workouts.<br><button class="link-btn">Show all workouts</button></div>` :
+        `<div class="empty-list">Workouts from Apple Health appear here.<br><button class="link-btn" data-view="link">Open Data Link</button></div>`;
+      if (dash.workouts.length) $("#gateList button").onclick = () => {
+        $("#gateSearch").value = "";
+        setGateFilter("all");
+        $("#gateSearch").focus();
+      };
       return;
     }
 
     $("#gateList").innerHTML = list.map((w) => `
       <div class="gate-row">
-        <div class="gate-badge rank-${w.rank}">${w.rank}</div>
+        <div class="gate-badge rank-${esc(w.rank)}">${esc(w.rank)}</div>
         <div class="gate-info">
           <div class="gate-name">${esc(w.name)}</div>
           <div class="gate-meta">${D.fmtShort(w.date)} · ${esc(w.raw)}</div>
         </div>
         <div class="gate-stat gate-time"><strong>${Math.round(w.duration)}m</strong><span>duration</span></div>
         <div class="gate-stat gate-energy"><strong>${D.fmtNum(w.energy)}</strong><span>kcal</span></div>
-        <div class="gate-xp">+${w.xp} XP</div>
-        <div class="gate-cleared">CLEARED</div>
+        <div class="gate-xp">+${esc(w.xp)} XP</div>
       </div>
     `).join("");
   }
@@ -427,7 +485,7 @@
     if (q.claimed) {
       action = `<span class="quest-reward">CLAIMED +${q.xp} XP</span>`;
     } else if (q.complete) {
-      action = `<button class="quest-claim" data-claim="${q.type}:${q.id}">CLAIM +${q.xp}</button>`;
+      action = `<button class="quest-claim" aria-label="Claim +${q.xp} XP · ${esc(q.title)}" data-claim="${q.type}:${q.id}">Claim +${q.xp}</button>`;
     } else {
       action = `<span class="quest-reward">+${q.xp} XP</span>`;
     }
@@ -448,11 +506,11 @@
   function renderQuests(state, dash) {
     $("#dailyQuests").innerHTML = dash.quests.daily.map(questRow).join("");
     $("#weeklyQuests").innerHTML = dash.quests.weekly.map(questRow).join("");
-    $("#dailyProgress").textContent = dash.quests.dailyDone + " / " + dash.quests.dailyAvailable;
-    $("#weeklyProgress").textContent = dash.quests.weeklyDone + " / " + dash.quests.weeklyAvailable;
+    $("#dailyProgress").textContent = dash.quests.dailyAvailable ? dash.quests.dailyDone + " / " + dash.quests.dailyAvailable : "Awaiting sync";
+    $("#weeklyProgress").textContent = dash.quests.weeklyAvailable ? dash.quests.weeklyDone + " / " + dash.quests.weeklyAvailable : "Awaiting sync";
     $("#questStreak").textContent = String(dash.streak);
     $("#questClaimedXp").textContent = D.fmtNum(state.bonusXp || 0);
-    $("#questMiniCount").textContent = dash.quests.dailyDone + " / " + dash.quests.dailyAvailable;
+    $("#questMiniCount").textContent = $("#dailyProgress").textContent;
 
     $("#miniQuests").innerHTML = dash.quests.daily.map((q) => `
       <div class="mini-quest${q.complete ? " is-done" : ""}">
@@ -470,7 +528,8 @@
     const level = dash.level.level;
     const unlocked = D.SHADOWS.filter((s) => level >= s.level);
     $("#armyCount").textContent = unlocked.length + " / " + D.SHADOWS.length + " SUMMONED";
-    $("#armyGrid").innerHTML = D.SHADOWS.map((s) => {
+    const visible = D.SHADOWS.filter(s => armyFilter === "all" || (level >= s.level) === (armyFilter === "unlocked"));
+    $("#armyGrid").innerHTML = visible.map((s) => {
       const open = level >= s.level;
       return `<article class="shadow-card ${open ? "is-unlocked" : "is-locked"}">
         ${open ? "" : `<span class="shadow-lock">LOCKED</span>`}
@@ -480,7 +539,13 @@
         <p class="shadow-role">${open ? esc(s.role) : "An unknown presence waits beyond your current limit."}</p>
         <div class="shadow-status">${open ? "BOUND TO YOUR SHADOW" : "REQUIRES LV. " + s.level}</div>
       </article>`;
-    }).join("");
+    }).join("") || `<p class="empty-list">${armyFilter === "locked" ? "Every shadow has been summoned." : "Reach level 5 to summon your first shadow."}</p>`;
+  }
+
+  function filterArmy(filter) {
+    armyFilter = filter;
+    $$("#armyFilters button").forEach(b => b.setAttribute("aria-pressed", String(filter === b.dataset.army)));
+    renderArmy(dashboard);
   }
 
   /* ---------------------------------------------------------
@@ -506,7 +571,11 @@
     if (linkChipText) linkChipText.textContent = signal || "AWAITING SYNC";
     if (syncChipText) syncChipText.textContent = health?.syncing ? "SYNCING" : health?.lastError ? "ACCESS"
       : health?.lastSyncAt ? "SYNCED" : live ? "ARCHIVE" : "LINK";
-    if (label) label.textContent = signal || "SIGNAL LOST";
+    if (label) label.textContent = signal || "Ready to connect";
+    $("#syncBtn").setAttribute("aria-busy", String(!!health?.syncing));
+    $("#syncBtn span").textContent = health?.syncing ? "Syncing" : "Sync";
+    $(".score-grid").classList.toggle("loading", !!health?.syncing && !dash.hasData);
+    $(".score-grid").setAttribute("aria-busy", String(!!health?.syncing));
 
     $("#linkStatusText").textContent = health && health.syncing ? "SYNCING"
       : health && health.lastError ? "ERROR"
@@ -535,7 +604,7 @@
           <div><strong>${title}</strong><p>${esc(detail)}</p></div>`;
       } else if (imp) {
         status.innerHTML = `<div class="import-status-mark">✓</div><div>
-             <strong>ARCHIVE ACTIVE · ${imp.days} DAYS · ${imp.workouts} GATES</strong>
+             <strong>ARCHIVE ACTIVE · ${esc(imp.days)} DAYS · ${esc(imp.workouts)} GATES</strong>
              <p>${esc(imp.filename || "health archive")} processed locally. Scores recalculated from ${D.fmtShort(imp.rangeStart || dash.activeKey)}${imp.rangeEnd ? " – " + D.fmtShort(imp.rangeEnd) : ""}.</p>
            </div>`;
       } else {
@@ -553,6 +622,11 @@
 
     const banner = $("#emptyBanner");
     if (banner) banner.hidden = dash.hasData;
+    $("#statusMetrics").hidden = $("#statusHistory").hidden = !dash.hasData;
+    if (!dash.hasData && health?.apple) {
+      $("#welcomeCopy").textContent = health.lastError || (health.syncing ? "Reading your activity, sleep and recovery data…" :
+        "Connect Apple Health to see your scores. Choose what to share, or start a workout without connecting.");
+    }
   }
 
   /* ---------------------------------------------------------
@@ -589,6 +663,9 @@
      --------------------------------------------------------- */
   function render(state) {
     const dash = D.computeDashboard(state);
+    archive = state;
+    dashboard = dash;
+    applyAppearance(state);
     renderDock(state);
     renderProfile(state, dash);
     renderScores(dash);
@@ -596,12 +673,9 @@
     renderVitals(dash);
     renderHeatmap(dash);
     renderInsights(dash);
-    renderGates(dash);
     renderQuests(state, dash);
-    if (window.SystemTraining) window.SystemTraining.render(state);
-    if (window.SystemBody) window.SystemBody.render(state);
+    renderSection();
     if (window.SystemCloud) window.SystemCloud.render(state);
-    renderArmy(dash);
     renderLink(state, dash);
     renderLog(state);
 
@@ -611,6 +685,14 @@
     }
     renderClock();
     return dash;
+  }
+
+  // Defer long lists and training analysis until their screen is open.
+  function renderSection() {
+    if (currentView === "gates") renderGates(dashboard);
+    if (currentView === "army") renderArmy(dashboard);
+    if (currentView === "training") window.SystemTraining?.render(archive);
+    if (currentView === "body" || currentView === "link") window.SystemBody?.render(archive);
   }
 
   function renderClock() {
@@ -673,14 +755,14 @@
     $$(".dock-btn[data-view], .dock-badge").forEach(b => b.remove());
     $("#mobileMore").setAttribute("aria-label", "More");
     $("#mobileMore").insertAdjacentHTML("beforebegin", ["status", ...tabs].map(id =>
-      `<button class="dock-btn" data-view="${id}" aria-label="${destinations[id][1]}">
+      `<button class="dock-btn" data-view="${id}" aria-label="${destinations[id][0]}">
          <span class="dock-icon">${navIcon(id)}</span><span class="dock-label">${destinations[id][0]}</span>
        </button>`).join(""));
     ($('.dock-btn[data-view="quests"]') || $("#mobileMore")).insertAdjacentHTML("beforeend",
       '<span class="dock-badge" aria-hidden="true" hidden></span>');
     $(".sheet-links").innerHTML = shortcuts().filter(id => !tabs.includes(id)).map(id =>
       `<button class="sheet-link" data-view="${id}">${navIcon(id)}
-        <span><strong>${destinations[id][1]}</strong><small>${destinations[id][2]}</small></span>
+        <span><strong>${destinations[id][1]}</strong> <small>${destinations[id][2]}</small></span>
         <span class="sheet-arrow" aria-hidden="true">›</span></button>`).join("");
     highlightTab();
   }
@@ -702,7 +784,7 @@
     });
     function update() {
       $(".dock-slots").innerHTML = tabs.map((id, i) =>
-        `<button aria-pressed="${i === selected}" aria-label="Position ${i + 1}: ${destinations[id][1]}">
+        `<button aria-pressed="${i === selected}" aria-label="${destinations[id][0]}, position ${i + 1}">
           ${navIcon(id)}${destinations[id][0]}</button>`).join("");
       $$(".dock-slots button").forEach((btn, i) => btn.onclick = () => {
         selected = i;
@@ -735,6 +817,8 @@
     sheet.setAttribute("aria-hidden", open ? "false" : "true");
     scrim.hidden = !open;
     if (more) more.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) enterDialog(sheet, $("#mobileSheetClose"));
+    else leaveDialog(sheet);
   }
 
   function closeMobileSheet() {
@@ -745,7 +829,7 @@
      views
      --------------------------------------------------------- */
   function setView(view, resume = false) {
-    if (!view) return;
+    if (!destinations[view] || !document.getElementById("view-" + view)) return;
     // Switching dock tabs resumes a long log; tapping the active tab returns to its top.
     const restoreY = resume && currentView !== view ? scrollPositions.get(view) : 0;
     scrollPositions.set(currentView, window.scrollY);
@@ -754,6 +838,7 @@
     highlightTab();
     closeMobileSheet();
     $$(".view").forEach((v) => v.classList.toggle("is-active", v.id === "view-" + view));
+    renderSection();
     if (location.hash !== "#" + view) {
       try { history.replaceState(null, "", "#" + view); } catch (err) { /* file protocol */ }
     }
@@ -766,16 +851,21 @@
     return currentView;
   }
 
-  function setGateFilter(state, filter) {
-    gateFilter = filter;
-    const dash = D.computeDashboard(state);
-    renderGates(dash);
+  function setGateFilter(filter) {
+    if (filter) gateFilter = filter;
+    renderGates(dashboard);
   }
 
   /* ---------------------------------------------------------
      overlays / notifications
      --------------------------------------------------------- */
   function toast(type, title, message) {
+    if ((type === "warn" || type === "error") && $("#modal.is-open")) {
+      const alert = $("#modalAlert");
+      alert.textContent = `${title}: ${message}`;
+      alert.hidden = false;
+      return;
+    }
     const host = $("#toasts");
     if (!host) return;
     const el = document.createElement("div");
@@ -785,13 +875,12 @@
     el.innerHTML = `<span class="toast-mark">${mark}</span><div><strong></strong><p></p></div>`;
     el.querySelector("strong").textContent = title || "SYSTEM";
     el.querySelector("p").textContent = message || "";
-    host.appendChild(el);
+    host.replaceChildren(el);
     const remove = () => {
       if (!el.isConnected) return;
       el.classList.add("is-out");
       setTimeout(() => el.remove(), 280);
     };
-    el.addEventListener("click", remove);
     setTimeout(remove, type === "success" ? 2900 : 5600);
   }
 
@@ -802,6 +891,43 @@
     el.classList.toggle("is-open", !!on);
     el.setAttribute("aria-hidden", on ? "false" : "true");
   }
+
+  const dialogs = new Map();
+  function updateLayers() {
+    const top = Array.from(dialogs.keys()).at(-1);
+    for (const element of $$("#app, #mobileDock, #mobileSheet, #modal, #levelup")) {
+      element.inert = !!top && element !== top;
+    }
+    document.documentElement.classList.toggle("dialog-open", !!top);
+  }
+
+  function enterDialog(overlay, target) {
+    if (!dialogs.has(overlay)) dialogs.set(overlay, document.activeElement);
+    updateLayers();
+    target.focus({preventScroll:true});
+  }
+
+  function leaveDialog(overlay) {
+    if (!dialogs.has(overlay)) return;
+    const previous = dialogs.get(overlay);
+    dialogs.delete(overlay);
+    updateLayers();
+    if (previous?.isConnected && !previous.closest('[aria-hidden="true"], [inert]')) {
+      previous.focus({preventScroll:true});
+    }
+  }
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Tab" || !dialogs.size) return;
+    const top = Array.from(dialogs.keys()).at(-1);
+    const targets = $$("button:enabled, input:enabled, select:enabled, textarea:enabled, summary, a[href]", top)
+      .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
+    const index = targets.indexOf(document.activeElement);
+    if (index < 0 || (event.shiftKey ? index === 0 : index === targets.length - 1)) {
+      event.preventDefault();
+      targets.at(event.shiftKey ? -1 : 0)?.focus();
+    }
+  });
 
   function showLevelUp(info, newShadows) {
     const overlay = $("#levelup");
@@ -820,6 +946,7 @@
     }
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
+    enterDialog(overlay, $("#luClose"));
   }
 
   function hideLevelUp() {
@@ -827,12 +954,25 @@
     if (!overlay) return;
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
+    leaveDialog(overlay);
+  }
+
+  function validFields(overlay) {
+    for (const input of $$("input:enabled:not([readonly])", overlay)) {
+      if (!input.getClientRects().length) continue;
+      input.required = true;
+      if (!input.reportValidity()) return false;
+    }
+    return true;
   }
 
   function openModal(opts) {
     const overlay = $("#modal");
     if (!overlay) return;
     $(".modal-card", overlay).scrollTop = 0;
+    const alert = $("#modalAlert");
+    alert.hidden = true;
+    $("#toasts").replaceChildren();
     $(".modal-head .eyebrow", overlay).textContent = opts.eyebrow || "System prompt";
     $("#modalTitle").textContent = opts.title || "System Prompt";
     $("#modalBody").innerHTML = opts.body || "";
@@ -844,15 +984,24 @@
       btn.textContent = a.label || "OK";
       btn.dataset.index = String(i);
       btn.addEventListener("click", () => {
+        alert.hidden = true;
         const keep = a.onClick ? a.onClick(overlay) : false;
-        if (a.close !== false && keep !== true) closeModal();
+        if (keep !== true && !alert.hidden) {
+          const message = alert.textContent;
+          alert.hidden = true;
+          queueMicrotask(() => toast("warn", message, ""));
+        }
+        if (btn.isConnected && a.close !== false && keep !== true) closeModal();
       });
       actions.appendChild(btn);
     });
+    actions.prepend(alert);
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
-    const input = overlay.querySelector("input, textarea");
-    if (input) setTimeout(() => { input.focus(); input.select(); }, 60);
+    const input = overlay.querySelector("input:not([type=date], [type=month], [type=checkbox], [type=hidden], [readonly]), textarea");
+    const preset = input?.id === "logName" && input.value;
+    enterDialog(overlay, preset ? $("#modalActions .btn-primary") : input || $("#modalClose"));
+    if (!preset && input?.type === "text") input.select();
   }
 
   function closeModal() {
@@ -860,9 +1009,13 @@
     if (!overlay) return;
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
+    leaveDialog(overlay);
   }
 
   window.SystemUI = {
+    validFields,
+    applyAppearance,
+    filterArmy,
     haptic,
     editDock,
     openScore,

@@ -186,6 +186,7 @@
       hunter: { name: "SUNG JIN-WOO" },
       sound: true,
       notifications: true,
+      appearance: "dark",
       dock: [],
       bonusXp: 0,
       days: {},
@@ -234,6 +235,7 @@
       goals: { ...base.goals, ...(s.goals || {}),
         water: Number.isInteger(water) && water >= 100 && water <= 10000 ? water : base.goals.water },
       notifications: s.notifications !== false,
+      appearance: s.appearance === "light" ? "light" : "dark",
       dock: Array.isArray(s.dock) ? s.dock.filter(id => typeof id === "string").slice(0, 3) : [],
       training: s.training && typeof s.training === "object" ? s.training : null,
       body: s.body && typeof s.body === "object" ? s.body : base.body,
@@ -256,11 +258,17 @@
     };
   }
 
+  let lastSave;
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return normalizeState(JSON.parse(raw));
+      if (raw) {
+        const loaded = normalizeState(JSON.parse(raw));
+        lastSave = raw;
+        return loaded;
+      }
     } catch (err) {
+      window.ariseReadFailed = true;
       console.warn("ARISE: could not read save data", err);
     }
     return defaultState();
@@ -270,6 +278,7 @@
     try {
       const data = JSON.stringify(state);
       localStorage.setItem(STORAGE_KEY, data);
+      lastSave = data;
       window.SystemHealth?.saveNative?.(data);
       return true;
     } catch (err) {
@@ -278,9 +287,16 @@
     }
   }
 
+  // Mutating editors share the state object. Restore the last committed snapshot
+  // on quota failures so subsequent edits cannot include a failed mutation.
+  function rollback() {
+    return lastSave ? normalizeState(JSON.parse(lastSave)) : defaultState();
+  }
+
   function clearState() {
     try {
       localStorage.removeItem(STORAGE_KEY);
+      lastSave = null;
     } catch (err) {
       /* ignore */
     }
@@ -511,35 +527,34 @@
     const out = [];
     const s = dash.scores;
     if (!dash.hasData) {
-      out.push({ tone: "warn", text: "<strong>No archive detected.</strong> The System requires health data before it can evaluate your body." });
+      out.push({ tone: "", text: "<strong>Waiting for readings.</strong> Connect Apple Health to see your daily trends." });
       return out;
     }
-    if (s.recovery !== null && s.recovery >= 78) {
-      out.push({ tone: "good", text: "<strong>Recovery is primed.</strong> Your nervous system is ready for a high-load gate. Push the intensity today." });
-    } else if (s.recovery !== null && s.recovery < 40) {
-      out.push({ tone: "warn", text: "<strong>Recovery is suppressed.</strong> HRV and resting heart rate suggest accumulated fatigue. Choose restoration over strain." });
+    if (dash.activeKey !== dash.today) {
+      return [{ tone: "", text: "<strong>Showing your last recorded day.</strong> Refresh your archive for today's scores and quests." }];
     }
-    if (s.sleep !== null && s.sleep < 55) {
-      out.push({ tone: "warn", text: "<strong>Mana reserves are low.</strong> Sleep debt is limiting adaptation. Protect a 7.5–8.5 hour window tonight." });
-    } else if (s.sleep !== null && s.sleep >= 82) {
-      out.push({ tone: "good", text: "<strong>Deep restoration detected.</strong> Sleep architecture is supporting muscle repair and hormone balance." });
+    const lowRecovery = s.recovery != null && s.recovery < 45;
+    const lowSleep = s.sleep != null && s.sleep < 55;
+    if (s.strain >= 72) {
+      out.push({ tone: "warn", text: `<strong>High load · ${s.strain}% strain.</strong> Allow time for recovery before another hard session.` });
+    } else if (lowRecovery || lowSleep) {
+      out.push({ tone: "warn", text: `<strong>${lowRecovery ? "Recovery" : "Sleep"} is low.</strong> Consider a lighter session or a rest day.` });
+    } else if (s.recovery >= 78) {
+      out.push({ tone: "good", text: `<strong>${s.recovery}% recovery.</strong> Check how you feel during your warm-up before increasing the load.` });
     }
-    if (s.strain !== null && s.strain >= 72) {
-      out.push({ tone: "warn", text: "<strong>Strain threshold crossed.</strong> Today's load is high. Keep tomorrow's gate light and prioritize protein and sleep." });
-    } else if (s.strain !== null && s.strain <= 19) {
-      out.push({ tone: "", text: "<strong>Low load detected.</strong> Your body is under-stimulated. A 30-minute gate would raise adaptation without excessive fatigue." });
-    }
-    if (dash.day && dash.day.steps < 5000 && s.strain !== null && s.strain < 48) {
-      out.push({ tone: "warn", text: "<strong>Movement is stagnant.</strong> Baseline steps are below the System's minimum. A walk clears the weakest gate." });
+    const recent = dash.series.sleep.slice(0, -1).filter(Number.isFinite);
+    if (s.sleep != null && recent.length >= 3) {
+      const delta = Math.round(s.sleep - mean(recent));
+      out.push({ tone: delta >= 5 ? "good" : "", text: `<strong>Sleep trend.</strong> ${delta ? `${Math.abs(delta)} points ${delta > 0 ? "above" : "below"}` : "Level with"} your average over the previous ${recent.length} readings.` });
     }
     if (dash.streak >= 7) {
       out.push({ tone: "good", text: "<strong>" + dash.streak + "-day streak confirmed.</strong> Consistency is compounding. The Shadow Army recognizes your discipline." });
     }
     if (dash.hrvDelta !== null && dash.hrvDelta >= 0.15) {
-      out.push({ tone: "good", text: "<strong>HRV is elevated " + Math.round(dash.hrvDelta * 100) + "%</strong> above baseline — a strong signal of parasympathetic readiness." });
+      out.push({ tone: "", text: "<strong>Heart rate variability.</strong> HRV is " + Math.round(dash.hrvDelta * 100) + "% above your recent baseline." });
     }
     if (!out.length) {
-      out.push({ tone: "", text: "<strong>System stable.</strong> Metrics are within expected ranges. Continue the current protocol and re-sync after your next sleep cycle." });
+      out.push({ tone: "", text: "<strong>Track your baseline.</strong> Sync after waking to compare sleep and recovery over time." });
     }
     return out.slice(0, 3);
   }
@@ -572,10 +587,11 @@
   }
 
   function buildQuests(state, dash) {
-    const day = dash.day || {};
+    // A stale archive can still show its latest scores, but cannot earn today's rewards.
+    const day = state.days[dash.today] || {};
     const map = workoutsByDate(state);
-    const todayWorkouts = map[dash.activeKey] || [];
-    const dataAvailable = !!dash.day;
+    const todayWorkouts = map[dash.today] || [];
+    const dataAvailable = !!state.days[dash.today];
     const daily = [
       {
         id: "steps", type: "daily", title: "Path of Ten Thousand Steps",
@@ -600,11 +616,11 @@
       {
         id: "recovery", type: "daily", title: "Readiness Protocol",
         desc: "Reach a 60 recovery score", target: 60, value: dash.scores.recovery || 0, unit: "",
-        xp: 70, available: dash.scores.recovery !== null
+        xp: 70, available: dataAvailable && dash.scores.recovery !== null
       }
     ];
 
-    const weekKeys = lastNDaysEnding(dash.activeKey, 7);
+    const weekKeys = lastNDaysEnding(dash.today, 7);
     const weekStart = weekKeys[0];
     const weekEnd = weekKeys[weekKeys.length - 1];
     const weekWorkouts = (state.workouts || []).filter((w) => w.date >= weekStart && w.date <= weekEnd);
@@ -633,7 +649,8 @@
         desc: "Log 300 exercise minutes", target: 300, value: weekExercise, unit: "min", xp: 180
       }
     ];
-    weekly.forEach((q) => { q.available = dataAvailable; });
+    const hasWeek = weekKeys.some(k => state.days[k]);
+    weekly.forEach((q) => { q.available = hasWeek; });
 
     const prep = (q) => {
       const available = q.available !== false;
@@ -652,7 +669,7 @@
       dailyDone: dailyOut.filter((q) => q.complete).length,
       dailyAvailable: dailyOut.filter((q) => q.available).length,
       weeklyDone: weeklyOut.filter((q) => q.complete).length,
-      weeklyAvailable: weeklyOut.length
+      weeklyAvailable: weeklyOut.filter(q => q.available).length
     };
   }
 
@@ -699,7 +716,7 @@
     if (day && day.hrv && baselines.hrv) hrvDelta = day.hrv / baselines.hrv - 1;
 
     const heat = [];
-    const heatStart = keyAdd(weekStartKey(today), -28);
+    const heatStart = keyAdd(today, -34);
     const heatKeys = [];
     for (let i = 0; i < 35; i++) heatKeys.push(keyAdd(heatStart, i));
     heatKeys.forEach((k) => {
@@ -710,8 +727,7 @@
       else if (steps >= 9000) level = 3;
       else if (steps >= 6000) level = 2;
       else if (steps >= 3000) level = 1;
-      else if (d && (d.sleepHours || d.hrv)) level = 1;
-      heat.push({ key: k, steps, level, isToday: k === today, isFuture: k > today });
+      heat.push({ key: k, steps, level, isToday: k === today, recorded: !!d });
     });
 
     const dash = {
@@ -1103,7 +1119,7 @@
      export / public API
      --------------------------------------------------------- */
   const api = {
-    STORAGE_KEY,
+    STORAGE_KEY, rollback,
     RANKS,
     SHADOWS,
     METRIC_LABELS,

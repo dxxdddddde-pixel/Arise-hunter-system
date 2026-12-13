@@ -43,7 +43,7 @@
     $("#healthNote").textContent = error || message ||
       "Read up to 40 days of activity, workouts, sleep and vitals from Apple Health. Optional backups include imported records.";
     $("#healthLiveBtn").textContent = syncing ? "READING…" : lastSyncAt ? "SYNC APPLE HEALTH" : "CONNECT APPLE HEALTH";
-    $("#emptySync").textContent = "CONNECT APPLE HEALTH";
+    $("#emptySync").textContent = syncing ? "Connecting…" : "Connect Apple Health";
     for (const selector of ["#healthLiveBtn", "#syncBtn", "#emptySync"]) {
       $(selector).disabled = syncing || !available;
     }
@@ -64,7 +64,7 @@
     const panel = document.createElement("article");
     panel.className = "panel";
     panel.innerHTML = `<p class="eyebrow">AUTOMATIC BACKUP</p><h3>Google Drive</h3>
-      <p class="cloud-note" aria-live="polite"></p><div class="link-actions">
+      <p class="cloud-note" aria-live="polite">Checking backup status…</p><div class="link-actions">
       <button class="btn btn-primary btn-sm" data-drive="connect">CONNECT GOOGLE</button>
       <button class="btn btn-primary btn-sm" data-drive="enable">ENABLE BACKUP</button>
       <button class="btn btn-ghost btn-sm" data-drive="pause">PAUSE</button>
@@ -139,12 +139,13 @@
       `<button class="nav-btn" data-view="hydration"><span class="nav-icon">${icon}</span>
       <span class="nav-text"><strong>Hydration</strong><small>Water intake</small></span><span class="nav-glow"></span></button>`);
     let busy = false;
-    let total = 0;
+    let total = null;
     let sharedTarget;
     function renderGoal() {
       const target = ctx.getState().goals.water;
-      const progress = total * 100 / target;
-      $("#waterGoal").textContent = `${Math.round(progress)}%  ·  DAILY TARGET ${target.toLocaleString()} mL`;
+      const progress = (total ?? 0) * 100 / target;
+      $("#waterGoal").textContent = `${total == null ? "Target" : Math.floor(progress) + "% of"} ${target.toLocaleString()} mL`;
+      $("#waterRemaining").textContent = total == null ? "Reading unavailable" : total >= target ? "Daily target reached" : `${(target - total).toLocaleString()} mL to go`;
       $("#waterOrbit").style.setProperty("--water", `${Math.min(100, progress)}%`);
       if (target !== sharedTarget) {
         sharedTarget = target;
@@ -178,6 +179,7 @@
     const send = (action, ml, id) => {
       if (busy || !bridge) return;
       busy = true;
+      $("#waterEntries").setAttribute("aria-busy", "true");
       controls(true);
       $("#waterMessage").textContent = action === "delete" ? "Deleting entry…" :
         action === "log" ? "Logging water…" : "Checking Apple Health…";
@@ -196,6 +198,7 @@
     });
     window.addEventListener("arise:water", ({ detail }) => {
       busy = false;
+      $("#waterEntries").setAttribute("aria-busy", "false");
       controls(false);
       $("#waterEnable").hidden = detail.enabled;
       $("#waterControls").hidden = !detail.enabled;
@@ -208,7 +211,13 @@
       }
       $("#waterMessage").textContent = detail.error || (detail.enabled ?
         "Choose a serving to log it in Apple Health." : "Allow Water read and write access in Health → Apps and Services → ARISE.");
-      if (!detail.entries) return;
+      if (!detail.entries) {
+        $("#waterEntries").textContent = detail.error || "Refresh to see your water log.";
+        total = null;
+        $("#waterTotal").textContent = "—";
+        renderGoal();
+        return;
+      }
       total = Math.round(detail.entries.reduce((sum, entry) => sum + entry.ml, 0));
       $("#waterTotal").textContent = detail.entries.length ? total.toLocaleString() : "—";
       renderGoal();
@@ -263,6 +272,8 @@
 
   function mount(context) {
     ctx = context;
+    window.addEventListener("arise:saveFailed", () => SystemUI.toast("error", "Device save failed",
+      "Keep ARISE open. Unlock your iPhone and check available storage before trying again."));
     mountWater();
     mountDrive();
     $(".health-panel").hidden = false;
@@ -304,8 +315,8 @@
         return;
       }
       error = "";
-      if (!ctx.applySnapshot(detail, automatic) && automatic) {
-        message = "Automatic refresh skipped an incomplete archive. Sync manually to review it.";
+      if (!ctx.applySnapshot(detail, automatic)) {
+        if (automatic) message = "Automatic refresh skipped an incomplete archive. Sync manually to review it.";
         ctx.render();
       }
     });

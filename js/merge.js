@@ -63,6 +63,7 @@
       bonusXp: num(s.bonusXp),
       goals: s.goals,
       dock: s.dock,
+      appearance: s.appearance,
       days: s.days,
       workouts: s.workouts,
       claimed: s.claimed,
@@ -72,7 +73,8 @@
       training: {
         activeWeek: training.activeWeek,
         selectedDay: training.selectedDay,
-        weeks: training.weeks || []
+        weeks: training.weeks || [],
+        logs: training.logs || []
       },
       body: { entries: body.entries || [] },
       strength: { entries: strength.entries || [] },
@@ -149,7 +151,7 @@
   function merge(localRaw, remoteRaw) {
     const local = D.normalizeState(localRaw);
     const remote = D.normalizeState(remoteRaw);
-    const out = D.normalizeState(local);
+    const out = D.normalizeState(clone(local));
     const times = newSectionTimes(local, remote);
     out.sync = {
       deviceId: local.sync.deviceId,
@@ -163,6 +165,7 @@
     out.notifications = settingsWinner.notifications !== false;
     out.goals = clone(settingsWinner.goals || local.goals);
     out.dock = clone(settingsWinner.dock);
+    out.appearance = settingsWinner.appearance;
 
     const remoteArchiveAt = Math.max(sectionTime(remote, "health"), Date.parse(remote.lastSync) || 0);
     const localArchiveAt = Math.max(sectionTime(local, "health"), Date.parse(local.lastSync) || 0);
