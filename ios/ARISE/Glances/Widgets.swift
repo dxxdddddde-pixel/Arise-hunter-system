@@ -116,10 +116,13 @@ struct GlanceView: View {
     }
 }
 
-struct AriseWidget: Widget {
-    let glance: Glance
+protocol AriseWidget: Widget {
+    var glance: Glance { get }
+}
+
+extension AriseWidget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "ARISE." + glance.rawValue, provider: DailyProvider(glance: glance)) {
+        StaticConfiguration(kind: "ARISE." + glance.rawValue.replacingOccurrences(of: " ", with: ""), provider: DailyProvider(glance: glance)) {
             GlanceView(glance: glance, day: $0)
         }
         .configurationDisplayName("ARISE · " + glance.rawValue)
@@ -128,13 +131,19 @@ struct AriseWidget: Widget {
     }
 }
 
+struct OverviewWidget: AriseWidget { let glance = Glance.overview }
+struct HydrationWidget: AriseWidget { let glance = Glance.hydration }
+struct NutritionWidget: AriseWidget { let glance = Glance.nutrition }
+struct MacrosWidget: AriseWidget { let glance = Glance.macros }
+struct ActivityWidget: AriseWidget { let glance = Glance.activity }
+
 @main
 struct AriseWidgets: WidgetBundle {
     var body: some Widget {
-        AriseWidget(glance: .overview)
-        AriseWidget(glance: .hydration)
-        AriseWidget(glance: .nutrition)
-        AriseWidget(glance: .macros)
-        AriseWidget(glance: .activity)
+        OverviewWidget()
+        HydrationWidget()
+        NutritionWidget()
+        MacrosWidget()
+        ActivityWidget()
     }
 }
