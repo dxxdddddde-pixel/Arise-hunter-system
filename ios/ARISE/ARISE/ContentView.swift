@@ -7,6 +7,11 @@ struct ContentView: View {
             .ignoresSafeArea()
             .preferredColorScheme(.dark)
             .statusBar(hidden: true)
+            .onOpenURL { url in
+                if url.scheme == "arise-hunter", url.host == "hydration" {
+                    HealthKitManager.shared.openWater()
+                }
+            }
     }
 }
 
@@ -171,6 +176,7 @@ struct AriseWebView: UIViewRepresentable {
             switch body["type"] as? String ?? "" {
             case "ready":
                 HealthKitManager.shared.postStatus()
+                HealthKitManager.shared.dashboardReady()
                 drive.attach(message.webView)
                 message.webView?.callAsyncJavaScript(
                     "document.getElementById('watchCheck').textContent = result",
@@ -179,6 +185,8 @@ struct AriseWebView: UIViewRepresentable {
                 drive.handle(body)
             case "sync":
                 HealthKitManager.shared.requestAuthorizationAndSync()
+            case "water":
+                HealthKitManager.shared.water(action: body["action"] as? String ?? "", ml: body["ml"] as? Int)
             case "state":
                 if let json = body["data"] as? String { StateStore.save(json) }
             case "exportBackup":

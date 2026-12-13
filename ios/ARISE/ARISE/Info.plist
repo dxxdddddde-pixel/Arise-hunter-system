@@ -12,6 +12,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLSchemes</key>
+			<array><string>arise-hunter</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>$(DRIVE_CALLBACK)</string>
 			</array>
@@ -44,7 +48,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, wrist temperature and cardio fitness to calculate scores. Widgets also show water, food calories, protein, carbs and fat. Optional backups include imported records.</string>
+	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, blood oxygen, wrist temperature and cardio fitness to calculate scores. ARISE also displays water, food calories, protein, carbs and fat. Optional backups include imported records.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Save the water you log from ARISE or its Hydration widget to Apple Health.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiredDeviceCapabilities</key>

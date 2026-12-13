@@ -13,6 +13,9 @@ final class HealthKitManager {
     private let store = HKHealthStore()
 #if !ARISE_WIDGET
     private weak var webView: WKWebView?
+    private var ready = false
+    private var pendingWater = false
+    private var savingWater = false
     private var isSyncing = false
 #endif
 
@@ -31,7 +34,41 @@ final class HealthKitManager {
 
 #if !ARISE_WIDGET
     func attach(webView: WKWebView) {
+        ready = false
         self.webView = webView
+    }
+
+    func dashboardReady() {
+        ready = true
+        if pendingWater { openWater() }
+    }
+
+    func openWater() {
+        pendingWater = !ready
+        if ready { evaluate(event: "arise:openWater", detail: [:]) }
+    }
+
+    func water(action: String, ml: Int?) {
+        guard !savingWater else { return }
+        savingWater = true
+        Task { @MainActor in
+            defer { savingWater = false }
+            var result: [String: Any] = [:]
+            do {
+                if action == "enable" {
+                    try await Water.store.requestAuthorization(toShare: [Water.type], read: [Water.type])
+                    WidgetCenter.shared.reloadTimelines(ofKind: "ARISE.Hydration")
+                } else if action == "log", let ml {
+                    try await Water.log(ml)
+                    result["saved"] = ml
+                }
+                result["entries"] = try await Water.history()
+            } catch {
+                result["error"] = error.localizedDescription
+            }
+            result["enabled"] = Water.allowed
+            evaluate(event: "arise:water", detail: result)
+        }
     }
 
     // MARK: - bridge
@@ -69,6 +106,7 @@ final class HealthKitManager {
             .activeEnergyBurned,
             .appleExerciseTime,
             .heartRateVariabilitySDNN,
+            .oxygenSaturation,
             .restingHeartRate,
             .respiratoryRate,
             .vo2Max,
@@ -149,6 +187,8 @@ final class HealthKitManager {
         var workouts: [[String: Any]] = []
         var records = 0
         var readFailed = false
+        var sleepWindows: [(Date, Date, String)] = []
+        var pulse: [(Date, Double)] = []
 
         func check(_ error: Error?) {
             guard let error = error else { return }
@@ -228,6 +268,7 @@ final class HealthKitManager {
         cumulative(.appleExerciseTime, unit: .minute(), metric: "exerciseMinutes")
 
         average(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), metric: "hrv")
+        average(.oxygenSaturation, unit: .percent(), metric: "oxygenFraction")
         average(.restingHeartRate, unit: .count().unitDivided(by: .minute()), metric: "rhr")
         average(.respiratoryRate, unit: .count().unitDivided(by: .minute()), metric: "respiratory")
         #if !ARISE_WIDGET
@@ -238,7 +279,6 @@ final class HealthKitManager {
             average(.appleSleepingWristTemperature, unit: .degreeCelsius(), metric: "wristTemp")
         }
 
-        #if !ARISE_WIDGET
         if let heartRate = HKQuantityType.quantityType(forIdentifier: .heartRate) {
             group.enter()
             let query = HKStatisticsCollectionQuery(
@@ -261,9 +301,31 @@ final class HealthKitManager {
                 group.leave()
             }
             store.execute(query)
+
+            // Short buckets avoid counting every workout sample as a full minute.
+            // The widget needs only today's load and the preceding sleep session.
+            #if ARISE_WIDGET
+            let from = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now))!
+            #else
+            let from = start
+            #endif
+            group.enter()
+            let buckets = HKStatisticsCollectionQuery(quantityType: heartRate,
+                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: from, end: now),
+                options: .discreteAverage, anchorDate: from, intervalComponents: DateComponents(minute: 5))
+            buckets.initialResultsHandler = { _, collection, _ in
+                var samples: [(Date, Double)] = []
+                collection?.enumerateStatistics(from: from, to: now) { stat, _ in
+                    if let bpm = stat.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())) {
+                        samples.append((stat.startDate, bpm))
+                    }
+                }
+                lock.sync { pulse = samples }
+                group.leave()
+            }
+            store.execute(buckets)
         }
 
-        #endif
         if let sleepType = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {
             group.enter()
             let query = HKSampleQuery(
@@ -276,7 +338,8 @@ final class HealthKitManager {
             ) { [weak self] _, samples, error in
                 check(error)
                 guard let self = self else { group.leave(); return }
-                self.collectSleep(samples as? [HKCategorySample] ?? [], calendar: calendar, add: accumulate)
+                let intervals = self.collectSleep(samples as? [HKCategorySample] ?? [], calendar: calendar, add: accumulate)
+                lock.sync { sleepWindows = intervals }
                 group.leave()
             }
             store.execute(query)
@@ -311,7 +374,7 @@ final class HealthKitManager {
         }
         store.execute(workoutQuery)
 
-        group.notify(queue: .main) {
+        group.notify(queue: .global(qos: .userInitiated)) {
             var dayMap: [String: [String: Any]] = [:]
             var gates: [[String: Any]] = []
             var count = 0
@@ -321,22 +384,66 @@ final class HealthKitManager {
                 count = records
             }
 
-            completion([
+            self.addContributors(&dayMap, pulse: pulse, sleep: sleepWindows, now: now)
+            let result: [String: Any] = [
                 "source": "Apple Health",
                 "filename": "healthkit-live",
                 "records": count,
                 "days": dayMap,
                 "workouts": gates
-            ], readFailed)
+            ]
+            let failed = readFailed
+            DispatchQueue.main.async { completion(result, failed) }
         }
     }
 
     // MARK: - helpers
 
+    private func addContributors(_ days: inout [String: [String: Any]], pulse: [(Date, Double)],
+                                 sleep: [(Date, Date, String)], now: Date) {
+        let keys = days.keys.sorted()
+        var reserve: [String: (Double, Double)] = [:]
+        for (index, key) in keys.enumerated() {
+            if let oxygen = days[key]?["oxygenFraction"] as? Double { days[key]?["spo2"] = oxygen * 100 }
+            let recent = keys[max(0, index - 27)...index]
+            let resting = recent.compactMap { days[$0]?["rhr"] as? Double }
+            let low = resting.isEmpty ? 65 : resting.reduce(0, +) / Double(resting.count)
+            let peak = recent.compactMap { days[$0]?["hrMax"] as? Double }.filter { $0 <= 230 }.max() ?? 0
+            reserve[key] = (low, max(peak >= 145 ? peak : 185, low + 60) - low)
+        }
+        var awake: [String: [Double]] = [:], asleep: [String: [Double]] = [:]
+        var load: [String: Double] = [:]
+        var i = 0
+        for (start, bpm) in pulse {
+            let mid = min(now, start.addingTimeInterval(150))
+            while i < sleep.count && sleep[i].1 <= mid { i += 1 }
+            if i < sleep.count && sleep[i].0 <= mid {
+                asleep[sleep[i].2, default: []].append(bpm)
+                continue
+            }
+            let key = dayFormatter.string(from: start)
+            guard let (rest, span) = reserve[key] else { continue }
+            awake[key, default: []].append(bpm)
+            let intensity = (bpm - rest) / span
+            let zone = [0.30, 0.45, 0.60, 0.75, 0.88].filter { intensity >= $0 }.count
+            let minutes = max(0, min(5, now.timeIntervalSince(start) / 60))
+            load[key, default: 0] += [0, 0.08, 0.3, 0.7, 1.3, 2.1][zone] * minutes
+        }
+        for key in keys {
+            days[key]?["zoneLoad"] = load[key]
+            if let night = asleep[key], let waking = awake[key], night.count >= 3, waking.count >= 3 {
+                let ratio = (night.reduce(0, +) / Double(night.count)) / (waking.reduce(0, +) / Double(waking.count))
+                if ratio.isFinite { days[key]?["hrDip"] = 100 * (1 - ratio) }
+            }
+        }
+    }
+
     // Prefer staged sleep over overlapping generic records from another source.
     // Count each interval once and group overnight stages by the wake-up date.
     private func collectSleep(_ samples: [HKCategorySample], calendar: Calendar,
-                              add: (String, String, Double) -> Void) {
+                              add: (String, String, Double) -> Void) -> [(Date, Date, String)] {
+        var windows: [(Date, Date, String)] = []
+        var lastAwakeEnd: Date?
         let stages: [(HKCategoryValueSleepAnalysis, String)] = [
             (.awake, "awakeHours"), (.asleepDeep, "deepHours"), (.asleepREM, "remHours"),
             (.asleepCore, "coreHours"), (.asleepUnspecified, "sleepHours")
@@ -358,11 +465,19 @@ final class HealthKitManager {
                 let hours = date.timeIntervalSince(previous) / 3600
                 add(key, stages[stage].1, hours)
                 let metric = stages[stage].1
+                if metric == "awakeHours" {
+                    if lastAwakeEnd != previous { add(key, "interruptions", 1) }
+                    lastAwakeEnd = date
+                } else {
+                    windows.append((previous, date, key))
+                    if metric != "sleepHours" { add(key, "interruptions", 0) }
+                }
                 if metric != "awakeHours" && metric != "sleepHours" { add(key, "sleepHours", hours) }
             }
             active[index] += delta
             previous = date
         }
+        return windows
     }
 
     private static func workoutName(_ type: HKWorkoutActivityType) -> String {

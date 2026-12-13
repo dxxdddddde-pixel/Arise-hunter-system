@@ -294,62 +294,44 @@
     return vals.length >= 2 ? mean(vals) : null;
   }
 
+  // ARISE estimates: normalize only the contributors that were observed.
+  function weightedScore(parts) {
+    let sum = 0, weight = 0;
+    for (const [value, w] of parts) {
+      if (!Number.isFinite(value)) continue;
+      sum += clamp(value, 0, 100) * w;
+      weight += w;
+    }
+    return weight ? Math.round(sum / weight) : null;
+  }
+
   function recoveryScore(day, base) {
     if (!day) return null;
-    let score = 58;
-    let weight = 0;
-
-    if (day.hrv > 0 && base && base.hrv > 0) {
-      const delta = day.hrv / base.hrv - 1;
-      score += clamp(delta * 90, -30, 30) * 0.55;
-      weight += 0.55;
-    }
-    if (day.rhr > 0 && base && base.rhr > 0) {
-      const diff = base.rhr - day.rhr;
-      score += clamp(diff * 5.5, -22, 22) * 0.4;
-      weight += 0.4;
-    }
-    if (day.sleepHours > 0) {
-      const s = clamp(52 + (day.sleepHours - 7.5) * 16, 5, 98);
-      score += (s - 52) * 0.45;
-      weight += 0.45;
-    }
-    if (day.respiratory > 0 && base && base.respiratory > 0) {
-      const diff = base.respiratory - day.respiratory;
-      score += clamp(diff * 16, -12, 12) * 0.15;
-      weight += 0.15;
-    }
-    if (day.wristTemp > 0 && base && base.wristTemp > 0) {
-      const dev = day.wristTemp - base.wristTemp;
-      if (dev > 0.35) score -= (dev - 0.35) * 55;
-    }
-    if (weight === 0) return null;
-    return Math.round(clamp(score, 1, 99));
+    const delta = (key, scale) => day[key] > 0 && base[key] > 0 ? (day[key] - base[key]) * scale : NaN;
+    const score = weightedScore([
+      [day.hrv > 0 && base.hrv > 0 ? 70 + 95 * Math.log(day.hrv / base.hrv) : null, 35],
+      [70 - delta("rhr", 4), 24],
+      [sleepScore(day), 25],
+      [80 - Math.abs(delta("wristTemp", 55)), 6],
+      [75 - delta("respiratory", 10), 6],
+      [80 + delta("spo2", 9), 4]
+    ]);
+    return score == null ? null : Math.max(1, score);
   }
 
   function sleepScore(day) {
     if (!day || !(day.sleepHours > 0)) return null;
     const hours = day.sleepHours;
-    let score = 50;
-
-    if (hours >= 7 && hours <= 9) score += 24 - Math.abs(8 - hours) * 5;
-    else if (hours < 7) score += (hours - 7) * 14;
-    else score += (9 - hours) * 9;
-
-    if (day.awakeHours > 0) {
-      const total = hours + day.awakeHours;
-      const eff = total > 0 ? hours / total : 0;
-      score += (eff - 0.9) * 70;
-    }
-    if (day.deepHours > 0) {
-      const share = day.deepHours / hours;
-      score += (share - 0.17) * 90;
-    }
-    if (day.remHours > 0) {
-      const share = day.remHours / hours;
-      score += (share - 0.22) * 65;
-    }
-    return Math.round(clamp(score, 1, 99));
+    const target = 8;
+    const staged = day.coreHours > 0 || day.deepHours > 0 || day.remHours > 0;
+    return weightedScore([
+      [100 * hours / target, 40],
+      [staged ? 100 * (day.deepHours || 0) / (target * 0.17) : null, 14],
+      [staged ? 100 * (day.remHours || 0) / (target * 0.22) : null, 14],
+      [day.awakeHours > 0 || staged ? 100 * hours / (hours + (day.awakeHours || 0)) : null, 12],
+      [Number.isFinite(day.interruptions) ? 100 - 50 * day.interruptions / hours : null, 10],
+      [Number.isFinite(day.hrDip) ? 5 * day.hrDip : null, 10]
+    ]);
   }
 
   function workoutIntensity(w) {
@@ -360,14 +342,12 @@
 
   function strainScore(day, workouts) {
     if (!day) return null;
-    const energy = day.activeEnergy > 0 ? day.activeEnergy : (day.steps || 0) * 0.04;
-    const minutes = day.exerciseMinutes || 0;
-    if (!energy && !minutes && !(workouts && workouts.length)) return null;
-    let score = (energy / 520) * 7 + (minutes / 60) * 5;
-    (workouts || []).forEach((w) => {
-      score += ((w.duration || 0) / 60) * workoutIntensity(w);
-    });
-    return round(clamp(score, 0, 21), 1);
+    // Do not count a workout again when its elevated heart rate is already measured.
+    const motion = Math.max((day.steps || 0) / 700, (day.activeEnergy || 0) / 30);
+    const training = (workouts || []).reduce((n, w) => n + (w.duration || 0) * workoutIntensity(w) / 3, 0);
+    const effort = Math.max(day.zoneLoad || 0, (day.exerciseMinutes || 0) * 0.45, training);
+    if (!motion && !effort) return null;
+    return Math.round(100 * Math.log1p((motion + effort) / 20) / Math.log(7));
   }
 
   function recoveryForDay(state, key) {
@@ -376,6 +356,7 @@
     return recoveryScore(day, {
       hrv: baselineBefore(state, key, "hrv"),
       rhr: baselineBefore(state, key, "rhr"),
+      spo2: baselineBefore(state, key, "spo2"),
       respiratory: baselineBefore(state, key, "respiratory"),
       wristTemp: baselineBefore(state, key, "wristTemp")
     });
@@ -532,12 +513,12 @@
     } else if (s.sleep !== null && s.sleep >= 82) {
       out.push({ tone: "good", text: "<strong>Deep restoration detected.</strong> Sleep architecture is supporting muscle repair and hormone balance." });
     }
-    if (s.strain !== null && s.strain >= 15) {
+    if (s.strain !== null && s.strain >= 72) {
       out.push({ tone: "warn", text: "<strong>Strain threshold crossed.</strong> Today's load is high. Keep tomorrow's gate light and prioritize protein and sleep." });
-    } else if (s.strain !== null && s.strain <= 4) {
+    } else if (s.strain !== null && s.strain <= 19) {
       out.push({ tone: "", text: "<strong>Low load detected.</strong> Your body is under-stimulated. A 30-minute gate would raise adaptation without excessive fatigue." });
     }
-    if (dash.day && dash.day.steps < 5000 && s.strain !== null && s.strain < 10) {
+    if (dash.day && dash.day.steps < 5000 && s.strain !== null && s.strain < 48) {
       out.push({ tone: "warn", text: "<strong>Movement is stagnant.</strong> Baseline steps are below the System's minimum. A walk clears the weakest gate." });
     }
     if (dash.streak >= 7) {
@@ -680,6 +661,7 @@
     const baselines = {
       hrv: hasData ? baselineBefore(state, activeKey, "hrv") : null,
       rhr: hasData ? baselineBefore(state, activeKey, "rhr") : null,
+      spo2: hasData ? baselineBefore(state, activeKey, "spo2") : null,
       respiratory: hasData ? baselineBefore(state, activeKey, "respiratory") : null,
       wristTemp: hasData ? baselineBefore(state, activeKey, "wristTemp") : null
     };
@@ -874,7 +856,7 @@
       ["steps", "activeEnergy", "basalEnergy", "exerciseMinutes"].forEach((m) => { d[m] = Math.round(d[m] || 0); });
       ["sleepHours", "deepHours", "remHours", "coreHours", "awakeHours"].forEach((m) => { d[m] = round(d[m] || 0, 2); });
 
-      const meaningful = d.steps || d.activeEnergy || d.exerciseMinutes || d.sleepHours || d.hrv || d.rhr || d.respiratory || d.vo2max || d.wristTemp || d.hrAvg || d.workouts;
+      const meaningful = d.steps || d.activeEnergy || d.exerciseMinutes || d.sleepHours || d.hrv || d.rhr || d.respiratory || d.vo2max || d.wristTemp || d.spo2 || d.zoneLoad || d.hrAvg || d.workouts;
       if (!meaningful) delete acc.days[key];
     });
 
@@ -917,12 +899,14 @@
       "steps", "activeEnergy", "basalEnergy", "exerciseMinutes",
       "sleepHours", "deepHours", "remHours", "coreHours", "awakeHours",
       "hrv", "rhr", "respiratory", "vo2max", "wristTemp",
-      "hrAvg", "hrMin", "hrMax"
+      "hrAvg", "hrMin", "hrMax", "spo2", "zoneLoad"
     ];
 
     Object.keys(dayMap).forEach((key) => {
       const src = dayMap[key] || {};
       const d = accDay(acc, key);
+      if (Number.isFinite(src.interruptions) && src.interruptions >= 0) d.interruptions = src.interruptions;
+      if (Number.isFinite(src.hrDip)) d.hrDip = src.hrDip;
       fields.forEach((metric) => {
         const value = src[metric];
         if (typeof value === "number" && isFinite(value) && value > 0) d[metric] = value;

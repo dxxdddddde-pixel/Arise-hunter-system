@@ -2,6 +2,7 @@ import WidgetKit
 import SwiftUI
 import HealthKit
 import JavaScriptCore
+import AppIntents
 
 extension Today: TimelineEntry {}
 
@@ -18,8 +19,8 @@ enum Glance: String {
     }
     var detail: String {
         switch self {
-        case .overview: return "Today's strain, recovery and sleep scores. Strain is expressed as a percentage of 21."
-        case .hydration: return "Water logged today in Apple Health."
+        case .overview: return "Today's strain, recovery and sleep scores. High loads can exceed 100% strain."
+        case .hydration: return "Log water directly to Apple Health. Each full reservoir represents 2,500 mL."
         case .nutrition: return "Calories eaten, protein, carbs and fat."
         case .activity: return "Active energy, steps and exercise minutes."
         case .macros: return "Grams and estimated calorie split from protein, carbs and fat."
@@ -47,7 +48,7 @@ struct DailyProvider: TimelineProvider {
               const state = d.buildLiveResult(snapshot);
               if (!state.days[key]) return {};
               const strain = d.strainForDay(state, key);
-              return { Strain: strain == null ? null : Math.round(strain * 100 / 21),
+              return { Strain: strain,
                        Recovery: d.recoveryForDay(state, key), Sleep: d.sleepForDay(state, key) };
             })
             """)
@@ -105,7 +106,7 @@ struct ScoreDisplay: View {
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
         let ring = ZStack {
             Circle().stroke(score.tint.opacity(0.17), lineWidth: compact ? 3 : 6)
-            Circle().trim(from: 0, to: CGFloat(value ?? 0) / 100)
+            Circle().trim(from: 0, to: min(1, CGFloat(value ?? 0) / 100))
                 .stroke(AngularGradient(colors: [score.tint.opacity(0.62), score.tint, HunterTheme.ice],
                                         center: .center), style: StrokeStyle(lineWidth: compact ? 3 : 6, lineCap: .round))
                 .rotationEffect(.degrees(-90)).shadow(color: score.tint.opacity(0.6), radius: 3)
@@ -124,6 +125,72 @@ struct ScoreDisplay: View {
             }
         }.privacySensitive().accessibilityElement(children: .ignore)
             .accessibilityLabel(score.rawValue).accessibilityValue(value.map { "\($0) percent" } ?? "Unavailable")
+    }
+}
+
+struct WaterReservoir: View {
+    let ml: Double
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width, h = proxy.size.height
+            let y = h * (1 - min(1, max(0, ml / 2500)))
+            ZStack {
+                HunterTheme.blue.opacity(0.14)
+                Path { p in
+                    p.move(to: CGPoint(x: 0, y: y))
+                    p.addCurve(to: CGPoint(x: w, y: y),
+                               control1: CGPoint(x: w * 0.36, y: y - 9),
+                               control2: CGPoint(x: w * 0.64, y: y + 9))
+                    p.addLine(to: CGPoint(x: w, y: h))
+                    p.addLine(to: CGPoint(x: 0, y: h))
+                    p.closeSubpath()
+                }.fill(LinearGradient(colors: [HunterTheme.cyan, HunterTheme.blue], startPoint: .top, endPoint: .bottom))
+                Image(systemName: "drop.fill").font(.system(size: w * 0.38)).foregroundStyle(.white)
+                    .shadow(color: .blue, radius: 3)
+            }.clipShape(Capsule()).overlay(Capsule().stroke(HunterTheme.cyan.opacity(0.6)))
+        }.privacySensitive()
+    }
+}
+
+struct WaterControls: View {
+    let day: Today
+    let medium: Bool
+    let url = URL(string: "arise-hunter://hydration")!
+    var body: some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 9) {
+                WaterReservoir(ml: day.values[.water] ?? 0)
+                    .frame(width: medium ? 38 : 26, height: medium ? 46 : 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(day.text(.water)).font(.system(size: medium ? 26 : 21, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.55).privacySensitive()
+                    Text("TODAY / 2.5 L").font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(HunterTheme.ice)
+                }
+                Spacer(minLength: 0)
+            }
+            if #available(iOS 17, *), Water.allowed {
+                HStack(spacing: 6) {
+                    ForEach(medium ? [150, 250, 500] : [250], id: \.self) { amount in
+                        Button(intent: LogWaterIntent(amount)) {
+                            HStack(spacing: 4) {
+                                Image(systemName: amount == 500 ? "waterbottle.fill" : "cup.and.saucer.fill")
+                                Text(medium ? "\(amount) mL" : "Log 250 mL")
+                            }
+                            .font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .foregroundStyle(amount == 250 ? Today.navy : HunterTheme.ice)
+                            .background(amount == 250 ? HunterTheme.cyan : HunterTheme.blue.opacity(0.22), in: Capsule())
+                            .overlay(Capsule().stroke(HunterTheme.cyan.opacity(0.55)))
+                        }.buttonStyle(.plain).accessibilityLabel("Log \(amount) milliliters of water")
+                    }
+                }
+            } else {
+                Text(Water.allowed ? "Open water log" : "Enable water log")
+                    .font(.caption.bold()).frame(maxWidth: .infinity, minHeight: 35)
+                    .foregroundStyle(Today.navy).background(HunterTheme.cyan, in: Capsule())
+            }
+        }.widgetURL(url)
     }
 }
 
@@ -157,6 +224,8 @@ struct GlanceView: View {
                 if day.percentages.isEmpty {
                     Text("Sync Apple Health").font(.caption2).foregroundStyle(HunterTheme.ice)
                 }
+            } else if glance == .hydration {
+                WaterControls(day: day, medium: medium)
             } else if day.values.isEmpty {
                 Image(systemName: first.style.icon).foregroundStyle(first.style.tint)
                 Text("No readable data").font(.caption.bold())
@@ -170,18 +239,7 @@ struct GlanceView: View {
                     Text(day.text(first)).font(.system(size: 26, weight: .bold, design: .rounded))
                         .privacySensitive()
                 }.lineLimit(1).minimumScaleFactor(0.58)
-                if glance == .hydration {
-                    Text("Water logged today").font(.caption2).foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    HStack(spacing: 3) {
-                        ForEach(0..<10, id: \.self) { i in
-                            Capsule().fill(HunterTheme.cyan.opacity(Double(i) + 1 <= (day.values[.water] ?? 0) / 250 ? 1 : 0.17))
-                        }
-                    }.frame(height: 9).privacySensitive()
-                    Text("250 mL per bar").font(.caption2).foregroundStyle(.secondary)
-                } else {
-                    column(Array(glance.metrics.dropFirst()))
-                }
+                column(Array(glance.metrics.dropFirst()))
             }
             Spacer(minLength: 0)
         }.environment(\.colorScheme, .dark)

@@ -436,6 +436,21 @@ a { color: var(--cyan); }
 .nav-btn.is-active::before { opacity: 1; }
 .nav-icon { display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 auto; }
 .nav-icon svg { width: 19px; height: 19px; }
+.water-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
+.water-panel { text-align: center; background: radial-gradient(ellipse at top, #103353, #070e1d 70%); }
+.water-orbit { width: min(58vw, 218px); aspect-ratio: 1; border-radius: 50%; padding: 9px; margin: 12px auto 24px; background: conic-gradient(var(--cyan), var(--blue) var(--water, 0%), #162b47 var(--water, 0%)); box-shadow: 0 0 32px #248bff35; }
+.water-face { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; border-radius: inherit; color: var(--cyan); background: radial-gradient(circle at bottom, #13396d, #060e1c 75%); border: 3px solid #050c18; font: 12px var(--font-mono); letter-spacing: 2px; }
+.water-face strong { font: 700 clamp(28px, 8vw, 42px) var(--font-display); color: white; letter-spacing: 0; margin: 5px 0; }
+.water-presets, #waterForm { display: flex; gap: 8px; margin-top: 14px; }
+.water-presets button, #waterAmount { flex: 1; min-width: 0; border: 1px solid #3977ad; border-radius: 12px; padding: 13px 4px; background: #0d213c; font: 12px var(--font-mono); color: var(--cyan); }
+.water-presets strong { display: block; margin-top: 5px; font-size: 14px; color: white; }
+.water-presets button[data-water="250"] { background: linear-gradient(145deg,#18559b,#12325b); border-color: var(--cyan); }
+.water-presets button:active { transform: scale(.96); }
+#waterAmount { padding-left: 12px; font-size: 16px; }
+#waterMessage { margin: 14px 0; }
+#waterEntries { max-height: 360px; overflow: auto; margin: 14px 0; font: 13px var(--font-mono); color: var(--muted); }
+#waterEntries div { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #173557; }
+#waterEntries strong { color: var(--cyan); }
 .nav-text { display: flex; flex-direction: column; line-height: 1.2; }
 .nav-text strong { font-family: var(--font-display); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
 .nav-text small { font-family: var(--font-mono); font-size: 0.52rem; letter-spacing: 0.08em; color: var(--muted); margin-top: 2px; }
@@ -1531,6 +1546,7 @@ a { color: var(--cyan); }
   }
   .sheet-close svg { width: 16px; height: 16px; }
   .sheet-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+  .sheet-links.with-water { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sheet-link {
     min-width: 0;
     min-height: 86px;

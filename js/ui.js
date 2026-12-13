@@ -207,18 +207,20 @@
     $("#recoverySpark").innerHTML = sparkline(dash.series.recovery, "#54ffc1", 100);
 
     // strain
-    setBevel($("#strainBevel"), s.strain, 21, $("#strainRaw"), "Strain");
-    $("#strainVal").textContent = s.strain === null ? "--" : String(Math.round(scorePercent(s.strain, 21)));
+    setBevel($("#strainBevel"), s.strain, 100, $("#strainRaw"), "Strain");
+    $("#strainVal").textContent = s.strain === null ? "--" : String(s.strain);
+    $("#strainRaw").textContent = day.zoneLoad > 0 ? "HR ZONES + MOTION" : "ACTIVITY ESTIMATE";
+    $("#strainBevel").setAttribute("aria-label", s.strain === null ? "Strain: no data" : `Strain: ${s.strain} percent`);
     $("#cardStrain").classList.toggle("is-empty", s.strain === null);
     $("#strainTag").textContent =
       s.strain === null ? "NO DATA" :
-      s.strain >= 18 ? "OVERDRIVE" :
-      s.strain >= 13 ? "HIGH" :
-      s.strain >= 7 ? "MODERATE" : "LIGHT";
+      s.strain >= 86 ? "OVERDRIVE" :
+      s.strain >= 62 ? "HIGH" :
+      s.strain >= 33 ? "MODERATE" : "LIGHT";
     $("#strainDesc").textContent = s.strain === null
       ? "Daily cardiovascular load from active energy, exercise minutes and gate activity."
       : D.fmtNum(day.activeEnergy || 0) + " kcal · " + (day.exerciseMinutes || 0) + " active min · " + dash.workoutsToday.length + " gate" + (dash.workoutsToday.length === 1 ? "" : "s") + ".";
-    $("#strainSpark").innerHTML = sparkline(dash.series.strain, "#ff9a5c", 21);
+    $("#strainSpark").innerHTML = sparkline(dash.series.strain, "#ff9a5c", Math.max(100, ...dash.series.strain));
 
     // sleep
     setBevel($("#sleepBevel"), s.sleep, 100, $("#sleepRaw"), "Sleep");
@@ -611,16 +613,17 @@
     $$(".nav-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
     $$(".dock-btn[data-view], .sheet-link[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
     const dockMore = $("#mobileMore");
-    if (dockMore) dockMore.classList.toggle("is-active", ["quests", "army", "link"].indexOf(view) !== -1);
+    if (dockMore) dockMore.classList.toggle("is-active", ["quests", "army", "link", "hydration"].includes(view));
     closeMobileSheet();
     $$(".view").forEach((v) => v.classList.toggle("is-active", v.id === "view-" + view));
     if (location.hash !== "#" + view) {
       try { history.replaceState(null, "", "#" + view); } catch (err) { /* file protocol */ }
     }
     const titles = {
-      status: "Status", gates: "Gate Log", quests: "Quests", training: "Training Grounds", body: "Body Log", army: "Shadow Army", link: "Data Link"
+      status: "Status", gates: "Gate Log", quests: "Quests", training: "Training Grounds", body: "Body Log", army: "Shadow Army", link: "Data Link", hydration: "Hydration"
     };
     document.title = "ARISE // " + (titles[view] || "Hunter System");
+    if (view === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 

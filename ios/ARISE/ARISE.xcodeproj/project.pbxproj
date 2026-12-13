@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B1000000000000000000000A = {isa = PBXBuildFile; fileRef = B2000000000000000000000C; };
+		B1000000000000000000000B = {isa = PBXBuildFile; fileRef = B2000000000000000000000C; };
 		B10000000000000000000008 = {isa = PBXBuildFile; fileRef = A10000000000000000000012; };
 		B10000000000000000000009 = {isa = PBXBuildFile; fileRef = B2000000000000000000000B; };
 		B10000000000000000000001 = {isa = PBXBuildFile; fileRef = B20000000000000000000001; };
@@ -24,6 +26,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		B2000000000000000000000C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Water.swift; sourceTree = "<group>"; };
 		B2000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = text; name = data.js; path = "../../js/data.js"; sourceTree = SOURCE_ROOT; };
 		B20000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Today.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets.swift; sourceTree = "<group>"; };
@@ -60,7 +63,7 @@
 			isa = PBXGroup;
 			path = Glances;
 			sourceTree = "<group>";
-			children = (B2000000000000000000000B, B20000000000000000000001, B20000000000000000000002, B20000000000000000000003,
+			children = (B2000000000000000000000C, B2000000000000000000000B, B20000000000000000000001, B20000000000000000000002, B20000000000000000000003,
 				B20000000000000000000004, B20000000000000000000007, B20000000000000000000008,
 				B20000000000000000000009, B2000000000000000000000A, );
 		};
@@ -239,7 +242,7 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		B80000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000001, B10000000000000000000002, B10000000000000000000008, ); runOnlyForDeploymentPostprocessing = 0; };
+		B80000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000001, B10000000000000000000002, B10000000000000000000008, B1000000000000000000000A, ); runOnlyForDeploymentPostprocessing = 0; };
 		B80000000000000000000002 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000003, B10000000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -250,6 +253,7 @@
 				A10000000000000000000022 /* HealthKitManager.swift in Sources */,
 				A10000000000000000000023 /* StateStore.swift in Sources */,
 				A10000000000000000000024 /* DriveBackup.swift in Sources */,
+				B1000000000000000000000B /* Water.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

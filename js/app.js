@@ -19,6 +19,7 @@
   let booted = false;
 
   const VIEWS = ["status", "gates", "quests", "training", "body", "army", "link"];
+  if (H?.apple) VIEWS.push("hydration");
 
   /* ---------------------------------------------------------
      audio
@@ -629,7 +630,7 @@
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (/^[1-7]$/.test(e.key)) {
+      if (/^[1-8]$/.test(e.key)) {
         UI.setView(VIEWS[Number(e.key) - 1]);
         sfx.tick();
       }

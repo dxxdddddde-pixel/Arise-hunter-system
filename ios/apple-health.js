@@ -114,8 +114,68 @@
     });
   }
 
+  function mountWater() {
+    const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/><path d="M8 15a4 4 0 0 0 4 4"/></svg>`;
+    $('.nav-btn[data-view="link"]').insertAdjacentHTML("beforebegin",
+      `<button class="nav-btn" data-view="hydration"><span class="nav-icon">${icon}</span>
+      <span class="nav-text"><strong>Hydration</strong><small>Water intake</small></span><span class="nav-glow"></span></button>`);
+    $(".sheet-links").classList.add("with-water");
+    $('.sheet-link[data-view="link"]').insertAdjacentHTML("beforebegin",
+      `<button class="sheet-link" data-view="hydration">${icon}<strong>HYDRATION</strong><small>water intake</small></button>`);
+    let busy = false;
+    const controls = document.querySelectorAll("#view-hydration button, #waterAmount");
+    const send = (action, ml) => {
+      if (busy || !bridge) return;
+      busy = true;
+      controls.forEach(b => b.disabled = true);
+      $("#waterMessage").textContent = action === "log" ? "Logging water…" : "Checking Apple Health…";
+      bridge.postMessage({ type: "water", action, ml: ml || 0 });
+    };
+    $("#waterEnable").onclick = () => send("enable");
+    $("#waterRefresh").onclick = () => send("read");
+    document.querySelectorAll("[data-water]").forEach(b => b.onclick = () => send("log", Number(b.dataset.water)));
+    $("#waterForm").onsubmit = e => {
+      e.preventDefault();
+      send("log", $("#waterAmount").valueAsNumber);
+    };
+    window.addEventListener("arise:waterRefresh", () => send("read"));
+    window.addEventListener("arise:openWater", () => SystemUI.setView("hydration"));
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && $("#view-hydration").classList.contains("is-active")) send("read");
+    });
+    window.addEventListener("arise:water", ({ detail }) => {
+      busy = false;
+      controls.forEach(b => b.disabled = false);
+      $("#waterEnable").hidden = detail.enabled;
+      $("#waterControls").hidden = !detail.enabled;
+      if (detail.saved) {
+        $("#waterAmount").value = "";
+        SystemUI.toast("success", "WATER LOGGED", `${detail.saved} mL saved to Apple Health.`);
+      }
+      $("#waterMessage").textContent = detail.error || (detail.enabled ?
+        "Choose a serving to log it in Apple Health." : "Allow Water read and write access in Health → Apps and Services → ARISE.");
+      if (!detail.entries) return;
+      const total = Math.round(detail.entries.reduce((sum, entry) => sum + entry.ml, 0));
+      $("#waterTotal").textContent = detail.entries.length ? total.toLocaleString() : "—";
+      $("#waterGoal").textContent = `${Math.round(total / 25)}%  ·  DAILY TARGET 2,500 mL`;
+      $("#waterOrbit").style.setProperty("--water", `${Math.min(100, total / 25)}%`);
+      const list = $("#waterEntries");
+      list.textContent = detail.entries.length ? "" : "No readable water entries today.";
+      for (const entry of detail.entries) {
+        const row = document.createElement("div");
+        const amount = document.createElement("strong");
+        row.textContent = new Date(entry.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        amount.textContent = `${Math.round(entry.ml)} mL`;
+        row.append(amount);
+        list.append(row);
+      }
+    });
+  }
+
   function mount(context) {
     ctx = context;
+    mountWater();
     mountDrive();
     $(".health-panel").hidden = false;
     $("#exportData").textContent = "SAVE BACKUP";
