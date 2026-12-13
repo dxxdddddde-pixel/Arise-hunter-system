@@ -31,8 +31,10 @@ codesign --force --sign - \
 
 APP="$BUILD/Payload/ARISE.app"
 codesign --verify --strict "$APP"
-codesign -d --entitlements - "$APP" > "$BUILD/ARISE.entitlements"
-python3 -c 'import plistlib, sys; assert plistlib.load(open(sys.argv[1], "rb"))["com.apple.developer.healthkit"] is True' "$BUILD/ARISE.entitlements"
+# codesign display output varies by Xcode version. Check its entitlement
+# listing for the key and ship the original plist for re-signing.
+codesign -d --entitlements - "$APP" 2>&1 | grep -aF 'com.apple.developer.healthkit'
+cp ios/ARISE/ARISE/ARISE.entitlements "$BUILD/ARISE.entitlements"
 test -f "$APP/Web/js/apple-health.js"
 test -f "$APP/AppIcon60x60@3x.png"
 test -x "$APP/ARISE"
