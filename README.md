@@ -1,192 +1,34 @@
 # ARISE // Hunter Interface
 
-A single-page health dashboard with **Solo Leveling** "System" styling, driven by your own
-**Google Health** data. Recovery, strain and sleep scores are recalculated locally, then fed into a
-hunter profile: XP, levels, E→Monarch ranks, attributes, daily/weekly quests, a full Training Grounds
-protocol builder, a 14-day Body Log with monthly strength peaks and eighteen unlockable shadows.
+ARISE is an iPhone fitness dashboard. Apple Health imports power recovery, strain, sleep,
+XP, quests and unlockable shadows. Training Grounds and Body Log work offline.
 
-No build step. The demo runs by opening `index.html`; live Google Health sync needs an HTTPS origin
-(GitHub Pages) or `http://localhost:8080` and a Google account.
+## Sideload on iPhone
 
----
+1. Download the `ARISE-HealthKit-IPA` artifact from a successful **Build ARISE IPA (HealthKit)**
+   run in GitHub Actions and unzip it. Use `ARISE-HealthKit.ipa`, not the enclosing ZIP.
+2. Sign and install the IPA on an iPhone running iOS 16 or newer using a signing tool that preserves
+   HealthKit. The build has an ad-hoc placeholder signature. Your Apple provisioning profile must
+   authorize `com.apple.developer.healthkit`; the included entitlement file alone cannot grant it.
+3. Enable Developer Mode under **Settings → Privacy & Security** if prompted. If iOS requests trust,
+   verify your signing identity under **Settings → General → VPN & Device Management**.
+4. Open **ARISE → Sync**, select the health categories you want to share and tap **Allow**.
+   Sync again after Watch workouts appear in the iPhone Health app. If the signing tool drops
+   HealthKit, use the [Xcode build](#native-iphone-build) with a HealthKit-enabled team.
 
-## Quick start
+The native app reads up to 40 days on demand. It keeps a protected state file locally and does not
+bundle Firebase, a cloud login, or remote scripts. Re-sign with the same app identifier to preserve
+local data. Deleting the app removes its local archive.
 
-1. Open `index.html` in a modern desktop browser (Chrome, Edge, Firefox or Safari 16.4+).
-   - Windows: double-click the file, or run `Start-Process index.html` from PowerShell.
-2. The System boots with an empty archive and shows **"AWAITING SYNC"**.
-3. Either:
-   - click **LOAD DEMO** to preview 40 days of realistic health data, or
-   - publish to GitHub Pages (or serve locally on port 8080), configure Google Health below, then
-     click **TURN ON GOOGLE HEALTH SYNC** to pull up to 40 days of available data.
+## Browser preview
 
-Everything is stored in `localStorage` under `arise-hunter-system-v1`. Health data is not uploaded
-unless you enable optional Firebase Cloud Link. **Google OAuth will not complete from `file://`** —
-use GitHub Pages or `http://localhost:8080` for the live link.
-
-If you test locally, serve this folder on exactly port 8080 with any static file server, then visit
-`http://localhost:8080`. Register that exact JavaScript origin in the OAuth client.
-
-> **Health archive file import has been removed.** Google Health is the only live source. Backup
-> export/restore still works and is the supported way to move an ARISE snapshot between devices.
+Open `index.html` and choose **Load Demo** or restore an ARISE JSON backup under **Data Link**.
+Browsers and Home Screen web apps cannot read HealthKit. The web dashboard stores state in
+`localStorage` under `arise-hunter-system-v1`. Optional Cloud Link requires an HTTPS site or localhost.
 
 ---
 
-## iPhone via GitHub Pages
-
-The dashboard is an installable web app (PWA). GitHub Pages hosts it over HTTPS, which Safari needs
-for home-screen installation, offline caching and Google OAuth.
-
-### Deploy once
-
-1. Create a GitHub repository and push this folder to it.
-2. Open the repo → **Settings** → **Pages**.
-3. Under **Build and deployment**, choose **GitHub Actions** (recommended — the included
-   `.github/workflows/deploy-pages.yml` deploys on every push), or choose **Deploy from a branch** →
-   `main` / **root** → **Save**.
-4. Wait for the deployment, then copy the Pages URL:
-   `https://<username>.github.io/<repo>/`
-
-### Install on iPhone
-
-1. On the iPhone, open that Pages URL in **Safari**. Chrome/Firefox cannot add it the same way.
-2. Tap the **Share** button (square with an arrow pointing up).
-3. Choose **Add to Home Screen**.
-4. Rename it if you want, then tap **Add**.
-5. Launch **ARISE** from the home screen. It opens full-screen without Safari's address bar.
-6. Use the fixed bottom command deck to switch sections. Tap **MORE** for Quests, Shadow Army and
-   Data Link.
-7. Pinch and double-tap zoom are disabled in the installed app. Notifications slide in from the right
-   edge at mid-screen, so they never cover the bottom command deck.
-
-The first visit needs an internet connection so the app shell can be cached. After that, `sw.js`
-serves the dashboard offline. Data is stored per device in Safari's site data unless you enable the
-optional Firebase Cloud Link below. Live sync always needs the network.
-
----
-
-## Google Health live sync
-
-**Data Link → Google Health Uplink** uses Google Identity Services token model: Google returns a
-short-lived access token directly to the browser, with no backend, redirect URI or client secret. The
-resulting snapshot goes through `SystemData.buildLiveResult()` — the same scoring pipeline as the
-demo — so XP, quests, ranks, Training Grounds, Body Log and strength state stay consistent.
-
-### 1. Prepare the Google Cloud project
-
-1. Open **Google Cloud Console → APIs & Services → Library** and enable the **Google Health API**
-   for the project that owns your OAuth client.
-2. Open **OAuth consent screen** and add all three read scopes:
-   - `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly`
-   - `https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly`
-   - `https://www.googleapis.com/auth/googlehealth.sleep.readonly`
-3. If the app is in **Testing**, add your Google account as a **Test user**.
-4. Create or open a **Web application** OAuth client. The token model needs the client ID only;
-   never put a client secret in this repository.
-5. Add the exact **Authorized JavaScript origins**:
-   - `https://dxxdddddde-pixel.github.io` (origin only — no repo path)
-   - `http://localhost:8080` for local testing
-6. No **Authorized redirect URI** is needed for the Google Health token flow. Old redirect URI values
-   are ignored.
-
-Google compares JavaScript origins exactly, including scheme and port. The repo path is not part of
-the origin, so one GitHub Pages origin covers the deployed site.
-
-### 2. Add the client ID
-
-Open `firebase-config.js` and confirm `healthClientId`:
-
-```js
-window.ARISE_FIREBASE_CONFIG = {
-  // ...Firebase values / googleClientId for Cloud Link...
-  healthClientId: "123456789-abc.apps.googleusercontent.com"
-};
-```
-
-`healthClientId` falls back to `googleClientId` when empty. The client ID is public by design. Never
-add a client secret to a static site.
-
-### 3. Sync
-
-1. Open **Data Link → Google Health Uplink** and press **TURN ON GOOGLE HEALTH SYNC**.
-2. Approve at least one of the three read scopes. ARISE immediately reads daily rollups and summaries
-   for the last 40 days: steps, active/total calories, active minutes, heart rate, core/body temperature,
-   HRV, resting HR, respiratory rate, VO₂ max, sleep and workouts.
-3. Turning on live sync is the explicit confirmation. There is no **REPLACE ARCHIVE** prompt afterward.
-   Your hunter name, claimed quest XP, audio setting, Training Grounds protocol, Body Log, Strength Log,
-   Cloud Link state and health-link metadata are preserved.
-4. The archive refreshes every **minute** while the tab/app is open. The Data Link panel shows
-   `LIVE SYNC`, `NEXT SYNC` and the current countdown. Press **TURN OFF** to stop refreshing.
-
-### Live sync behavior
-
-- Live sync stores only the ON/OFF preference in local state. The access token is kept in memory only.
-- On reopen, ARISE tries to resume silently with the existing Google browser session. If Google cannot
-  issue a token silently, the panel shows `ON · SIGN IN REQUIRED`; press **RENEW GOOGLE HEALTH SYNC**
-  once to authorize again.
-- If the snapshot is unchanged, ARISE only updates the sync timestamp and System Feed — it does not
-  rewrite the archive or re-upload to Cloud Link.
-- If the tab is hidden, the browser may delay timers. ARISE performs one catch-up sync when you return.
-- Nothing syncs while the browser/app is closed. On iPhone, the home-screen web app has its own storage
-  and Google session; use it as the installed app and sync Cloud Link to move data between browsers.
-- Closed-app background sync would need a backend with a stored refresh token and client secret, which
-  this static site deliberately does not have.
-- **DISCONNECT** clears the local health link, revokes the active token and turns live sync off. Local
-  hunter data is kept.
-
-### Partial consent is supported
-
-You may grant any subset of the three scopes. The status chip shows **PARTIAL HEALTH LINK**, and only
-the granted metrics populate; the rest stay blank rather than failing the whole sync. To add scopes
-later, press **RENEW GOOGLE HEALTH SYNC** and approve the additional access. The app asks for all
-three scopes when you authorize and reads the actually granted scopes from the token response.
-
-### What Google Health can supply
-
-| ARISE metric | Google Health source |
-| --- | --- |
-| Steps | `steps` daily rollup |
-| Active energy / basal energy | `active-energy-burned` and `total-calories` (basal = total − active) |
-| Exercise minutes | `active-minutes` daily rollup |
-| Sleep, deep, REM, core, awake | `sleep` sessions and stage summaries |
-| Heart rate | `heart-rate` rollup (average/min/max) |
-| Body temperature | `core-body-temperature` rollup |
-| Gates/workouts | `exercise` sessions |
-| HRV, resting HR, respiratory rate, VO₂ max | Daily summary data types |
-
-Because HRV and resting HR require their own scope, Recovery relies more on sleep, temperature and
-other available signals when those are not granted.
-
-### Apple Health on iPhone
-
-ARISE reads only data already inside your Google Health profile. It cannot read Apple Health, and
-health archive file import is no longer available. If you want Apple Health data in ARISE, first get
-the desired categories into the **Google Health / Fitbit app** on iPhone, then sync here. Google's
-Apple Health import covers only supported categories and a limited history window; older or excluded
-data will not appear.
-
-### Troubleshooting
-
-- **"SETUP REQUIRED"** — `healthClientId` is empty or still a placeholder.
-- **`origin_mismatch` / `invalid_client`** — use a **Web application** client and register
-  `https://dxxdddddde-pixel.github.io` under **Authorized JavaScript origins**. No repo path.
-- **`client_secret is missing`** — an old code-flow build is cached. Reload to pick up `v18`; this
-  version never calls the token endpoint and never uses a secret.
-- **403 / permission error** — enable the Google Health API, add the scopes to the consent screen,
-  and add your account as a test user while the app is in testing.
-- **401 / "authorization expired"** — press **RENEW GOOGLE HEALTH SYNC** to authorize again.
-- **`ACCOUNT_NOT_LINKED`** — the Google account is not linked to Google Health. Link it in the
-  Google Health / Fitbit app first.
-- **"PARTIAL HEALTH LINK"** — some grants are missing. Reconnect and approve the missing scopes.
-- **"NO GOOGLE HEALTH DATA"** — the account has no supported records in the last 40 days, or the
-  source app has not written them into Google Health yet.
-- **"SIGN-IN UNAVAILABLE"** — the Google Identity Services script could not load; check your
-  connection and reload.
-- **OAuth does nothing from `file://`** — deploy to GitHub Pages or serve on `http://localhost:8080`.
-
----
-
-## Cloud Link with Firebase (optional)
+## Cloud Link with Firebase (browser only, optional)
 
 **Data Link → Cloud Link** can sign you in with Google and automatically back up the complete ARISE
 state to Firebase. localStorage remains the offline source of truth; the cloud holds versioned
@@ -217,14 +59,13 @@ window.ARISE_FIREBASE_CONFIG = {
   authDomain: "your-project.firebaseapp.com",
   projectId: "your-project",
   appId: "1:123456789:web:abcdef",
-  googleClientId: "123456789-abc.apps.googleusercontent.com",
-  healthClientId: "123456789-abc.apps.googleusercontent.com"
+  googleClientId: "123456789-abc.apps.googleusercontent.com"
 };
 ```
 
 The API key and OAuth client ID are public by design. Access is controlled by the security rules, not
 by hiding them. `googleClientId` must be from the same Google Cloud project as the Firebase app for
-Cloud Link. It can also serve as the fallback Google Health client ID when `healthClientId` is empty.
+Cloud Link.
 
 ### 3. Publish security rules
 
@@ -263,7 +104,7 @@ rule for each of those three paths.
   The newest 10 revisions are kept.
 - Independent edits from different devices merge automatically. If the same record is edited on both
   devices, the newest record timestamp wins. Deletes propagate through tombstones, and health archive
-  replacement is controlled by the newest Google Health sync time.
+  replacement is controlled by the latest archive update.
 - The old last-write-wins conflict prompt is gone. Manual `DOWNLOAD FROM CLOUD` remains the explicit
   force-replace action whenever you deliberately want this device to match Firestore exactly.
 
@@ -284,10 +125,8 @@ are not required.
 state snapshot — not a health archive file. It includes your metrics, hunter identity, claimed XP,
 Training Grounds, Body Log, Strength Log and link metadata.
 
-Each Google Health sync **replaces** movement, sleep and workout history so scores never double-count.
-Your hunter name, claimed quest XP, audio setting, Training Grounds, Body Log, Strength Log, Cloud
-Link state, auto-sync setting and health-link metadata are preserved. A sync summary is written to the
-System Feed, and the last 12 syncs are listed on the Data Link screen.
+On iPhone, each Apple Health sync replaces the current activity, sleep and workout snapshot after
+confirmation. Existing training logs, body records, strength entries and quest claims are preserved.
 
 ---
 
@@ -335,7 +174,7 @@ with ranks that scale with duration and energy.
 ## Training Grounds
 
 The **100× Time Chamber** is the training layer of the System. It is independent of Health workout
-gates because Google Health exercise sessions do not contain individual sets, reps or loads.
+gates because Apple Health workouts do not contain individual sets, reps or loads.
 
 - **Today's Workout** — the System checks your local weekday and serves the matching day from the
   active plan week, with per-exercise targets, completion chips, a live set log and one-click logging.
@@ -389,7 +228,7 @@ The **Body Log** view keeps long-term physical records separate from the daily T
 - **Biometric checkpoints** — log **body weight** and **waist (cm)** once every **14 days**. The date
   picker is locked to the next checkpoint after your last entry, so the cadence stays consistent. The
   header shows when the next checkpoint is due.
-- **Calculated average steps** — the System reads your Google Health archive and averages daily
+- **Calculated average steps** — the System reads your synced archive and averages daily
   steps over the 14 days ending on the checkpoint date. The modal shows how many daily records fed the
   calculation; no step field is typed by hand.
 - **Checkpoint reminders** — once a checkpoint is due, an in-app popup appears immediately and repeats
@@ -415,12 +254,19 @@ are included in JSON backups.
 
 ---
 
-## Legacy iOS shell (not used)
+## Native iPhone build
 
-The `ios/` folder and `.github/workflows/build-ipa.yml` are left over from an earlier HealthKit
-sideloading build. They are **not** part of the current workflow. The web app has no native bridge;
-it runs entirely from GitHub Pages and reads live data only from Google Health. You can ignore or
-delete those legacy files.
+1. On a Mac, open `ios/ARISE/ARISE.xcodeproj` in Xcode. Under **Signing & Capabilities** choose
+   your development team, use a unique bundle ID, and verify HealthKit is enabled. The signing
+   profile must include the HealthKit entitlement. The CI IPA has only a placeholder signature.
+2. Select your iPhone (iOS 16 or newer), build and run. The build bundles local dashboard assets
+   with `ios/bundle_web.py`. Google sign-in, Firebase and Cloud Link are excluded from this build.
+3. Tap **Sync** or **Link → Connect Apple Health**. Allow the categories you want to share.
+   Each sync reads up to 40 days of activity, sleep, workouts and available vitals. Confirm
+   replacement when an archive already exists. A failed or empty read keeps the previous archive.
+4. After a Watch workout appears in the iPhone Health app, tap **Sync** again. This is an on-demand
+   HealthKit read, not a watchOS app or a real-time sensor stream. The iPhone archive is separate
+   from browser storage. To adjust read permissions, open Health → profile → Apps and Services → ARISE.
 
 ---
 
@@ -438,12 +284,8 @@ respects `prefers-reduced-motion` for particles and animations.
 
 ## Privacy
 
-- Google Health is read directly by your browser with an access token that is kept in memory for the
-  current session only; no token, authorization code or client secret is stored in this repository.
-- Live sync stores only the ON/OFF preference in local state. The token and countdown are memory-only.
-  A reload tries a silent Google resume; if that fails, press **RENEW GOOGLE HEALTH SYNC** once.
-- Google Identity Services handles consent in a popup and returns the granted scopes with the token.
-  Nothing is written to `sessionStorage` for the Health link.
+The following storage and Cloud Link options apply to the browser version only.
+
 - Health data is processed locally. It is never uploaded to ARISE and is not uploaded to Firebase
   unless you enable **Cloud Link** and sign in.
 - Without Cloud Link, data lives only in this browser profile's `localStorage`.
@@ -463,13 +305,8 @@ respects `prefers-reduced-motion` for particles and animations.
 | --- | --- |
 | OAuth never returns from `file://` | Use GitHub Pages or `http://localhost:8080` |
 | `origin_mismatch` / `invalid_client` | Register the site origin as an Authorized JavaScript origin |
-| `client_secret is missing` | Reload for `v18`; the old code-flow build is cached |
-| "SETUP REQUIRED" | Add `healthClientId` (or `googleClientId`) in `firebase-config.js` |
-| 403 / permission error | Enable the Google Health API, add the read scopes, and add the account as a test user |
-| `ACCOUNT_NOT_LINKED` | Link the Google account inside the Google Health / Fitbit app first |
-| "PARTIAL HEALTH LINK" | Reconnect and approve the missing Activity, Sleep or Health Metrics scope |
-| `LIVE SYNC PAUSED` / `SIGN IN REQUIRED` | Press **RENEW GOOGLE HEALTH SYNC** once; the 1-minute timer resumes after a successful sync |
-| "NO GOOGLE HEALTH DATA" | Confirm the source app has written supported records into Google Health in the last 40 days |
+| Apple Health shows no records | Verify read access in Health and check the last 40 days for samples. |
+| Missing HealthKit entitlement | Use a provisioning profile with HealthKit enabled and sign again. |
 | "Save failed — storage is full" | Use **Export Backup**, then **Purge Data**, then sync a smaller source window |
 | Archive disappears after closing the tab | Some browsers do not persist `file://` storage; use GitHub Pages or `localhost` |
 | A newer sync shows lower scores | Scores are relative to your rolling baseline; a hard training block can lower recovery while strain rises |
@@ -494,18 +331,15 @@ js/training.js      weekly plan builder, set ledger, 1RM, overload, charts, PRs
 js/body.js          biometric checkpoints, calculated steps, monthly strength peaks, notification toggle
 js/merge.js         section-level cloud merge, tombstones and deterministic signatures
 js/cloud.js         Google sign-in, live Firestore listener, automatic snapshot sync, restore
-js/health.js        Google Health GIS token flow, 1-minute live sync + REST mapping into the live snapshot pipeline
-js/app.js           boot, event wiring, backup export/restore, Google Health sync
+js/app.js           boot, event wiring, backup export/restore, Apple Health sync
 assets/fonts/       self-hosted fonts
 assets/icons/       PWA + Apple touch icons
 test-fixtures/      LEGACY health archive samples (unused)
-ios/ARISE/          LEGACY SwiftUI + HealthKit shell (unused)
-ios/build-ipa.sh    LEGACY local macOS IPA build
-.github/workflows/  GitHub Actions Pages deployment + legacy IPA builder
+ios/ARISE/          SwiftUI + HealthKit iPhone app
+ios/apple-health.js local HealthKit bridge for the iPhone build
+ios/build-ipa.sh    macOS IPA build → build/iphone/ARISE-HealthKit.ipa
+.github/workflows/  GitHub Actions Pages deployment + IPA builder
 ```
-
-Vanilla HTML/CSS/JS with self-hosted fonts. No build step and no tracking. Live Google Health sync and
-optional Cloud Link make network calls only when you explicitly use them.
 
 > **Not medical advice.** Recovery, strain and sleep figures are motivational estimates derived from
 > consumer wearable data. Listen to your body and consult a professional for health decisions.
