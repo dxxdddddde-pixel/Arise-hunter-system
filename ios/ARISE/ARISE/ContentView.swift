@@ -12,7 +12,7 @@ struct ContentView: View {
             }
             .onOpenURL { url in
                 if url.scheme == "arise-hunter", let route = url.host,
-                   ["status", "hydration", "nutrition", "strain", "recovery", "sleep"].contains(route) {
+                   ["status", "hydration", "strain", "recovery", "sleep"].contains(route) {
                     HealthKitManager.shared.openWidget(route)
                 }
             }
@@ -147,8 +147,6 @@ struct AriseWebView: UIViewRepresentable {
                 HealthKitManager.shared.postStatus(initial: true)
                 HealthKitManager.shared.dashboardReady()
                 drive.attach(message.webView)
-            case "nutrition":
-                HealthKitManager.shared.readNutrition()
             case "drive":
                 drive.handle(body)
             case "haptic":

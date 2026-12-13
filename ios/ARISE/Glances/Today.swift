@@ -13,7 +13,7 @@ enum HunterTheme {
 enum Metric: String, CaseIterable {
     static let macros: [Metric] = [.protein, .carbs, .fat]
     case steps = "Steps", move = "Active", exercise = "Exercise", sleep = "Sleep"
-    case water = "Water", calories = "Food", protein = "Protein", carbs = "Carbs", fat = "Fat"
+    case water = "Water", protein = "Protein", carbs = "Carbs", fat = "Fat"
 
     var quantity: (HKQuantityTypeIdentifier, HKUnit)? {
         switch self {
@@ -22,7 +22,6 @@ enum Metric: String, CaseIterable {
         case .exercise: return (.appleExerciseTime, .minute())
         case .sleep: return nil
         case .water: return (.dietaryWater, .literUnit(with: .milli))
-        case .calories: return (.dietaryEnergyConsumed, .kilocalorie())
         case .protein: return (.dietaryProtein, .gram())
         case .carbs: return (.dietaryCarbohydrates, .gram())
         case .fat: return (.dietaryFatTotal, .gram())
@@ -36,7 +35,6 @@ enum Metric: String, CaseIterable {
         case .exercise: return ("figure.run", HunterTheme.violet, "min")
         case .sleep: return ("moon.stars.fill", HunterTheme.violet, "h")
         case .water: return ("drop.fill", HunterTheme.cyan, "mL")
-        case .calories: return ("fork.knife", HunterTheme.ice, "kcal")
         case .protein: return ("p.circle.fill", HunterTheme.cyan, "g")
         case .carbs: return ("c.circle.fill", HunterTheme.blue, "g")
         case .fat: return ("f.circle.fill", HunterTheme.violet, "g")

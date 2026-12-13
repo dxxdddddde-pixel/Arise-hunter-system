@@ -7,29 +7,26 @@ import AppIntents
 extension Today: TimelineEntry {}
 
 enum Glance: String {
-    case overview = "Daily Overview", hydration = "Hydration", nutrition = "Nutrition", activity = "Activity", macros = "Macros"
+    case overview = "Daily Overview", hydration = "Hydration", activity = "Activity", macros = "Macros"
     var metrics: [Metric] {
         switch self {
         case .overview: return []
         case .hydration: return [.water]
-        case .nutrition: return [.calories] + Metric.macros
         case .activity: return [.move, .steps, .exercise]
         case .macros: return Metric.macros
         }
     }
     var destination: String {
         switch self {
-        case .overview: return "status"
+        case .overview, .macros: return "status"
         case .activity: return "strain"
         case .hydration: return "hydration"
-        case .nutrition, .macros: return "nutrition"
         }
     }
     var detail: String {
         switch self {
         case .overview: return "Today's strain, recovery and sleep scores. High loads can exceed 100% strain."
         case .hydration: return "Log water directly to Apple Health and track your daily target."
-        case .nutrition: return "Calories eaten, protein, carbs and fat."
         case .activity: return "Active energy, steps and exercise minutes."
         case .macros: return "Grams and estimated calorie split from protein, carbs and fat."
         }
@@ -84,7 +81,7 @@ struct DailyProvider: TimelineProvider {
 
     func placeholder(in context: Context) -> Today {
         Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450,
-                       .calories: 1350, .protein: 82, .carbs: 138, .fat: 52],
+                       .protein: 82, .carbs: 138, .fat: 52],
               percentages: ["Strain": 64, "Recovery": 86, "Sleep": 78],
               bands: ["Strain": "High", "Recovery": "Prime", "Sleep": "Restful"], waterTarget: 2500)
     }
@@ -321,13 +318,12 @@ struct MetricReadings: View {
     }
 
     var body: some View {
-        let metrics = glance == .activity ? glance.metrics : Metric.macros
+        let metrics = glance.metrics
         VStack(alignment: .leading, spacing: 5) {
-            if glance == .nutrition || (glance == .activity && !medium) {
-                let first: Metric = glance == .nutrition ? .calories : .move
+            if glance == .activity && !medium {
                 HStack(spacing: 6) {
-                    Image(systemName: first.style.icon).foregroundStyle(HunterTheme.cyan)
-                    number(first, size: medium ? 21 : 19)
+                    Image(systemName: Metric.move.style.icon).foregroundStyle(HunterTheme.cyan)
+                    number(.move, size: 19)
                 }
             }
             if medium {
@@ -418,7 +414,6 @@ extension AriseWidget {
 
 struct OverviewWidget: AriseWidget { let glance = Glance.overview }
 struct HydrationWidget: AriseWidget { let glance = Glance.hydration }
-struct NutritionWidget: AriseWidget { let glance = Glance.nutrition }
 struct MacrosWidget: AriseWidget { let glance = Glance.macros }
 struct ActivityWidget: AriseWidget { let glance = Glance.activity }
 
@@ -427,7 +422,6 @@ struct AriseWidgets: WidgetBundle {
     var body: some Widget {
         OverviewWidget()
         HydrationWidget()
-        NutritionWidget()
         MacrosWidget()
         ActivityWidget()
     }

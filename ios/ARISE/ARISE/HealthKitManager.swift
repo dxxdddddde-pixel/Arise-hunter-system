@@ -48,15 +48,6 @@ final class HealthKitManager {
         if ready { evaluate(event: "arise:widget", detail: ["route": route]) }
     }
 
-    func readNutrition() {
-        Task { @MainActor in
-            let day = await Today.read([.calories] + Metric.macros, store: store)
-            var result: [String: Any] = ["shares": day.macroShares]
-            for (key, value) in day.values { result[key.rawValue] = value }
-            evaluate(event: "arise:nutrition", detail: result)
-        }
-    }
-
     func water(action: String, ml: Int?, id: String?) {
         guard !savingWater else { return }
         savingWater = true
@@ -133,7 +124,7 @@ final class HealthKitManager {
         var types = Set<HKObjectType>()
         let quantities: [HKQuantityTypeIdentifier] = [
             .stepCount,
-            .dietaryWater, .dietaryEnergyConsumed, .dietaryProtein, .dietaryCarbohydrates, .dietaryFatTotal,
+            .dietaryWater, .dietaryProtein, .dietaryCarbohydrates, .dietaryFatTotal,
             .basalEnergyBurned,
             .activeEnergyBurned,
             .appleExerciseTime,

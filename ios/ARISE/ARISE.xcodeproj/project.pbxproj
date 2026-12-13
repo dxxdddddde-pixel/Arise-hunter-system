@@ -13,7 +13,6 @@
 		B10000000000000000000009 = {isa = PBXBuildFile; fileRef = B2000000000000000000000B; };
 		B10000000000000000000001 = {isa = PBXBuildFile; fileRef = B20000000000000000000001; };
 		B10000000000000000000002 = {isa = PBXBuildFile; fileRef = B20000000000000000000002; };
-		B10000000000000000000003 = {isa = PBXBuildFile; fileRef = B20000000000000000000001; };
 		B10000000000000000000004 = {isa = PBXBuildFile; fileRef = B20000000000000000000003; };
 		B10000000000000000000006 = {isa = PBXBuildFile; fileRef = B20000000000000000000005; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10000000000000000000020 /* ARISEApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* ARISEApp.swift */; };
@@ -221,7 +220,6 @@
 				A10000000000000000000023 /* StateStore.swift in Sources */,
 				A10000000000000000000024 /* DriveBackup.swift in Sources */,
 				B1000000000000000000000B /* Water.swift in Sources */,
-				B10000000000000000000003 /* Today.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

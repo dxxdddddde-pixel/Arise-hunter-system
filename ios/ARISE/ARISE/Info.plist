@@ -48,7 +48,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, blood oxygen, wrist temperature and cardio fitness to calculate scores. ARISE also displays water, food calories, protein, carbs and fat. Optional backups include imported records.</string>
+	<string>ARISE reads activity, energy burned, workouts, sleep, heart and breathing measurements, blood oxygen, wrist temperature and cardio fitness to calculate scores. ARISE tracks water and shows protein, carbs and fat in the Macros widget. Optional backups include imported records.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Save the water you log from ARISE or its Hydration widget to Apple Health.</string>
 	<key>UILaunchScreen</key>

@@ -1,14 +1,14 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "arise-hunter-v27";
+const CACHE = "arise-hunter-v28";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=27",
+  "./styles.css?v=28",
   "./assets/night-gate.svg",
   "./manifest.webmanifest",
   "./firebase-config.js?v=24",
@@ -24,12 +24,12 @@ const PRECACHE = [
   "./assets/icons/apple-touch-icon.png",
   "./assets/icons/favicon-32.png",
   "./js/data.js?v=27",
-  "./js/ui.js?v=27",
+  "./js/ui.js?v=28",
   "./js/training.js?v=18",
   "./js/body.js?v=26",
   "./js/merge.js?v=27",
   "./js/cloud.js?v=18",
-  "./js/app.js?v=27",
+  "./js/app.js?v=28",
   "https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js",
   "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth-compat.js",
   "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-compat.js"

@@ -28,10 +28,11 @@ The iPhone dock starts with **Status · Water · Train · Quests · More**. Open
 **More → Customize tabs** to replace or swap any of the three middle shortcuts.
 Unpinned screens stay in More. The badge counts unclaimed rewards.
 
-Add the small or medium Night Gate widgets from the Home Screen. Tap a ring in
-the medium Daily Overview to inspect that score. Activity opens Strain, and
-Nutrition and Macros open today's Apple Health food totals. The calorie split
-uses 4 kcal/g for protein and carbs and 9 kcal/g for fat.
+Four Night Gate widgets are available in small and medium sizes: **Daily Overview**,
+**Hydration**, **Macros** and **Activity**. Tap a ring in the medium Daily Overview
+to inspect that score. Activity opens Strain, Hydration opens the water log and
+Macros opens Status. Macros estimates the calorie split using 4 kcal/g for protein
+and carbs and 9 kcal/g for fat.
 
 ## Hydration
 

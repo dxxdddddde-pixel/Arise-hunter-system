@@ -19,7 +19,7 @@
   let booted = false;
 
   const VIEWS = ["status", "gates", "quests", "training", "body", "army", "link"];
-  if (H?.apple) VIEWS.push("hydration", "nutrition");
+  if (H?.apple) VIEWS.push("hydration");
 
   /* ---------------------------------------------------------
      audio
@@ -695,7 +695,7 @@
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || $(".overlay.is-open")) return;
-      if (/^[1-9]$/.test(e.key)) {
+      if (/^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) {
         UI.setView(VIEWS[Number(e.key) - 1]);
         sfx.tick();
       }

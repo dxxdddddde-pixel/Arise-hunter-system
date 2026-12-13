@@ -19,10 +19,7 @@ for name in scripts:
     shutil.copyfile(root / folder / f"{name}.js", dest / "js" / f"{name}.js")
 
 html = (root / "index.html").read_text(encoding="utf-8")
-sections = ["hydration", "nutrition"]
-html = html.replace("<!-- LINK -->", "\n".join(
-    (root / f"ios/{name}.html").read_text(encoding="utf-8") for name in sections
-))
+html = html.replace("<!-- LINK -->", (root / "ios/hydration.html").read_text(encoding="utf-8"))
 html = re.sub(r'<article class="panel cloud-panel">.*?</article>', '', html, flags=re.S)
 html = re.sub(r'<details class="panel" id="appleHealthGuide".*?</details>', '', html, flags=re.S)
 html = re.sub(r'<script\b[^>]*>.*?</script>', '', html, flags=re.S)

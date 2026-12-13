@@ -631,7 +631,6 @@
     hydration: ["Water", "Hydration", "Log water and set your target"],
     training: ["Train", "Training Grounds", "Workouts and sets"],
     quests: ["Quests", "Quests", "Daily and weekly rewards"],
-    nutrition: ["Food", "Nutrition", "Calories and macros"],
     body: ["Body", "Body Log", "Checkpoints and strength"],
     gates: ["Gates", "Gate Log", "Workout history"],
     army: ["Army", "Shadow Army", "Unlocked allies"],
@@ -645,8 +644,10 @@
   function dockTabs(saved) {
     const available = shortcuts();
     const defaults = [available.includes("hydration") ? "hydration" : "gates", "training", "quests"];
-    return Array.isArray(saved) && new Set(saved).size === 3 && saved.length === 3 &&
-      saved.every(id => available.includes(id)) ? saved.slice() : defaults;
+    if (!Array.isArray(saved) || saved.length !== 3 || new Set(saved).size !== 3) return defaults;
+    // Keep valid shortcuts in their original positions when a screen is retired.
+    const replacements = defaults.filter(id => !saved.includes(id));
+    return saved.map(id => available.includes(id) ? id : replacements.shift());
   }
 
   function navIcon(id) {
@@ -758,7 +759,6 @@
     }
     document.title = "ARISE // " + destinations[view][1];
     if (view === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
-    if (view === "nutrition") window.dispatchEvent(new Event("arise:nutritionRefresh"));
     window.scrollTo(0, restoreY || 0);
   }
 
