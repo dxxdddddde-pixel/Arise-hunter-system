@@ -677,6 +677,7 @@
       persist: (source, section) => persist(source, section),
       render: () => UI.render(state),
       applySnapshot: applyLiveSnapshot,
+      importBackup,
       sfx: () => sfx.confirm()
     };
     if (T) T.mount(moduleContext);

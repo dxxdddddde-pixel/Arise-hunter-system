@@ -6,6 +6,17 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>ARISE</string>
+	<key>DriveClientID</key>
+	<string>$(DRIVE_CLIENT_ID)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(DRIVE_CALLBACK)</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>
@@ -33,7 +44,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, wrist temperature and cardio fitness from Apple Health to calculate your daily scores. Data is processed locally on this iPhone.</string>
+	<string>ARISE reads activity, energy, workouts, sleep, heart and breathing measurements, wrist temperature and cardio fitness to calculate scores on this iPhone. Optional backups include imported records.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiredDeviceCapabilities</key>

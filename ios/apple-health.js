@@ -25,7 +25,7 @@
     $("#healthChip").classList.toggle("is-live", !!lastSyncAt && !error);
     $("#healthLastSyncText").textContent = lastSyncAt ? SystemData.fmtDateTime(lastSyncAt) : "NEVER";
     $("#healthNote").textContent = error || message ||
-      "Read up to 40 days of Apple Health data, including workouts from your paired Apple Watch. Data stays on this iPhone unless you export a backup.";
+      "Read up to 40 days of Apple Health data, including workouts from your paired Apple Watch. Optional backups include imported records.";
     $("#healthLiveBtn").textContent = syncing ? "READING…" : lastSyncAt ? "SYNC APPLE HEALTH" : "CONNECT APPLE HEALTH";
     $("#emptySync").textContent = "CONNECT APPLE HEALTH";
     for (const selector of ["#healthLiveBtn", "#syncBtn", "#emptySync"]) {
@@ -42,8 +42,81 @@
     bridge.postMessage({ type: "sync" });
   }
 
+  function mountDrive() {
+    const panel = document.createElement("article");
+    panel.className = "panel";
+    panel.innerHTML = `<p class="eyebrow">AUTOMATIC BACKUP</p><h3>Google Drive</h3>
+      <p class="cloud-note" aria-live="polite"></p><div class="link-actions">
+      <button class="btn btn-primary btn-sm" data-drive="connect">CONNECT GOOGLE</button>
+      <button class="btn btn-primary btn-sm" data-drive="enable">ENABLE BACKUP</button>
+      <button class="btn btn-ghost btn-sm" data-drive="pause">PAUSE</button>
+      <button class="btn btn-ghost btn-sm" data-drive="save">BACK UP NOW</button>
+      <button class="btn btn-ghost btn-sm" data-drive="restore">RESTORE LATEST</button>
+      <button class="btn btn-ghost btn-sm" data-drive="disconnect">DISCONNECT</button></div>`;
+    $(".health-panel").after(panel);
+    const buttons = panel.querySelectorAll("button");
+    const note = panel.querySelector(".cloud-note");
+    let drive = {}, timer, pending = false;
+    const send = (action) => {
+      if (drive.busy || !drive.configured) return;
+      const request = { type: "drive", action };
+      if (action === "save") {
+        if (!drive.enabled) return;
+        const state = ctx.getState();
+        request.data = JSON.stringify({ app: "ARISE", version: state.version, exportedAt: new Date().toISOString(), state });
+        pending = false;
+      }
+      drive.busy = true;
+      buttons.forEach(b => b.disabled = true);
+      bridge.postMessage(request);
+    };
+    function schedule() {
+      if (!drive.enabled) return;
+      pending = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => send("save"), 5000);
+    }
+    buttons.forEach(b => {
+      b.hidden = true;
+      b.onclick = () => {
+        const action = b.dataset.drive;
+        if (action !== "enable") return send(action);
+        SystemUI.openModal({
+          title: "Enable automatic Drive backups?",
+          body: `<p>While ARISE is open, changes will save to a readable JSON file in your selected Google Drive account. This includes imported Apple Health records, body measurements, training and hunter progress.</p>
+            <p>Restore any previous backup first. You can pause uploads or disconnect at any time. Existing Drive files will remain.</p>`,
+          actions: [{ label: "CANCEL" }, { label: "ENABLE BACKUP", kind: "primary", onClick: () => send("enable") }]
+        });
+      };
+    });
+    window.addEventListener("arise:drive", ({ detail }) => {
+      const wasEnabled = drive.enabled;
+      const { backup, ...status } = detail;
+      drive = status;
+      const visible = !drive.connected ? ["connect"] :
+        ["restore", "disconnect", ...(drive.enabled ? ["pause", "save"] : ["enable"])];
+      buttons.forEach(b => {
+        b.hidden = !drive.configured || !visible.includes(b.dataset.drive);
+        b.disabled = drive.busy;
+      });
+      note.textContent = !drive.configured ? "This build needs an iOS Google client ID. Use Save Backup below for manual Drive backups." :
+        (drive.message || (!drive.connected ? "Connect to restore or enable backups." :
+          drive.enabled ? "Automatic backup on while ARISE is open." : "Automatic backup off.")) +
+        (drive.last ? " Last saved: " + new Date(drive.last).toLocaleString() : "");
+      if (!drive.enabled) { clearTimeout(timer); pending = false; }
+      else if (!wasEnabled || (pending && !drive.busy)) schedule();
+      if (backup != null) ctx.importBackup(new File([backup], "ARISE Backup.json", { type: "application/json" }));
+    });
+    window.addEventListener("arise:state-changed", schedule);
+    window.addEventListener("online", schedule);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) schedule();
+    });
+  }
+
   function mount(context) {
     ctx = context;
+    mountDrive();
     $(".health-panel").hidden = false;
     $("#exportData").textContent = "SAVE BACKUP";
     $("#importBackup").textContent = "RESTORE BACKUP";

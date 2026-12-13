@@ -59,9 +59,10 @@ struct AriseWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate {
+    @MainActor final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate {
         private weak var backupView: WKWebView?
         private var backupFile: URL?
+        private let drive = DriveBackup()
 
         private func exportBackup(_ json: String, from view: WKWebView) {
             guard backupFile == nil else { return }
@@ -123,6 +124,9 @@ struct AriseWebView: UIViewRepresentable {
             switch body["type"] as? String ?? "" {
             case "ready":
                 HealthKitManager.shared.postStatus()
+                drive.attach(message.webView)
+            case "drive":
+                drive.handle(body)
             case "sync":
                 HealthKitManager.shared.requestAuthorizationAndSync()
             case "state":

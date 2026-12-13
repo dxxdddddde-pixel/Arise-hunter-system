@@ -30,6 +30,8 @@ jobs:
         run: xcodebuild -version
 
       - name: Build and verify iPhone package
+        env:
+          DRIVE_CLIENT_ID: ${{ vars.ARISE_IOS_CLIENT_ID }}
         run: sh ios/build-ipa.sh
 
       - name: Upload IPA

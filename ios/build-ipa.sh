@@ -12,6 +12,12 @@ rm -f "$BUILD/ARISE-HealthKit.ipa"
 mkdir -p "$BUILD/Payload"
 
 echo "==> Building ARISE.app"
+CLIENT="${DRIVE_CLIENT_ID:-}"
+CALLBACK=arise-drive-unconfigured
+if [ -n "$CLIENT" ]; then
+  echo "$CLIENT" | grep -Eq '^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$' || exit 1
+  CALLBACK="com.googleusercontent.apps.${CLIENT%.apps.googleusercontent.com}"
+fi
 xcodebuild \
   -project ios/ARISE/ARISE.xcodeproj \
   -scheme ARISE \
@@ -19,6 +25,7 @@ xcodebuild \
   -destination 'generic/platform=iOS' \
   -derivedDataPath "$BUILD/derived" \
   -archivePath "$BUILD/ARISE.xcarchive" \
+  DRIVE_CLIENT_ID="$CLIENT" DRIVE_CALLBACK="$CALLBACK" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   archive

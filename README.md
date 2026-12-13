@@ -22,6 +22,28 @@ local data. Deleting the app removes its local archive.
 
 ## Google Drive backup and restore on iPhone
 
+### Automatic backup
+
+1. In [Google Cloud](https://console.cloud.google.com/), select your project, enable
+   [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com),
+   and configure Google Auth Platform → Branding and Audience. For an external app in
+   Testing, add your Google account under Test users. Testing grants can expire after 7 days.
+2. In Data Access, add `https://www.googleapis.com/auth/drive.file`. Under Clients,
+   create an **iOS** OAuth client for `com.arise.hunter.system` (the final signed bundle ID
+   must match). Preserve the URL scheme and bundle ID when signing.
+3. Set the public client ID, ending in `.apps.googleusercontent.com`, as the GitHub Actions
+   repository **variable** `ARISE_IOS_CLIENT_ID` and run Build ARISE IPA on `ios-sideload`.
+   Alternatively run `DRIVE_CLIENT_ID=your-client-id sh ios/build-ipa.sh` on macOS.
+   No Google client secret is needed. Builds without the variable support manual backups.
+4. In Data Link → Google Drive, connect, restore the latest file if needed, then explicitly
+   enable backup. ARISE uploads readable JSON including imported health records about five
+   seconds after edits while open and retries on reopening or reconnection. Check Last saved
+   before uninstalling. A new connection creates a separate `ARISE Backup.json`; the restore
+   button reads the most recently modified automatic backup. Use Files for older copies.
+   Pause stops uploads; Disconnect removes local credentials but keeps Drive files.
+
+### Manual backup
+
 Sign in to the Google Drive app. In Files → Browse → … → Edit, enable Drive.
 In ARISE → Data Link → Sync History, choose **Save Backup → Choose Folder** and select
 a private Drive folder. This is a manual, readable JSON export including imported health
