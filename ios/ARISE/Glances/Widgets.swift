@@ -86,10 +86,16 @@ struct DailyProvider: TimelineProvider {
     }
 
     func placeholder(in context: Context) -> Today {
-        Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450],
-              waterTarget: 2500,
-              quests: QuestSummary(dailyDone: 3, dailyAvailable: 5, weeklyDone: 1, weeklyAvailable: 4,
-                                   ready: 2, xp: 120, next: "Walk 10,000 steps"))
+        var day = Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450],
+                        waterTarget: 2500,
+                        quests: QuestSummary(dailyDone: 3, dailyAvailable: 5, weeklyDone: 1, weeklyAvailable: 4,
+                                             ready: 2, xp: 120, next: "Walk 10,000 steps"))
+        // The gallery preview never has a live snapshot, so supply sample scores.
+        if glance == .overview {
+            day.percentages = ["Strain": 72, "Recovery": 84, "Sleep": 91]
+            day.bands = ["Strain": "High", "Recovery": "Prime", "Sleep": "Excellent"]
+        }
+        return day
     }
     func getSnapshot(in context: Context, completion: @escaping (Today) -> Void) {
         if context.isPreview { completion(placeholder(in: context)); return }
@@ -416,8 +422,12 @@ struct GlanceView: View {
                 }
             } else if glance == .hydration {
                 WaterControls(day: day, medium: medium)
-            } else if glance == .overview && !day.percentages.isEmpty {
-                if medium {
+            } else if glance == .overview {
+                if day.percentages.isEmpty {
+                    Image(systemName: "heart.text.square").foregroundStyle(HunterTheme.cyan)
+                    Text("Scores unavailable").font(.caption.bold())
+                    Text("Open ARISE and sync Apple Health.").font(.caption2).foregroundStyle(HunterTheme.ice)
+                } else if medium {
                     HStack(spacing: 10) {
                         ForEach(Score.allCases, id: \.self) { score in
                             Link(destination: URL(string: "arise-hunter://" + score.rawValue.lowercased())!) {
