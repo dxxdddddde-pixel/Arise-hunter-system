@@ -212,6 +212,7 @@
       },
       deleted: {
         trainingLogs: {},
+        trainingSessions: {},
         bodyEntries: {},
         strengthEntries: {}
       },
@@ -246,6 +247,7 @@
       claimed: s.claimed && typeof s.claimed === "object" ? s.claimed : {},
       deleted: {
         trainingLogs: s.deleted && s.deleted.trainingLogs && typeof s.deleted.trainingLogs === "object" ? s.deleted.trainingLogs : {},
+        trainingSessions: s.deleted?.trainingSessions && typeof s.deleted.trainingSessions === "object" ? s.deleted.trainingSessions : {},
         bodyEntries: s.deleted && s.deleted.bodyEntries && typeof s.deleted.bodyEntries === "object" ? s.deleted.bodyEntries : {},
         strengthEntries: s.deleted && s.deleted.strengthEntries && typeof s.deleted.strengthEntries === "object" ? s.deleted.strengthEntries : {}
       },

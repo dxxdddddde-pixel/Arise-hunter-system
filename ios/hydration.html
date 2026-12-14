@@ -14,18 +14,20 @@
       <p class="eyebrow" id="waterGoal">DAILY TARGET · 2,500 mL</p>
       <h3 id="waterRemaining" aria-live="polite"></h3>
       <button class="btn btn-ghost btn-sm" id="waterEditGoal" type="button">EDIT TARGET</button>
-      <p class="panel-note" id="waterMessage" role="status">Connect Apple Health to read and log water.</p>
-      <button id="waterEnable" class="btn btn-primary">ENABLE WATER LOGGING</button>
-      <div id="waterControls" hidden>
-        <div class="water-presets">
-          <button data-water="150">Sip<strong>150 mL</strong></button>
-          <button data-water="250">Glass<strong>250 mL</strong></button>
-          <button data-water="500">Bottle<strong>500 mL</strong></button>
+      <div id="waterQuick">
+        <p class="panel-note" id="waterMessage" role="status">Connect Apple Health to read and log water.</p>
+        <button id="waterEnable" class="btn btn-primary">ENABLE WATER LOGGING</button>
+        <div id="waterControls" hidden>
+          <div class="water-presets">
+            <button data-water="150">Sip<strong>150 mL</strong></button>
+            <button data-water="250">Glass<strong>250 mL</strong></button>
+            <button data-water="500">Bottle<strong>500 mL</strong></button>
+          </div>
+          <form id="waterForm">
+            <input id="waterAmount" type="number" inputmode="numeric" min="1" max="2000" step="1" required placeholder="Custom mL" aria-label="Water amount in milliliters">
+            <button class="btn btn-primary btn-sm" type="submit">LOG WATER</button>
+          </form>
         </div>
-        <form id="waterForm">
-          <input id="waterAmount" type="number" inputmode="numeric" min="1" max="2000" step="1" required placeholder="Custom mL" aria-label="Water amount in milliliters">
-          <button class="btn btn-primary btn-sm" type="submit">LOG WATER</button>
-        </form>
       </div>
     </article>
     <article class="panel">

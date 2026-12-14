@@ -380,7 +380,7 @@
       if (!record(next) || ![next.days, next.training, next.body, next.strength].some(record) ||
           (next.days != null && (!record(next.days) || !Object.entries(next.days)
             .every(([key, day]) => /^\d{4}-\d\d-\d\d$/.test(key) && record(day)))) ||
-          [next.workouts, next.logs, next.training?.logs, next.training?.weeks, next.body?.entries, next.strength?.entries]
+          [next.workouts, next.logs, next.training?.logs, next.training?.weeks, next.training?.sessions, next.body?.entries, next.strength?.entries]
             .some(list => list != null && !records(list)) ||
           (next.lastImport?.metrics != null && !Array.isArray(next.lastImport.metrics))) {
         UI.toast("error", "INVALID BACKUP", "No ARISE archive was found in that file.");
@@ -646,7 +646,8 @@
     bindEvents();
 
     const hash = (location.hash || "").replace(/^#/, "");
-    if (VIEWS.indexOf(hash) !== -1) UI.setView(hash);
+    if (state.training?.activeSession) UI.setView("training");
+    else if (VIEWS.indexOf(hash) !== -1) UI.setView(hash);
     else document.body.dataset.screen = "status";
 
     let date = D.todayKey();
@@ -655,7 +656,7 @@
       if (date === D.todayKey()) return UI.renderClock();
       date = D.todayKey();
       UI.render(state);
-      if (UI.getView() === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
+      if (UI.getView() === "hydration" || document.body.classList.contains("in-workout")) window.dispatchEvent(new Event("arise:waterRefresh"));
     };
     document.addEventListener("visibilitychange", refreshDate);
     setInterval(refreshDate, 30000);

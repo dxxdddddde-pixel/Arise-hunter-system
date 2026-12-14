@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="assets/fonts.css?v=29" />
-  <link rel="stylesheet" href="styles.css?v=30" />
+  <link rel="stylesheet" href="styles.css?v=31" />
 </head>
 <body data-rank="E">
   <div class="app-shell" id="app">
@@ -413,10 +413,31 @@
             <button data-section="progress" aria-pressed="false">Progress</button>
             <button data-section="history" aria-pressed="false">History</button>
           </div>
+          <div id="workoutBar" hidden>
+            <div>
+              <h1 class="eyebrow">Workout in progress</h1>
+              <strong role="timer" aria-label="Workout duration" id="workoutTime">00:00</strong>
+            </div>
+            <button class="btn btn-ghost" data-train="finish-workout">Finish</button>
+          </div>
           <div id="restTimer" hidden class="action-line">
             <div><p class="eyebrow">Rest timer</p><strong role="timer" id="restTime"></strong></div>
             <button class="btn btn-ghost" id="extendRest" aria-label="Add 15 seconds">+15 s</button>
             <button class="btn btn-ghost" id="stopRest">End rest</button>
+          </div>
+          <div id="workoutFocus" hidden>
+            <article class="panel">
+              <div class="panel-head"><h3>Exercises</h3><span class="panel-code" id="workoutCount"></span></div>
+              <div id="workoutExercises"></div>
+              <button class="btn btn-primary" id="workoutAdd" data-train="today-log-any">+ Log a set</button>
+            </article>
+            <article class="panel" id="workoutWater" hidden>
+              <div class="panel-head"><h3>Water</h3><span class="panel-code" id="workoutWaterTotal"></span></div>
+            </article>
+            <article class="panel" id="workoutSets" hidden>
+              <div class="panel-head"><h3>Set log</h3><button class="rest-btn" data-rest="90">Rest 90 s</button></div>
+              <div id="workoutLog"></div>
+            </article>
           </div>
           <div class="tile-grid training-tiles" data-pane="progress" hidden>
             <article class="tile tile-accent">
@@ -456,6 +477,11 @@
               <div class="today-stat"><span>STATUS</span><strong id="todayStatus">AWAITING</strong></div>
             </div>
             <div class="today-progress"><i id="todayProgressFill"></i></div>
+            <button class="btn btn-primary" id="startWorkout" data-train="start-workout">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4.6a1.4 1.4 0 0 1 2.1-1.2l12 7.4a1.4 1.4 0 0 1 0 2.4l-12 7.4A1.4 1.4 0 0 1 6 19.4Z"/></svg>
+              Start workout
+            </button>
+            <button class="link-btn" id="lastWorkout" data-train="session-history" hidden></button>
             <div class="today-auto" id="todayAuto"></div>
             <div class="today-list" id="todayList"></div>
             <div class="today-log-title">TODAY'S SET LOG <span id="todayLogCount">0 SETS</span></div>
@@ -572,6 +598,11 @@
           </div>
 
           <article class="panel" data-pane="history" hidden>
+            <div id="sessionHistory" hidden>
+              <div class="panel-head"><h3>Workout sessions</h3><span class="panel-code" id="sessionCount"></span></div>
+              <div id="sessionList"></div>
+              <button class="link-btn" id="sessionMore">Show more workouts</button>
+            </div>
             <div class="panel-head">
               <div>
                 <p class="eyebrow">SET LEDGER</p>
@@ -972,12 +1003,12 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="firebase-config.js?v=24"></script>
-  <script src="js/data.js?v=29"></script>
-  <script src="js/ui.js?v=29"></script>
-  <script src="js/training.js?v=29"></script>
-  <script src="js/body.js?v=29"></script>
-  <script src="js/merge.js?v=29"></script>
+  <script src="js/data.js?v=31"></script>
+  <script src="js/ui.js?v=31"></script>
+  <script src="js/training.js?v=31"></script>
+  <script src="js/body.js?v=31"></script>
+  <script src="js/merge.js?v=31"></script>
   <script src="js/cloud.js?v=29"></script>
-  <script src="js/app.js?v=30"></script>
+  <script src="js/app.js?v=31"></script>
 </body>
 </html>

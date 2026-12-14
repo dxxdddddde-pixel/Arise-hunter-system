@@ -107,7 +107,8 @@
           name: String(e.name).slice(0, 48),
           month: String(e.month),
           weight: Math.max(0, round1(e.weight)),
-          reps: clamp(Math.round(num(e.reps)), 1, 600),
+          reps: clamp(Math.round(num(e.reps)), 1, e.timed ? T.logCeiling(true) : 600),
+          target: String(e.target || ""),
           timed: !!e.timed,
           date: validDate(e.date) ? String(e.date) : String(e.month) + "-01",
           at: e.at || new Date().toISOString(),
@@ -214,7 +215,7 @@
     let changed = false;
     const peaks = new Map(t.strength.entries.map(e => [e.month + "|" + e.name.toLowerCase(), e]));
     groups.forEach((group, key) => {
-      const timed = group.sets.some(set => set.timed) || !!T?.isExerciseTimed(group.name);
+      const timed = group.sets.some(set => set.timed ?? T?.isExerciseTimed(group.name));
       const peak = peakOf(group.sets, timed);
       if (!peak) return;
       const existing = peaks.get(key);
@@ -222,12 +223,13 @@
         name: group.name,
         month: group.month,
         weight: Math.max(0, round1(peak.weight)),
-        reps: clamp(Math.round(num(peak.reps)), 1, timed ? 600 : 100),
+        reps: clamp(Math.round(num(peak.reps)), 1, T.logCeiling(timed)),
+        target: peak.target || "",
         timed,
         date: validDate(peak.date) ? peak.date : group.month + "-01",
         source: "ledger"
       };
-      const unchanged = existing && ["weight", "reps", "timed", "date", "source"]
+      const unchanged = existing && ["weight", "reps", "timed", "date", "source", "target"]
         .every((field) => existing[field] === values[field]);
       if (unchanged) return;
       const at = new Date().toISOString();
@@ -466,7 +468,7 @@
       return;
     }
     $("#strengthRecords").innerHTML = rows.map((e) => {
-      const target = T && T.targetFor ? T.targetFor(e.name) : "";
+      const target = e.target || T?.targetFor(e.name);
       return `<div class="strength-row">
         <div class="strength-name"><strong>${esc(e.name)}</strong><small>${esc(target || "CUSTOM LIFT")} · ${e.source === "ledger" ? "SYNCED" : "MANUAL"}</small></div>
         <div class="strength-peak"><span>${e.timed ? "LONGEST HOLD" : "HEAVIEST SET"}</span><strong>${e.timed ? e.reps + " SEC" : round1(e.weight) + " KG"}${e.timed && e.weight > 0 ? " @" + round1(e.weight) + " KG" : ""}</strong></div>
@@ -629,7 +631,8 @@
     const names = doneExerciseNames(state, t);
     const initialName = t.strength.progressExercise || names[names.length - 1] || "";
     const initialMonth = t.strength.viewMonth;
-    const initialTimed = !!(T && T.isExerciseTimed(initialName));
+    const timedFor = name => t.strength.entries.find(e => e.name.toLowerCase() === name.toLowerCase())?.timed ?? T.isExerciseTimed(name);
+    const initialTimed = timedFor(initialName);
     const datalist = `<datalist id="strLibrary">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
     const syncMessage = (peak) => peak
       ? `<strong>ALREADY SYNCED</strong><span>${peak.timed
@@ -647,7 +650,7 @@
           ${field("MONTH", `<input class="modal-input" id="strMonth" type="month" max="${currentMonthKey()}" value="${esc(initialMonth)}" />`)}
           ${field("DATE", `<input class="modal-input" id="strDate" type="date" max="${D.todayKey()}" value="${initialMonth === currentMonthKey() ? D.todayKey() : esc(initialMonth) + "-01"}" />`)}
           ${field("WEIGHT (KG)", `<input class="modal-input" id="strWeight" type="number" min="0" max="1000" step="0.5" value="0" />`)}
-          ${field(initialTimed ? "HOLD (SEC)" : "REPS", `<input class="modal-input" id="strReps" type="number" min="1" max="${initialTimed ? 600 : 100}" value="${initialTimed ? 30 : 8}" />`, "strRepsLabel")}
+          ${field(initialTimed ? "HOLD (SEC)" : "REPS", `<input class="modal-input" id="strReps" type="number" min="1" max="${T.logCeiling(initialTimed)}" value="${initialTimed ? 30 : 8}" />`, "strRepsLabel")}
         </div>
         <div class="train-suggestion" id="strSuggestion">${syncMessage(T ? T.heaviestFromLedger(state, initialName, initialMonth) : null)}</div>
         <input type="hidden" id="strTimedFlag" value="${initialTimed ? "1" : "0"}" />`,
@@ -677,7 +680,7 @@
             }
             const isTimed = overlay.querySelector("#strTimedFlag").value === "1";
             const weight = Math.max(0, round1(overlay.querySelector("#strWeight").value));
-            const reps = clamp(Math.round(num(overlay.querySelector("#strReps").value)), 1, isTimed ? 600 : 100);
+            const reps = clamp(Math.round(num(overlay.querySelector("#strReps").value)), 1, T.logCeiling(isTimed));
             const at = new Date().toISOString();
             const record = stamp(s, {
               id: uid(),
@@ -720,9 +723,9 @@
         const name = (nameEl.value || "").trim();
         const month = monthEl.value || currentMonthKey();
         const peak = T ? T.heaviestFromLedger(ctx.getState(), name, month) : null;
-        const isTimed = !!(T && T.isExerciseTimed(name)) || !!(peak && peak.timed);
+        const isTimed = peak?.timed ?? timedFor(name);
         if (label) label.textContent = isTimed ? "HOLD (SEC)" : "REPS";
-        if (repsEl) repsEl.max = isTimed ? 600 : 100;
+        if (repsEl) repsEl.max = T.logCeiling(isTimed);
         if (timedFlag) timedFlag.value = isTimed ? "1" : "0";
         if (suggestionBox) suggestionBox.innerHTML = syncMessage(peak);
         const existing = t.strength.entries.find(e => e.month === month && e.name.toLowerCase() === name.toLowerCase());

@@ -689,9 +689,14 @@
 
   // Defer long lists and training analysis until their screen is open.
   function renderSection() {
+    if (currentView === "training") window.SystemTraining?.render(archive);
+    const focused = currentView === "training" && !!archive.training?.activeSession;
+    if (document.body.classList.contains("in-workout") !== focused) {
+      document.body.classList.toggle("in-workout", focused);
+      window.dispatchEvent(new CustomEvent("arise:workoutFocus", { detail: focused }));
+    }
     if (currentView === "gates") renderGates(dashboard);
     if (currentView === "army") renderArmy(dashboard);
-    if (currentView === "training") window.SystemTraining?.render(archive);
     if (currentView === "body" || currentView === "link") window.SystemBody?.render(archive);
   }
 
@@ -999,9 +1004,10 @@
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
     const input = overlay.querySelector("input:not([type=date], [type=month], [type=checkbox], [type=hidden], [readonly]), textarea");
+    const first = overlay.querySelector("[data-initial-focus]");
     const preset = input?.id === "logName" && input.value;
-    enterDialog(overlay, preset ? $("#modalActions .btn-primary") : input || $("#modalClose"));
-    if (!preset && input?.type === "text") input.select();
+    enterDialog(overlay, first || (preset ? $("#modalActions .btn-primary") : input || $("#modalClose")));
+    if (!first && !preset && input?.type === "text") input.select();
   }
 
   function closeModal() {

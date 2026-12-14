@@ -33,7 +33,7 @@
 
   function mergeDeleted(localDeleted, remoteDeleted) {
     const out = {};
-    ["trainingLogs", "bodyEntries", "strengthEntries"].forEach((bucket) => {
+    ["trainingLogs", "trainingSessions", "bodyEntries", "strengthEntries"].forEach((bucket) => {
       const a = (localDeleted && localDeleted[bucket]) || {};
       const b = (remoteDeleted && remoteDeleted[bucket]) || {};
       const ids = Array.from(new Set(Object.keys(a).concat(Object.keys(b))));
@@ -74,7 +74,9 @@
         activeWeek: training.activeWeek,
         selectedDay: training.selectedDay,
         weeks: training.weeks || [],
-        logs: training.logs || []
+        logs: training.logs || [],
+        sessions: training.sessions || [],
+        activeSession: training.activeSession || null
       },
       body: { entries: body.entries || [] },
       strength: { entries: strength.entries || [] },
@@ -193,6 +195,13 @@
       (item) => item.id,
       out.deleted.trainingLogs
     );
+    trainingBase.sessions = mergeRecords(
+      local.training?.sessions, remote.training?.sessions, item => item.id, out.deleted.trainingSessions
+    );
+    // An unrelated plan edit on another device must not stop a running timer.
+    const active = [local.training?.activeSession, remote.training?.activeSession].find(item =>
+      item && !trainingBase.sessions.some(s => s.id === item.id) && !out.deleted.trainingSessions[item.id]);
+    trainingBase.activeSession = active ? clone(active) : null;
     out.training = trainingBase;
 
     const bodyWinner = sectionTime(remote, "body") > sectionTime(local, "body") ? remote : local;

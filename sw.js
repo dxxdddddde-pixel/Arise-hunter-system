@@ -1,14 +1,14 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "arise-hunter-v30";
+const CACHE = "arise-hunter-v31";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=30",
+  "./styles.css?v=31",
   "./assets/night-gate.svg",
   "./manifest.webmanifest",
   "./firebase-config.js?v=24",
@@ -19,13 +19,13 @@ const PRECACHE = [
   "./assets/icons/icon-512.png",
   "./assets/icons/apple-touch-icon.png",
   "./assets/icons/favicon-32.png",
-  "./js/data.js?v=29",
-  "./js/ui.js?v=29",
-  "./js/training.js?v=29",
-  "./js/body.js?v=29",
-  "./js/merge.js?v=29",
+  "./js/data.js?v=31",
+  "./js/ui.js?v=31",
+  "./js/training.js?v=31",
+  "./js/body.js?v=31",
+  "./js/merge.js?v=31",
   "./js/cloud.js?v=29",
-  "./js/app.js?v=30"
+  "./js/app.js?v=31"
 ].map(abs);
 
 self.addEventListener("install", (event) => {

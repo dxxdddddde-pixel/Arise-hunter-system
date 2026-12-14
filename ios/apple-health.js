@@ -144,6 +144,7 @@
     function renderGoal() {
       const target = ctx.getState().goals.water;
       const progress = (total ?? 0) * 100 / target;
+      $("#workoutWaterTotal").textContent = total == null ? "Apple Health" : `${total.toLocaleString()} / ${target.toLocaleString()} mL today`;
       $("#waterGoal").textContent = `${total == null ? "Target" : Math.floor(progress) + "% of"} ${target.toLocaleString()} mL`;
       $("#waterRemaining").textContent = total == null ? "Reading unavailable" : total >= target ? "Daily target reached" : `${(target - total).toLocaleString()} mL to go`;
       $("#waterOrbit").style.setProperty("--water", `${Math.min(100, progress)}%`);
@@ -174,7 +175,7 @@
         } }]
       });
     };
-    const controls = disabled => document.querySelectorAll("#view-hydration button, #waterAmount")
+    const controls = disabled => document.querySelectorAll("#view-hydration button, #waterQuick button, #waterAmount")
       .forEach(b => b.disabled = disabled);
     const send = (action, ml, id) => {
       if (busy || !bridge) return;
@@ -193,8 +194,14 @@
       send("log", $("#waterAmount").valueAsNumber);
     };
     window.addEventListener("arise:waterRefresh", () => send("read"));
+    // Keep one set of HealthKit controls, including any pending write, in the active view.
+    window.addEventListener("arise:workoutFocus", ({ detail: focused }) => {
+      $("#workoutWater").hidden = !focused;
+      $(focused ? "#workoutWater" : ".water-panel").append($("#waterQuick"));
+      if (focused) send("read");
+    });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && $("#view-hydration").classList.contains("is-active")) send("read");
+      if (!document.hidden && ($("#view-hydration").classList.contains("is-active") || !$("#workoutWater").hidden)) send("read");
     });
     window.addEventListener("arise:water", ({ detail }) => {
       busy = false;
