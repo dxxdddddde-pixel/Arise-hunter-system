@@ -62,6 +62,7 @@ struct AriseWebView: UIViewRepresentable {
         }
 
         let configuration = WKWebViewConfiguration()
+        configuration.ignoresViewportScaleLimits = false
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController = contentController
         configuration.allowsInlineMediaPlayback = true
@@ -72,6 +73,8 @@ struct AriseWebView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 4 / 255, green: 6 / 255, blue: 13 / 255, alpha: 1)
         webView.scrollView.bounces = false
+        webView.scrollView.bouncesZoom = false
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 

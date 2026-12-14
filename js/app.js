@@ -438,6 +438,9 @@
      events
      --------------------------------------------------------- */
   function bindEvents() {
+    // Safari can ignore viewport scale limits. Leave single-finger taps and scrolling alone.
+    document.addEventListener("gesturestart", event => event.preventDefault(), { passive: false });
+
     $("#appearance").onclick = () => {
       const previous = state.appearance;
       state.appearance = previous === "light" ? "dark" : "light";
