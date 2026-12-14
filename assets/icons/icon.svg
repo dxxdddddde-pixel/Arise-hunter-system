@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#061422"/>
+      <stop offset="100%" stop-color="#01040a"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4fefff"/>
+      <stop offset="50%" stop-color="#00b4d8"/>
+      <stop offset="100%" stop-color="#0077a6"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="innerGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  
+  <!-- Subtle radial highlight -->
+  <ellipse cx="512" cy="300" rx="400" ry="200" fill="#0a2a4a" opacity="0.3"/>
+  
+  <!-- Main diamond/gem shape -->
+  <g transform="translate(512, 512)" filter="url(#glow)">
+    <!-- Outer diamond glow -->
+    <polygon points="0,-280 280,0 0,280 -280,0" fill="none" stroke="url(#gem)" stroke-width="8" opacity="0.4"/>
+    
+    <!-- Main diamond -->
+    <polygon points="0,-240 240,0 0,240 -240,0" fill="url(#gem)"/>
+    
+    <!-- Inner diamond cut -->
+    <polygon points="0,-140 140,0 0,140 -140,0" fill="url(#bg)"/>
+    
+    <!-- Center spark -->
+    <circle r="28" fill="#fff" opacity="0.9">
+      <animate attributeName="opacity" values="0.9;1;0.9" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="16" fill="url(#gem)"/>
+  </g>
+  
+  <!-- Subtle scan lines for tech feel -->
+  <g opacity="0.04" fill="#4fefff">
+    <line x1="100" y1="700" x2="924" y2="700" stroke-width="1"/>
+    <line x1="100" y1="740" x2="924" y2="740" stroke-width="1"/>
+    <line x1="100" y1="780" x2="924" y2="780" stroke-width="1"/>
+  </g>
+</svg>
