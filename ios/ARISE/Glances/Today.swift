@@ -11,9 +11,8 @@ enum HunterTheme {
 }
 
 enum Metric: String, CaseIterable {
-    static let macros: [Metric] = [.protein, .carbs, .fat]
     case steps = "Steps", move = "Active", exercise = "Exercise", sleep = "Sleep"
-    case water = "Water", protein = "Protein", carbs = "Carbs", fat = "Fat"
+    case water = "Water"
 
     var quantity: (HKQuantityTypeIdentifier, HKUnit)? {
         switch self {
@@ -22,9 +21,6 @@ enum Metric: String, CaseIterable {
         case .exercise: return (.appleExerciseTime, .minute())
         case .sleep: return nil
         case .water: return (.dietaryWater, .literUnit(with: .milli))
-        case .protein: return (.dietaryProtein, .gram())
-        case .carbs: return (.dietaryCarbohydrates, .gram())
-        case .fat: return (.dietaryFatTotal, .gram())
         }
     }
 
@@ -35,9 +31,6 @@ enum Metric: String, CaseIterable {
         case .exercise: return ("figure.run", HunterTheme.violet, "min")
         case .sleep: return ("moon.stars.fill", HunterTheme.violet, "h")
         case .water: return ("drop.fill", HunterTheme.cyan, "mL")
-        case .protein: return ("p.circle.fill", HunterTheme.cyan, "g")
-        case .carbs: return ("c.circle.fill", HunterTheme.blue, "g")
-        case .fat: return ("f.circle.fill", HunterTheme.violet, "g")
         }
     }
 }
@@ -56,14 +49,6 @@ struct Today {
     var waterTarget: Int?
     var quests: QuestSummary?
     static let navy = Color(red: 0.025, green: 0.067, blue: 0.14)
-
-    // Missing samples are not zero grams. Only estimate a split from a complete set.
-    var macroShares: [Double] {
-        guard Metric.macros.allSatisfy({ values[$0] != nil }) else { return [] }
-        let energy = Metric.macros.map { max(0, values[$0] ?? 0) * ($0 == .fat ? 9 : 4) }
-        let total = energy.reduce(0, +)
-        return total > 0 ? energy.map { $0 / total } : []
-    }
 
     func text(_ metric: Metric) -> String {
         guard let value = values[metric] else { return "—" }

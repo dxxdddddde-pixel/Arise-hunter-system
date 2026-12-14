@@ -7,18 +7,17 @@ import AppIntents
 extension Today: TimelineEntry {}
 
 enum Glance: String {
-    case overview = "Daily Overview", hydration = "Hydration", activity = "Activity", macros = "Macros", quests = "Quests"
+    case overview = "Daily Overview", hydration = "Hydration", activity = "Activity", quests = "Quests"
     var metrics: [Metric] {
         switch self {
         case .overview, .quests: return []
         case .hydration: return [.water]
         case .activity: return [.move, .steps, .exercise]
-        case .macros: return Metric.macros
         }
     }
     var destination: String {
         switch self {
-        case .overview, .macros: return "status"
+        case .overview: return "status"
         case .activity: return "strain"
         case .hydration: return "hydration"
         case .quests: return "quests"
@@ -29,7 +28,6 @@ enum Glance: String {
         case .overview: return "Today’s personalized strain, recovery and sleep estimates."
         case .hydration: return "Log water directly to Apple Health and track your daily target."
         case .activity: return "Active energy, steps and exercise minutes."
-        case .macros: return "Grams and estimated calorie split from protein, carbs and fat."
         case .quests: return "Track daily and weekly quests. Tap to claim available XP in ARISE."
         }
     }
@@ -88,8 +86,7 @@ struct DailyProvider: TimelineProvider {
     }
 
     func placeholder(in context: Context) -> Today {
-        Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450,
-                       .protein: 82, .carbs: 138, .fat: 52],
+        Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450],
               waterTarget: 2500,
               quests: QuestSummary(dailyDone: 3, dailyAvailable: 5, weeklyDone: 1, weeklyAvailable: 4,
                                    ready: 2, xp: 120, next: "Walk 10,000 steps"))
@@ -273,8 +270,6 @@ struct MetricReadings: View {
     let glance: Glance
     let medium: Bool
 
-    private var shares: [Double] { day.macroShares }
-
     @ViewBuilder private func number(_ metric: Metric, size: CGFloat) -> some View {
         Text(day.text(metric)).monospacedDigit()
             .font(.system(size: size, weight: .bold, design: .rounded))
@@ -290,40 +285,16 @@ struct MetricReadings: View {
         }.font(.system(size: 12, weight: .medium, design: .rounded))
     }
 
-    private func tile(_ metric: Metric, index: Int) -> some View {
+    private func tile(_ metric: Metric) -> some View {
         VStack(spacing: 4) {
             Image(systemName: metric.style.icon).font(.system(size: 15))
                 .foregroundStyle(metric.style.tint).shadow(color: metric.style.tint.opacity(0.6), radius: 4)
             number(metric, size: glance == .activity ? 20 : 17)
             Text(metric.rawValue.uppercased()).font(.system(size: 10, weight: .bold, design: .monospaced))
                 .foregroundStyle(HunterTheme.ice).lineLimit(1).minimumScaleFactor(0.75)
-            if glance == .macros, !shares.isEmpty {
-                Text(shares[index], format: .percent.precision(.fractionLength(0)))
-                    .font(.system(size: 12, weight: .bold)).foregroundStyle(metric.style.tint)
-            }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(metric.style.tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(metric.style.tint.opacity(0.25)))
-    }
-
-    @ViewBuilder private var split: some View {
-        if shares.isEmpty {
-            Text("Split unavailable").font(.caption2).foregroundStyle(HunterTheme.ice)
-        } else {
-            GeometryReader { geometry in
-                HStack(spacing: 0) {
-                    ForEach(Metric.macros.indices, id: \.self) { index in
-                        Rectangle().fill(Metric.macros[index].style.tint)
-                            .frame(width: geometry.size.width * shares[index])
-                    }
-                }.clipShape(Capsule())
-            }.frame(height: 7)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Estimated calorie split")
-            .accessibilityValue(Metric.macros.indices.map {
-                "\(Metric.macros[$0].rawValue) \(Int((shares[$0] * 100).rounded())) percent"
-            }.joined(separator: ", "))
-        }
     }
 
     var body: some View {
@@ -337,12 +308,11 @@ struct MetricReadings: View {
             }
             if medium {
                 HStack(spacing: 7) {
-                    ForEach(metrics.indices, id: \.self) { index in tile(metrics[index], index: index) }
+                    ForEach(metrics, id: \.self) { metric in tile(metric) }
                 }
             } else {
                 ForEach(metrics.filter { $0 != .move }, id: \.self) { metric in row(metric) }
             }
-            if glance == .macros { split }
         }.privacySensitive()
     }
 }
@@ -503,7 +473,6 @@ extension AriseWidget {
 
 struct OverviewWidget: AriseWidget { let glance = Glance.overview }
 struct HydrationWidget: AriseWidget { let glance = Glance.hydration }
-struct MacrosWidget: AriseWidget { let glance = Glance.macros }
 struct ActivityWidget: AriseWidget { let glance = Glance.activity }
 struct QuestsWidget: AriseWidget { let glance = Glance.quests }
 
@@ -512,7 +481,6 @@ struct AriseWidgets: WidgetBundle {
     var body: some Widget {
         OverviewWidget()
         HydrationWidget()
-        MacrosWidget()
         ActivityWidget()
         QuestsWidget()
     }

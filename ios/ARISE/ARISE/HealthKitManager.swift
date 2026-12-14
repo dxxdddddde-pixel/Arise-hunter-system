@@ -141,7 +141,7 @@ final class HealthKitManager {
         var types = Set<HKObjectType>()
         let quantities: [HKQuantityTypeIdentifier] = [
             .stepCount,
-            .dietaryWater, .dietaryProtein, .dietaryCarbohydrates, .dietaryFatTotal,
+            .dietaryWater,
             .basalEnergyBurned,
             .activeEnergyBurned,
             .appleExerciseTime,

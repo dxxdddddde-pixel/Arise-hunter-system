@@ -47,11 +47,9 @@ travels with your backup. On larger screens the left sidebar opens each section.
 - **Body Log**: log a checkpoint every 14 days. Monthly strength peaks come from
   logged sets. Manual peaks cover lifts without sets in the selected month.
 
-Five Night Gate widgets are available in small and medium sizes: **Daily Overview**,
-**Hydration**, **Macros**, **Activity** and **Quests**. Tap a ring in the medium Daily Overview
-to inspect that score. Activity opens Strain, Hydration opens the water log and
-Macros opens Status. Macros estimates the calorie split using 4 kcal/g for protein
-and carbs and 9 kcal/g for fat.
+Four Night Gate widgets are available in small and medium sizes: **Daily Overview**,
+**Hydration**, **Activity** and **Quests**. Tap a ring in the medium Daily Overview
+to inspect that score. Activity opens Strain and Hydration opens the water log.
 
 **Quests** shows daily and weekly completion and XP ready to claim. Medium also shows
 the closest unfinished daily quest. Tap the widget to open Quests and collect rewards.

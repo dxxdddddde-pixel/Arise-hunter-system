@@ -48,7 +48,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>ARISE calculates personal scores from activity, workout effort, sleep, heartbeat intervals, heart and breathing rates, blood oxygen, wrist temperature and cardio fitness. Age and biological sex refine sleep targets. ARISE tracks water and shows protein, carbs and fat in the Macros widget. Optional backups include imported records.</string>
+	<string>ARISE calculates personal scores from activity, workout effort, sleep, heartbeat intervals, heart and breathing rates, blood oxygen, wrist temperature and cardio fitness. Age and biological sex refine sleep targets. ARISE tracks water and its Hydration widget logs intake to Apple Health. Optional backups include imported records.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Save the water you log from ARISE or its Hydration widget to Apple Health.</string>
 	<key>UILaunchScreen</key>
