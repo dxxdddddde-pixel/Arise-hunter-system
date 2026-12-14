@@ -208,18 +208,12 @@
   const scoreTypes = {
     strain: {
       name: "Strain", icon: "M14 2 4 14h7l-1 8 10-13h-7Z",
-      note: "Strain measures effort from movement, exercise, workouts and heart rate zones. Heavy days can exceed 100%.",
-      metrics: [["activeEnergy", "Active energy", "kcal"], ["exerciseMinutes", "Exercise", "min"], ["steps", "Steps", ""]]
     },
     recovery: {
       name: "Recovery", icon: "M3 12h5l3-9 3 18 3-9h4",
-      note: "Recovery combines sleep with available vitals. Heart rate variability and resting heart rate are compared with your personal baseline.",
-      metrics: [["hrv", "Heart rate variability", "ms"], ["rhr", "Resting heart rate", "bpm"], ["sleepHours", "Sleep", "h"]]
     },
     sleep: {
       name: "Sleep", icon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
-      note: "Sleep compares time asleep with an 8-hour target. Stages, interruptions and overnight heart rate changes count when available.",
-      metrics: [["sleepHours", "Time asleep", "h"], ["deepHours", "Deep sleep", "h"], ["remHours", "REM sleep", "h"]]
     }
   };
 
@@ -229,7 +223,9 @@
       const { name, icon } = scoreTypes[key];
       const value = dash.scores[key];
       const series = dash.series[key];
-      const label = D.scoreBand(key, value);
+      const result = dash.modelData.history.results[dash.activeKey];
+      const learning = key === "recovery" && value == null && (result?.baselines.hrv_ms || result?.baselines.rhr_bpm);
+      const label = learning ? "Calibrating" : D.scoreBand(key, series.at(-1));
       if (!$(".score-ring", card)) {
         card.innerHTML = `<span class="score-name">${name}<span aria-hidden="true">›</span></span>
           <span class="score-ring">
@@ -254,48 +250,7 @@
   }
 
   function openScore(state, card) {
-    const dash = D.computeDashboard(state);
-    const key = card.dataset.score;
-    const type = scoreTypes[key];
-    const series = dash.series[key];
-    const readings = series.filter(Number.isFinite);
-    const average = readings.length ? Math.round(readings.reduce((a, b) => a + b) / readings.length) + "%" : "—";
-    const max = Math.max(100, ...readings);
-    const dates = series.map((_, i) => D.keyAdd(dash.activeKey, i - 6));
-    const chart = series.map((v, i) => {
-      const weekday = D.parseKey(dates[i]).toLocaleDateString("en", { weekday: "short" });
-      return `<button title="${D.fmtFull(dates[i])}">
-        ${v ?? "—"}<span aria-hidden="true"><i style="height:${100 * (v || 0) / max}%"></i></span>${weekday}<small class="sr-only">, ${D.fmtFull(dates[i])}, ${v == null ? "no data" : v + " percent"}</small></button>`;
-    }).join("");
-    openModal({
-      eyebrow: "Score breakdown",
-      title: type.name,
-      body: `<div class="score-detail" data-score="${key}">
-        <div class="trend-heading"><span>Last 7 days</span><span>Average ${average}</span></div>
-        <div class="score-week">${chart}</div>
-        <div id="selectedScore" aria-live="polite"></div>
-        <p>${type.note}</p></div>`,
-      actions: readings.length ? [{ label: "DONE", kind: "primary" }] :
-        [{ label: "CLOSE" }, { label: "DATA LINK", kind: "primary", onClick: () => setView("link") }]
-    });
-    const buttons = $$(".score-week button");
-    function select(i) {
-      buttons.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
-      const v = series[i];
-      const day = state.days[dates[i]] || {};
-      const rows = type.metrics.map(([metric, label, unit]) => {
-        const n = day[metric];
-        const minutes = Math.round(n * 60);
-        const text = !Number.isFinite(n) ? "—" : unit === "h" ?
-          `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${n.toLocaleString()} ${unit}`;
-        return `<div><span>${label}</span><strong>${text}</strong></div>`;
-      });
-      $("#selectedScore").innerHTML = `<div><span>${D.fmtFull(dates[i])}</span>
-        <strong>${v == null ? "No data" : `${v}% · ${D.scoreBand(key, v)}`}</strong></div>${rows.join("")}`;
-    }
-    buttons.forEach((b, i) => b.onclick = () => { select(i); haptic(); });
-    select(6);
-    buttons[6].focus({ preventScroll: true });
+    window.ScoreDetails.open(card.dataset.score);
   }
 
   /* ---------------------------------------------------------
@@ -431,7 +386,9 @@
     if (sort !== "new") list.sort((a, b) => b[sort] - a[sort]);
 
     $("#gatesCleared").textContent = String(list.length);
-    $("#gatesLoad").textContent = String(Math.round(list.reduce((s, w) => s + (w.strain || 0), 0) * 10) / 10);
+    const ids = new Set(list.map(w => w.id));
+    const rated = [...dash.modelData.groups.values()].flat().filter(w => ids.has(w.id) && Number.isFinite(w.rpe));
+    $("#gatesLoad").textContent = rated.length ? String(Math.round(rated.reduce((s, w) => s + w.minutes * w.rpe, 0))) : "—";
     const top = list.reduce((t, w) => ("EDCBAS".indexOf(w.rank) > "EDCBAS".indexOf(t) ? w.rank : t), "E");
     $("#gatesRank").textContent = list.length ? top : "--";
     const mins = list.reduce((s, w) => s + (w.duration || 0), 0);
@@ -669,6 +626,7 @@
     renderDock(state);
     renderProfile(state, dash);
     renderScores(dash);
+    window.ScoreDetails.render(dash);
     renderStats(dash);
     renderVitals(dash);
     renderHeatmap(dash);

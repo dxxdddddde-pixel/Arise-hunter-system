@@ -303,13 +303,39 @@ strong em,.vital em { color:var(--muted); font-size:.73rem; font-weight:500; }
 .trend-heading { margin:12px 0; font-size:.85rem; color:var(--sub); }
 .score-week { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
 .score-week button { display:grid; justify-items:center; gap:7px; padding:10px 0; font-size:.73rem; border-radius:10px; }
-.score-week span { height:92px; width:12px; border-radius:8px; overflow:hidden; display:flex; align-items:end; background:var(--track); }
-.score-week i { display:block; width:100%; background:var(--accent); opacity:.66; border-radius:8px; }
+.score-week span { height:92px; width:12px; border-radius:8px; overflow:hidden; position:relative; background:var(--track); }
+.score-week i { position:absolute; left:0; width:100%; background:var(--accent); opacity:.66; border-radius:8px; }
 .score-week [aria-pressed=true] { color:var(--accent); background:var(--raised); }
 .score-week [aria-pressed=true] i { opacity:1; }
 #selectedScore>div { padding:11px 0; border-bottom:1px solid var(--line); font-size:.86rem; color:var(--sub); }
 #selectedScore strong { color:var(--text); }
 #selectedScore>div:first-child strong { color:var(--accent); }
+#fitnessMetrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+#fitnessMetrics button {
+  background:var(--raised); border-radius:12px; padding:13px 12px; text-align:left;
+  display:grid; gap:5px; overflow-wrap:anywhere; align-content:start;
+}
+#fitnessMetrics button span { color:var(--muted); font-size:.76rem; font-weight:520; }
+#fitnessMetrics strong { font-size:.95rem; }
+#fitnessMetrics button:nth-child(1) strong { color:var(--gold); }
+#fitnessMetrics button:nth-child(2) strong { color:var(--green); }
+#fitnessMetrics button:last-child strong { color:var(--blue); }
+#fitnessNote,.model-note,#trendRange { margin-top:12px; }
+.score-detail:not([data-score=strain],[data-score=sleep],[data-score=recovery]) { --accent:var(--cyan); }
+.metric-date,.effort-row { display:flex; gap:6px; align-items:center; justify-content:space-between; margin-top:10px; }
+.metric-date .icon-btn { font-size:1.6rem; background:var(--raised); }
+.metric-date input { text-align:center; }
+.effort-row { width:100%; padding:12px; min-height:48px; text-align:left; border-radius:12px; background:var(--tint); }
+#selectedScore .effort-row strong { color:var(--primary); flex:none; }
+.metric-plot { width:100%; height:105px; cursor:pointer; stroke:var(--accent); stroke-width:.75; }
+.rest-checks { max-height:230px; overflow:auto; }
+.rest-checks label { display:flex; align-items:center; gap:8px; min-height:44px; }
+.rest-checks input { width:20px; height:20px; }
+#referenceCSV { margin:12px 0; font-size:.82rem; }
+@media (max-width:540px) {
+  #fitnessMetrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #trendRange button { padding-inline:4px; }
+}
 
 /* Find, compare and act */
 .segmented,.day-tabs { display:flex; align-items:stretch; gap:4px; padding:4px; background:var(--panel); border:1px solid var(--line); border-radius:14px; }

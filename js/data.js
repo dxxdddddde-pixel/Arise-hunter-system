@@ -7,6 +7,7 @@
   "use strict";
 
   const STORAGE_KEY = "arise-hunter-system-v1";
+  const model = window.HealthModel;
   const DAY_MS = 86400000;
 
   /* ---------------------------------------------------------
@@ -50,7 +51,10 @@
     basalEnergy: "Basal Energy",
     exerciseMinutes: "Exercise",
     sleepHours: "Sleep",
-    hrv: "HRV",
+    hrv: "HRV (SDNN)",
+    rmssd: "Nightly RMSSD",
+    quietRMSSD: "Quiet RMSSD",
+    quietHR: "Stationary heart rate",
     rhr: "Resting HR",
     respiratory: "Respiratory",
     vo2max: "VO2 Max",
@@ -195,6 +199,7 @@
       lastSync: null,
       lastImport: null,
       goals: { steps: 10000, exercise: 30, sleep: 7.5, water: 2500 },
+      scoring: {},
       training: null,
       body: {
         entries: [],
@@ -239,6 +244,7 @@
       appearance: s.appearance === "light" ? "light" : "dark",
       dock: Array.isArray(s.dock) ? s.dock.filter(id => typeof id === "string").slice(0, 3) : [],
       training: s.training && typeof s.training === "object" ? s.training : null,
+      scoring: s.scoring && typeof s.scoring === "object" ? s.scoring : {},
       body: s.body && typeof s.body === "object" ? s.body : base.body,
       strength: s.strength && typeof s.strength === "object" ? s.strength : base.strength,
       cloud: s.cloud && typeof s.cloud === "object" ? { ...base.cloud, ...s.cloud } : base.cloud,
@@ -278,10 +284,11 @@
 
   function saveState(state) {
     try {
+      model.update(state);
       const data = JSON.stringify(state);
       localStorage.setItem(STORAGE_KEY, data);
       lastSave = data;
-      window.SystemHealth?.saveNative?.(data);
+      window.SystemHealth?.saveNative?.(data, state);
       return true;
     } catch (err) {
       console.warn("ARISE: could not persist save data", err);
@@ -314,86 +321,19 @@
     return vals.length >= 2 ? mean(vals) : null;
   }
 
-  // ARISE estimates: normalize only the contributors that were observed.
-  function weightedScore(parts) {
-    let sum = 0, weight = 0;
-    for (const [value, w] of parts) {
-      if (!Number.isFinite(value)) continue;
-      sum += clamp(value, 0, 100) * w;
-      weight += w;
-    }
-    return weight ? Math.round(sum / weight) : null;
-  }
-
-  function recoveryScore(day, base) {
-    if (!day) return null;
-    const delta = (key, scale) => day[key] > 0 && base[key] > 0 ? (day[key] - base[key]) * scale : NaN;
-    const score = weightedScore([
-      [day.hrv > 0 && base.hrv > 0 ? 70 + 95 * Math.log(day.hrv / base.hrv) : null, 35],
-      [70 - delta("rhr", 4), 24],
-      [sleepScore(day), 25],
-      [80 - Math.abs(delta("wristTemp", 55)), 6],
-      [75 - delta("respiratory", 10), 6],
-      [80 + delta("spo2", 9), 4]
-    ]);
-    return score == null ? null : Math.max(1, score);
-  }
-
-  function sleepScore(day) {
-    if (!day || !(day.sleepHours > 0)) return null;
-    const hours = day.sleepHours;
-    const target = 8;
-    const staged = day.coreHours > 0 || day.deepHours > 0 || day.remHours > 0;
-    return weightedScore([
-      [100 * hours / target, 40],
-      [staged ? 100 * (day.deepHours || 0) / (target * 0.17) : null, 14],
-      [staged ? 100 * (day.remHours || 0) / (target * 0.22) : null, 14],
-      [day.awakeHours > 0 || staged ? 100 * hours / (hours + (day.awakeHours || 0)) : null, 12],
-      [Number.isFinite(day.interruptions) ? 100 - 50 * day.interruptions / hours : null, 10],
-      [Number.isFinite(day.hrDip) ? 5 * day.hrDip : null, 10]
-    ]);
-  }
-
-  function workoutIntensity(w) {
-    if (!w || !(w.duration > 0)) return 1.2;
-    const perMin = (w.energy || 0) / w.duration;
-    return clamp(perMin / 5, 0.8, 3.2);
-  }
-
-  function strainScore(day, workouts) {
-    if (!day) return null;
-    // Do not count a workout again when its elevated heart rate is already measured.
-    const motion = Math.max((day.steps || 0) / 700, (day.activeEnergy || 0) / 30);
-    const training = (workouts || []).reduce((n, w) => n + (w.duration || 0) * workoutIntensity(w) / 3, 0);
-    const effort = Math.max(day.zoneLoad || 0, (day.exerciseMinutes || 0) * 0.45, training);
-    if (!motion && !effort) return null;
-    return Math.round(100 * Math.log1p((motion + effort) / 20) / Math.log(7));
-  }
-
   function scoreBand(key, value) {
     if (!Number.isFinite(value)) return "No data";
     switch (key) {
       case "strain": return value >= 86 ? "Overdrive" : value >= 62 ? "High" : value >= 33 ? "Moderate" : "Light";
       case "recovery": return value >= 80 ? "Prime" : value >= 65 ? "Optimal" : value >= 45 ? "Moderate" : "Depleted";
-      case "sleep": return value >= 85 ? "Excellent" : value >= 70 ? "Restful" : value >= 50 ? "Fair" : "Poor";
+      case "sleep": return value > 85 ? "Excellent" : value >= 70 ? "Normal" : "Poor";
+      default: return "Estimate";
     }
   }
 
-  function recoveryForDay(state, key) {
-    const day = state.days[key];
-    if (!day) return null;
-    return recoveryScore(day, {
-      hrv: baselineBefore(state, key, "hrv"),
-      rhr: baselineBefore(state, key, "rhr"),
-      spo2: baselineBefore(state, key, "spo2"),
-      respiratory: baselineBefore(state, key, "respiratory"),
-      wristTemp: baselineBefore(state, key, "wristTemp")
-    });
-  }
-
-  function sleepForDay(state, key) {
-    return sleepScore(state.days[key]);
-  }
+  const recoveryForDay = (state, key) => model.value(state, key, "recovery");
+  const sleepForDay = (state, key) => model.value(state, key, "sleep");
+  const strainForDay = (state, key) => model.value(state, key, "strain");
 
   function workoutsByDate(state) {
     const map = {};
@@ -402,11 +342,6 @@
       (map[w.date] = map[w.date] || []).push(w);
     });
     return map;
-  }
-
-  function strainForDay(state, key, map) {
-    const byDate = map || workoutsByDate(state);
-    return strainScore(state.days[key], byDate[key] || []);
   }
 
   function xpForDay(day, workouts) {
@@ -680,34 +615,23 @@
      --------------------------------------------------------- */
   function computeDashboard(state) {
     const today = todayKey();
-    const keys = Object.keys(state.days).sort();
-    const hasData = keys.length > 0;
-    const activeKey = state.days[today] ? today : (keys.length ? keys[keys.length - 1] : today);
+    const modelData = model.update(state);
+    const keys = Object.keys(modelData.inputs).filter(k => k <= today);
+    const hasData = Object.keys(state.days).length > 0;
+    const activeKey = keys.at(-1) || today;
     const day = state.days[activeKey] || null;
     const map = workoutsByDate(state);
     const workouts = (state.workouts || []).slice().sort((a, b) => (b.start || "").localeCompare(a.start || ""));
     const workoutsToday = map[activeKey] || [];
 
-    const baselines = {
-      hrv: hasData ? baselineBefore(state, activeKey, "hrv") : null,
-      rhr: hasData ? baselineBefore(state, activeKey, "rhr") : null,
-      spo2: hasData ? baselineBefore(state, activeKey, "spo2") : null,
-      respiratory: hasData ? baselineBefore(state, activeKey, "respiratory") : null,
-      wristTemp: hasData ? baselineBefore(state, activeKey, "wristTemp") : null
-    };
-
-    const scores = {
-      recovery: hasData ? recoveryScore(day, baselines) : null,
-      sleep: hasData ? sleepScore(day) : null,
-      strain: hasData ? strainScore(day, workoutsToday) : null
-    };
-
+    const baselines = modelData.history.results[activeKey]?.baselines || {};
+    const scores = {}, series = {};
     const seriesKeys = lastNDaysEnding(activeKey, 7);
-    const series = {
-      recovery: seriesKeys.map((k) => recoveryForDay(state, k)),
-      sleep: seriesKeys.map((k) => sleepForDay(state, k)),
-      strain: seriesKeys.map((k) => strainForDay(state, k, map))
-    };
+    for (const key of window.FitnessScores.TARGETS) {
+      series[key] = seriesKeys.map(date => model.value(state, date, key));
+      const latest = series[key].at(-1);
+      scores[key] = latest == null ? null : Math.round(latest);
+    }
 
     const xp = totalXp(state);
     const level = levelInfo(xp);
@@ -715,7 +639,7 @@
     const stats = computeStats(state, activeKey, scores);
 
     let hrvDelta = null;
-    if (day && day.hrv && baselines.hrv) hrvDelta = day.hrv / baselines.hrv - 1;
+    if (baselines.hrv_ms?.median) hrvDelta = modelData.inputs[activeKey].hrv_ms / baselines.hrv_ms.median - 1;
 
     const heat = [];
     const heatStart = keyAdd(today, -34);
@@ -738,6 +662,7 @@
       day,
       hasData,
       baselines,
+      modelData,
       scores,
       series,
       level,
@@ -758,7 +683,6 @@
     const last30 = (state.workouts || []).filter((w) => w.date >= keyAdd(today, -30));
     dash.gateStats = {
       count30: last30.length,
-      load30: round(last30.reduce((s, w) => s + (w.strain || 0), 0), 1),
       time30: last30.reduce((s, w) => s + (w.duration || 0), 0),
       topRank: last30.reduce((top, w) => {
         const order = "EDCBAS";
@@ -837,7 +761,7 @@
     const energy = clamp(data.energy || 0, 0, 5000);
     const rank = gateRank(duration, energy);
     const workout = {
-      id: uid(),
+      id: data.id || start.toISOString() + ":" + raw,
       raw,
       name: gate.name,
       type: gate.type,
@@ -848,7 +772,9 @@
       energy: Math.round(energy),
       rank,
       xp: gateXp(duration, energy, rank),
-      strain: round((duration / 60) * workoutIntensity({ duration, energy }), 1),
+      minutes: duration,
+      kind: data.kind, rpe: data.rpe, zones_min: data.zones_min,
+      peak: data.peak, after: data.after, secondsAfter: data.secondsAfter, pulseSeconds: data.pulseSeconds,
       source: data.source || ""
     };
     acc.workouts.push(workout);
@@ -886,7 +812,7 @@
       ["sleepHours", "deepHours", "remHours", "coreHours", "awakeHours"].forEach((m) => { d[m] = round(d[m] || 0, 2); });
 
       const meaningful = d.steps || d.activeEnergy || d.exerciseMinutes || d.sleepHours || d.hrv || d.rhr || d.respiratory || d.vo2max || d.wristTemp || d.spo2 || d.zoneLoad || d.hrAvg || d.workouts;
-      if (!meaningful) delete acc.days[key];
+      if (!meaningful && !Object.keys(d.measurements || {}).length && !d.confirmedRest) delete acc.days[key];
     });
 
     acc.workouts.sort((a, b) => (b.start || "").localeCompare(a.start || ""));
@@ -928,12 +854,14 @@
       "steps", "activeEnergy", "basalEnergy", "exerciseMinutes",
       "sleepHours", "deepHours", "remHours", "coreHours", "awakeHours",
       "hrv", "rhr", "respiratory", "vo2max", "wristTemp",
-      "hrAvg", "hrMin", "hrMax", "spo2", "zoneLoad"
+      "hrAvg", "hrMin", "hrMax", "spo2", "rmssd", "quietRMSSD", "quietHR"
     ];
 
     Object.keys(dayMap).forEach((key) => {
       const src = dayMap[key] || {};
       const d = accDay(acc, key);
+      d.measurements = model.measurements(src);
+      if (src.confirmedRest === true) d.confirmedRest = true;
       if (Number.isFinite(src.interruptions) && src.interruptions >= 0) d.interruptions = src.interruptions;
       if (Number.isFinite(src.hrDip)) d.hrDip = src.hrDip;
       fields.forEach((metric) => {
@@ -944,6 +872,7 @@
 
     (snapshot.workouts || []).forEach((w) => {
       addWorkout(acc, {
+        ...w,
         rawName: w.rawName || w.name || "Workout",
         start: w.start,
         end: w.end || null,
@@ -962,29 +891,40 @@
       });
     }
 
-    return buildResult(
+    const result = buildResult(
       acc,
       snapshot.source || "Apple Health",
       snapshot.filename || "healthkit-live"
     );
+    result.meta.windowStart = snapshot.windowStart;
+    result.meta.windowDays = snapshot.windowDays;
+    return result;
   }
 
   function applyImport(state, result) {
     const meta = result.meta;
+    let days = result.days, workouts = result.workouts;
+    if (meta.filename === "healthkit-live" && state.lastImport?.filename === meta.filename && meta.windowStart) {
+      // Incremental refreshes replace only the queried interval. Older measurements remain available.
+      const previous = Object.entries(state.days).filter(([date]) => date < meta.windowStart);
+      days = { ...Object.fromEntries(previous), ...days };
+      workouts = workouts.concat(state.workouts.filter(w => w.date < meta.windowStart));
+    }
     return {
       ...state,
-      days: result.days,
-      workouts: result.workouts,
+      days, workouts,
       lastSync: new Date().toISOString(),
       lastImport: {
         source: meta.source,
         filename: meta.filename,
-        days: meta.days,
-        workouts: meta.workouts,
+        days: Object.keys(days).length,
+        workouts: workouts.length,
         records: meta.records,
-        rangeStart: meta.rangeStart,
+        rangeStart: Object.keys(days).sort()[0] || meta.rangeStart,
         rangeEnd: meta.rangeEnd,
-        metrics: meta.metrics
+        metrics: meta.metrics,
+        windowStart: meta.windowStart,
+        fullSyncDay: meta.windowDays >= 240 ? todayKey() : state.lastImport?.fullSyncDay
       }
     };
   }
@@ -1149,9 +1089,9 @@
     fmtDateTime,
     fmtNum,
     scoreBand,
-    recoveryForDay,
-    strainForDay,
-    sleepForDay,
+    recoveryForDay: (s, d) => { model.update(s); return recoveryForDay(s, d); },
+    strainForDay: (s, d) => { model.update(s); return strainForDay(s, d); },
+    sleepForDay: (s, d) => { model.update(s); return sleepForDay(s, d); },
     TABLES: { RANKS, SHADOWS, METRIC_LABELS }
   };
 

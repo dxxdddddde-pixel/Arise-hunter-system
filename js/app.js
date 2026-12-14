@@ -109,10 +109,18 @@
       if (state.lastImport?.filename !== "healthkit-live" || result.meta.filename !== "healthkit-live") return false;
       // Missing read access can look like an empty category. Never silently replace a
       // richer archive with a partial one, or interrupt a backup/restore prompt.
-      const cutoff = D.keyAdd(D.todayKey(), -39);
+      const cutoff = result.meta.windowStart || D.keyAdd(D.todayKey(), -267);
+      const byID = new Map(result.workouts.map(w => [w.id, w]));
+      // A successful read can still hide a revoked category. Review before discarding
+      // previously observed inputs, including linked effort. Awake time is a snapshot.
+      if (Object.entries(state.days).some(([date, day]) => date >= cutoff &&
+          Object.keys(day.measurements || {}).some(k => k !== "awake_hours" && result.days[date]?.measurements?.[k] == null)) ||
+          state.workouts.some(w => w.date >= cutoff && ["rpe", "peak", "after", "pulseSeconds"].some(
+            k => w[k] != null && byID.get(w.id)?.[k] == null))) return false;
       if (Object.keys(state.days).some(key => key >= cutoff && !result.days[key]) ||
           state.workouts.filter(w => w.date >= cutoff).length > result.workouts.length ||
-          (state.lastImport.metrics || []).some(m => !(result.meta.metrics || []).includes(m))) return false;
+          (state.lastImport.metrics || []).some(m => !(result.meta.metrics || []).includes(m) &&
+            Object.keys(state.days).some(k => k >= cutoff && state.days[k][m] > 0))) return false;
       const previous = state;
       state = D.applyImport(state, result);
       if (!persist("health-auto-sync", "health")) {
@@ -308,7 +316,7 @@
     const days = Object.keys(state.days).length;
     UI.openModal({
       title: "Purge Hunter Archive?",
-      body: `<p>This deletes <strong>${days} days</strong> of metrics and <strong>${(state.workouts || []).length} gates</strong>, along with quest claims and local history.</p>
+      body: `<p>This deletes <strong>${days} days</strong> of metrics and <strong>${(state.workouts || []).length} gates</strong>, along with score settings, references, quest claims and local history.</p>
              <p>Your identifier, audio preference, Training Grounds protocol, Body Log records and link settings are retained. This cannot be undone — export a backup first if you need one.</p>`,
       actions: [
         { label: "CANCEL" },
@@ -316,7 +324,8 @@
           label: "PURGE ARCHIVE",
           kind: "danger",
           onClick: () => {
-            state = { ...state, days: {}, workouts: [], lastSync: null, lastImport: null,
+            state.sync.sections.scoring = Date.now();
+            state = { ...state, days: {}, workouts: [], scoring: {}, lastSync: null, lastImport: null,
               claimed: {}, bonusXp: 0, logs: [] };
             if (!commit("health")) return true;
             UI.setView("status");
@@ -382,7 +391,9 @@
             .every(([key, day]) => /^\d{4}-\d\d-\d\d$/.test(key) && record(day)))) ||
           [next.workouts, next.logs, next.training?.logs, next.training?.weeks, next.training?.sessions, next.body?.entries, next.strength?.entries]
             .some(list => list != null && !records(list)) ||
-          (next.lastImport?.metrics != null && !Array.isArray(next.lastImport.metrics))) {
+          (next.lastImport?.metrics != null && !Array.isArray(next.lastImport.metrics)) ||
+          (next.scoring != null && (!record(next.scoring) ||
+            [next.scoring.rest, next.scoring.references, next.scoring.efforts].some(v => v != null && !record(v))))) {
         UI.toast("error", "INVALID BACKUP", "No ARISE archive was found in that file.");
         return;
       }
@@ -638,6 +649,7 @@
       sfx: () => sfx.confirm()
     };
     if (T) T.mount(moduleContext);
+    window.ScoreDetails.mount(moduleContext);
     if (B) B.mount(moduleContext);
     if (C) C.mount(moduleContext);
     if (H) H.mount(moduleContext);

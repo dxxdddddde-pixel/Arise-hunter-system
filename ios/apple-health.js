@@ -12,6 +12,14 @@
   let autoEnabled = true;
   let autoArchive = null;
   let lastAttempt = 0;
+  let refreshTimer;
+
+  function requestHealth(type, full) {
+    const training = ctx.getState().training;
+    const intervals = (training?.sessions || []).map(s => [s.startedAt, s.endedAt]);
+    if (training?.activeSession) intervals.push([training.activeSession.startedAt, Date.now()]);
+    bridge.postMessage({ type, full, intervals });
+  }
 
   function refreshHealth() {
     if (!autoEnabled || !available || syncing || document.hidden || !status().lastSyncAt ||
@@ -22,7 +30,7 @@
     error = "";
     message = "Refreshing Apple Health…";
     ctx.render();
-    bridge.postMessage({ type: "autoHealth" });
+    requestHealth("autoHealth", autoArchive?.fullSyncDay !== SystemData.todayKey());
   }
 
   function status() {
@@ -41,7 +49,7 @@
     $("#healthLastSyncText").textContent = lastSyncAt ? SystemData.fmtDateTime(lastSyncAt) : "NEVER";
     $("#healthAuto").checked = autoEnabled;
     $("#healthNote").textContent = error || message ||
-      "Read up to 40 days of activity, workouts, sleep and vitals from Apple Health. Optional backups include imported records.";
+      "Read 180 days of trends plus baseline history. Allow heartbeat series for RMSSD and workout effort for training load. Optional backups include these records.";
     $("#healthLiveBtn").textContent = syncing ? "READING…" : lastSyncAt ? "SYNC APPLE HEALTH" : "CONNECT APPLE HEALTH";
     $("#emptySync").textContent = syncing ? "Connecting…" : "Connect Apple Health";
     for (const selector of ["#healthLiveBtn", "#syncBtn", "#emptySync"]) {
@@ -57,7 +65,7 @@
     error = "";
     message = "Checking Apple Health access…";
     ctx.render();
-    bridge.postMessage({ type: "sync" });
+    requestHealth("sync", true);
   }
 
   function mountDrive() {
@@ -297,6 +305,11 @@
     window.addEventListener("arise:active", refreshHealth);
     document.addEventListener("visibilitychange", refreshHealth);
     setInterval(refreshHealth, 15 * 60 * 1000);
+    window.addEventListener("arise:measurementsChanged", () => {
+      if (!autoEnabled || !status().lastSyncAt) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refreshHealth, Math.max(3000, lastAttempt + 61000 - Date.now()));
+    });
     $(".note-panel p:last-child").textContent =
       "After the first sync, Auto Sync refreshes on launch, on return and every 15 minutes while open. Change access in Health → profile → Apps and Services → ARISE.";
     window.addEventListener("arise:status", ({ detail }) => {
@@ -317,7 +330,7 @@
       autoArchive = null;
       if (automatic && !mayApply) { ctx.render(); return; }
       if (!Object.keys(detail.days).length && !detail.workouts.length) {
-        error = "No readable records in the last 40 days. Check Health → profile → Apps and Services → ARISE, then sync again.";
+        error = "No readable records in this sync window. Check Health → profile → Apps and Services → ARISE, then sync again.";
         ctx.render();
         return;
       }
@@ -332,8 +345,17 @@
     else error = "Open the iPhone app to connect Apple Health.";
   }
 
-  function saveNative(data) {
-    bridge?.postMessage({ type: "state", data });
+  function saveNative(data, state) {
+    const date = SystemData.todayKey(), values = {}, bands = {};
+    if (state.lastImport?.filename !== "demo-archive.json") {
+      for (const name of ["Strain", "Recovery", "Sleep"]) {
+        const id = name.toLowerCase(), value = HealthModel.value(state, date, id);
+        if (value == null) continue;
+        values[name] = Math.round(value);
+        bands[name] = SystemData.scoreBand(id, value);
+      }
+    }
+    bridge?.postMessage({ type: "state", data, scores: { date, values, bands } });
   }
 
   function exportBackup(data) {

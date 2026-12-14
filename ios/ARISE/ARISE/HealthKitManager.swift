@@ -5,8 +5,7 @@ import WebKit
 import WidgetKit
 #endif
 
-/* Reads the last 40 days from HealthKit, shapes them into the same snapshot the
-   web dashboard already understands, and pushes it through the WKWebView bridge. */
+/* Full imports include a 180-day display window plus calibration and temperature lookback. */
 final class HealthKitManager {
     static let shared = HealthKitManager()
 
@@ -17,6 +16,7 @@ final class HealthKitManager {
     private var pendingRoute: String?
     private var savingWater = false
     private var isSyncing = false
+    private var observers = [HKObserverQuery]()
 #endif
 
     private let dayFormatter: DateFormatter = {
@@ -40,6 +40,7 @@ final class HealthKitManager {
 
     func dashboardReady() {
         ready = true
+        observeChanges()
         if let pendingRoute { openWidget(pendingRoute) }
     }
 
@@ -85,13 +86,29 @@ final class HealthKitManager {
         if ready { evaluate(event: "arise:active", detail: [:]) }
     }
 
-    func autoSync() {
+    private func observeChanges() {
+        guard observers.isEmpty, HKHealthStore.isHealthDataAvailable() else { return }
+        for case let type as HKSampleType in readTypes {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, done, error in
+                defer { done() }
+                guard error == nil else { return }
+                DispatchQueue.main.async {
+                    guard let self, self.ready, self.autoEnabled else { return }
+                    self.evaluate(event: "arise:measurementsChanged", detail: [:])
+                }
+            }
+            observers.append(query)
+            store.execute(query)
+        }
+    }
+
+    func autoSync(full: Bool, exclusions: [DateInterval]) {
         guard autoEnabled, HKHealthStore.isHealthDataAvailable(), !isSyncing else {
             postStatus()
             return
         }
         isSyncing = true
-        sync()
+        sync(days: full ? 268 : 7, exclusions: exclusions)
     }
 
     func postStatus(message: String? = nil, failed: Bool = false, initial: Bool = false) {
@@ -149,10 +166,16 @@ final class HealthKitManager {
             types.insert(sleep)
         }
         types.insert(HKObjectType.workoutType())
+        types.insert(HKSeriesType.heartbeat())
+        types.insert(HKCharacteristicType(.dateOfBirth))
+        types.insert(HKCharacteristicType(.biologicalSex))
+        if #available(iOS 18.0, *) {
+            types.insert(HKQuantityType(.workoutEffortScore))
+        }
         return types
     }
 
-    func requestAuthorizationAndSync() {
+    func requestAuthorizationAndSync(exclusions: [DateInterval]) {
         guard !isSyncing else { return }
         guard HKHealthStore.isHealthDataAvailable() else {
             postStatus(message: "HealthKit is not available on this device.", failed: true)
@@ -170,16 +193,16 @@ final class HealthKitManager {
                     return
                 }
                 WidgetCenter.shared.reloadAllTimelines()
-                self.sync()
+                self.sync(exclusions: exclusions)
             }
         }
     }
 
     // MARK: - snapshot
 
-    private func sync() {
+    private func sync(days: Int = 268, exclusions: [DateInterval]) {
         postStatus(message: "Reading Apple Health…")
-        snapshot { [weak self] data, failed in
+        snapshot(days: days, exclusions: exclusions) { [weak self] data, failed in
             guard let self else { return }
             self.isSyncing = false
             guard !failed else {
@@ -192,11 +215,13 @@ final class HealthKitManager {
     }
 #endif
 
-    func snapshot(completion: @escaping ([String: Any], Bool) -> Void) {
+    func snapshot(days window: Int = 60, exclusions: [DateInterval] = [],
+                  completion: @escaping ([String: Any], Bool) -> Void) {
 
         let calendar = Calendar.current
         let now = Date()
-        let start = calendar.date(byAdding: .day, value: -39, to: calendar.startOfDay(for: now))!
+        let start = calendar.date(byAdding: .day, value: 1 - window, to: calendar.startOfDay(for: now))!
+        let previous = calendar.date(byAdding: .day, value: -1, to: start)!
         let predicate = HKQuery.predicateForSamples(
             withStart: start,
             end: now,
@@ -211,7 +236,6 @@ final class HealthKitManager {
         var records = 0
         var readFailed = false
         var sleepWindows: [(Date, Date, String)] = []
-        var pulse: [(Date, Double)] = []
 
         func check(_ error: Error?) {
             guard let error = error else { return }
@@ -325,35 +349,13 @@ final class HealthKitManager {
             }
             store.execute(query)
 
-            // Short buckets avoid counting every workout sample as a full minute.
-            // The widget needs only today's load and the preceding sleep session.
-            #if ARISE_WIDGET
-            let from = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now))!
-            #else
-            let from = start
-            #endif
-            group.enter()
-            let buckets = HKStatisticsCollectionQuery(quantityType: heartRate,
-                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: from, end: now),
-                options: .discreteAverage, anchorDate: from, intervalComponents: DateComponents(minute: 5))
-            buckets.initialResultsHandler = { _, collection, _ in
-                var samples: [(Date, Double)] = []
-                collection?.enumerateStatistics(from: from, to: now) { stat, _ in
-                    if let bpm = stat.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())) {
-                        samples.append((stat.startDate, bpm))
-                    }
-                }
-                lock.sync { pulse = samples }
-                group.leave()
-            }
-            store.execute(buckets)
         }
 
         if let sleepType = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {
             group.enter()
             let query = HKSampleQuery(
                 sampleType: sleepType,
-                predicate: predicate,
+                predicate: HKQuery.predicateForSamples(withStart: previous, end: now),
                 limit: HKObjectQueryNoLimit,
                 sortDescriptors: [
                     NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
@@ -361,7 +363,7 @@ final class HealthKitManager {
             ) { [weak self] _, samples, error in
                 check(error)
                 guard let self = self else { group.leave(); return }
-                let intervals = self.collectSleep(samples as? [HKCategorySample] ?? [], calendar: calendar, add: accumulate)
+                let intervals = self.collectSleep(samples as? [HKCategorySample] ?? [], from: start, now: now, add: accumulate)
                 lock.sync { sleepWindows = intervals }
                 group.leave()
             }
@@ -381,6 +383,7 @@ final class HealthKitManager {
             guard let self = self else { group.leave(); return }
             for case let workout as HKWorkout in samples ?? [] {
                 let entry: [String: Any] = [
+                    "id": workout.uuid.uuidString,
                     "rawName": Self.workoutName(workout.workoutActivityType),
                     "start": self.isoFormatter.string(from: workout.startDate),
                     "end": self.isoFormatter.string(from: workout.endDate),
@@ -407,69 +410,34 @@ final class HealthKitManager {
                 count = records
             }
 
-            self.addContributors(&dayMap, pulse: pulse, sleep: sleepWindows, now: now)
-            let result: [String: Any] = [
-                "source": "Apple Health",
-                "filename": "healthkit-live",
-                "records": count,
-                "days": dayMap,
-                "workouts": gates
-            ]
-            let failed = readFailed
-            DispatchQueue.main.async { completion(result, failed) }
+            for key in Array(dayMap.keys) {
+                if let oxygen = dayMap[key]?["oxygenFraction"] as? Double { dayMap[key]?["spo2"] = oxygen * 100 }
+            }
+            Task {
+                #if !ARISE_WIDGET
+                let readings = FitnessReadings(store: self.store, format: self.dayFormatter, start: start, now: now)
+                await readings.enrich(days: &dayMap, workouts: &gates, sleep: sleepWindows, exclusions: exclusions)
+                #endif
+                let result: [String: Any] = [
+                    "source": "Apple Health", "filename": "healthkit-live", "records": count,
+                    "windowStart": self.dayFormatter.string(from: start), "windowDays": window,
+                    "days": dayMap, "workouts": gates
+                ]
+                DispatchQueue.main.async { completion(result, readFailed) }
+            }
         }
     }
 
     // MARK: - helpers
 
-    private func addContributors(_ days: inout [String: [String: Any]], pulse: [(Date, Double)],
-                                 sleep: [(Date, Date, String)], now: Date) {
-        let keys = days.keys.sorted()
-        var reserve: [String: (Double, Double)] = [:]
-        for (index, key) in keys.enumerated() {
-            if let oxygen = days[key]?["oxygenFraction"] as? Double { days[key]?["spo2"] = oxygen * 100 }
-            let recent = keys[max(0, index - 27)...index]
-            let resting = recent.compactMap { days[$0]?["rhr"] as? Double }
-            let low = resting.isEmpty ? 65 : resting.reduce(0, +) / Double(resting.count)
-            let peak = recent.compactMap { days[$0]?["hrMax"] as? Double }.filter { $0 <= 230 }.max() ?? 0
-            reserve[key] = (low, max(peak >= 145 ? peak : 185, low + 60) - low)
-        }
-        var awake: [String: [Double]] = [:], asleep: [String: [Double]] = [:]
-        var load: [String: Double] = [:]
-        var i = 0
-        for (start, bpm) in pulse {
-            let mid = min(now, start.addingTimeInterval(150))
-            while i < sleep.count && sleep[i].1 <= mid { i += 1 }
-            if i < sleep.count && sleep[i].0 <= mid {
-                asleep[sleep[i].2, default: []].append(bpm)
-                continue
-            }
-            let key = dayFormatter.string(from: start)
-            guard let (rest, span) = reserve[key] else { continue }
-            awake[key, default: []].append(bpm)
-            let intensity = (bpm - rest) / span
-            let zone = [0.30, 0.45, 0.60, 0.75, 0.88].filter { intensity >= $0 }.count
-            let minutes = max(0, min(5, now.timeIntervalSince(start) / 60))
-            load[key, default: 0] += [0, 0.08, 0.3, 0.7, 1.3, 2.1][zone] * minutes
-        }
-        for key in keys {
-            days[key]?["zoneLoad"] = load[key]
-            if let night = asleep[key], let waking = awake[key], night.count >= 3, waking.count >= 3 {
-                let ratio = (night.reduce(0, +) / Double(night.count)) / (waking.reduce(0, +) / Double(waking.count))
-                if ratio.isFinite { days[key]?["hrDip"] = 100 * (1 - ratio) }
-            }
-        }
-    }
-
     // Prefer staged sleep over overlapping generic records from another source.
     // Count each interval once and group overnight stages by the wake-up date.
-    private func collectSleep(_ samples: [HKCategorySample], calendar: Calendar,
+    private func collectSleep(_ samples: [HKCategorySample], from: Date, now: Date,
                               add: (String, String, Double) -> Void) -> [(Date, Date, String)] {
         var windows: [(Date, Date, String)] = []
-        var lastAwakeEnd: Date?
         let stages: [(HKCategoryValueSleepAnalysis, String)] = [
             (.awake, "awakeHours"), (.asleepDeep, "deepHours"), (.asleepREM, "remHours"),
-            (.asleepCore, "coreHours"), (.asleepUnspecified, "sleepHours")
+            (.asleepCore, "coreHours"), (.asleepUnspecified, "sleepHours"), (.inBed, "bedHours")
         ]
         var events: [(Date, Int, Int)] = []
         for sample in samples where sample.endDate > sample.startDate {
@@ -479,26 +447,55 @@ final class HealthKitManager {
         }
         events.sort { $0.0 < $1.0 }
         var active = Array(repeating: 0, count: stages.count)
-        var previous = events.first?.0 ?? Date()
+        var previous = events.first?.0 ?? now
+        typealias Segment = (start: Date, end: Date, stage: Int, bed: Bool)
+        var episodes: [[Segment]] = []
         for (date, index, delta) in events {
-            if date > previous, let stage = active.firstIndex(where: { $0 > 0 }) {
-                let day = calendar.component(.hour, from: date) >= 18
-                    ? calendar.date(byAdding: .day, value: 1, to: date) ?? date : date
-                let key = dayFormatter.string(from: min(day, Date()))
-                let hours = date.timeIntervalSince(previous) / 3600
-                add(key, stages[stage].1, hours)
-                let metric = stages[stage].1
-                if metric == "awakeHours" {
-                    if lastAwakeEnd != previous { add(key, "interruptions", 1) }
-                    lastAwakeEnd = date
-                } else {
-                    windows.append((previous, date, key))
-                    if metric != "sleepHours" { add(key, "interruptions", 0) }
-                }
-                if metric != "awakeHours" && metric != "sleepHours" { add(key, "sleepHours", hours) }
+            if date > previous, previous < now, let stage = active.firstIndex(where: { $0 > 0 }) {
+                if episodes.isEmpty || previous.timeIntervalSince(episodes.last!.last!.end) > 90 * 60 { episodes.append([]) }
+                episodes[episodes.count - 1].append((previous, min(now, date), stage, active[5] > 0))
             }
             active[index] += delta
             previous = date
+        }
+        var main: [String: (Double, [Segment])] = [:]
+        for episode in episodes {
+            let asleep = episode.filter { (1...4).contains($0.stage) }
+            guard let wake = asleep.last?.end, wake >= from else { continue }
+            let key = dayFormatter.string(from: wake)
+            let duration = asleep.reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) }
+            if duration > (main[key]?.0 ?? 0) { main[key] = (duration, episode) }
+        }
+        // Keep naps out of the sleep score and out of stationary awake samples.
+        for episode in episodes {
+            let asleep = episode.filter { (1...4).contains($0.stage) }
+            guard let wake = asleep.last?.end else { continue }
+            let date = dayFormatter.string(from: wake)
+            let key = main[date]?.1.first?.start == episode.first?.start ? date : ""
+            for s in asleep {
+                if let last = windows.last, last.1 == s.start, last.2 == key {
+                    windows[windows.count - 1].1 = s.end
+                } else {
+                    windows.append((s.start, s.end, key))
+                }
+            }
+        }
+        for key in main.keys.sorted() {
+            guard let (duration, episode) = main[key] else { continue }
+            add(key, "sleepHours", duration / 3600)
+            var lastAwakeEnd: Date?
+            for s in episode {
+                let hours = s.end.timeIntervalSince(s.start) / 3600
+                if s.bed { add(key, "bedHours", hours) }
+                if s.stage == 5 { continue }
+                if s.stage != 4 { add(key, stages[s.stage].1, hours) }
+                if s.stage == 0 {
+                    if lastAwakeEnd != s.start { add(key, "interruptions", 1) }
+                    lastAwakeEnd = s.end
+                } else {
+                    if s.stage != 4 { add(key, "interruptions", 0) }
+                }
+            }
         }
         return windows
     }

@@ -180,10 +180,17 @@ struct AriseWebView: UIViewRepresentable {
                 } else {
                     UISelectionFeedbackGenerator().selectionChanged()
                 }
-            case "sync":
-                HealthKitManager.shared.requestAuthorizationAndSync()
-            case "autoHealth":
-                HealthKitManager.shared.autoSync()
+            case "sync", "autoHealth":
+                let intervals = (body["intervals"] as? [[Double]] ?? []).compactMap { pair -> DateInterval? in
+                    guard pair.count == 2, pair[1] > pair[0] else { return nil }
+                    return DateInterval(start: Date(timeIntervalSince1970: pair[0] / 1000),
+                                        end: Date(timeIntervalSince1970: pair[1] / 1000))
+                }
+                if body["type"] as? String == "sync" {
+                    HealthKitManager.shared.requestAuthorizationAndSync(exclusions: intervals)
+                } else {
+                    HealthKitManager.shared.autoSync(full: body["full"] as? Bool ?? true, exclusions: intervals)
+                }
             case "autoHealthPreference":
                 if let enabled = body["enabled"] as? Bool {
                     HealthKitManager.shared.autoEnabled = enabled
@@ -197,6 +204,10 @@ struct AriseWebView: UIViewRepresentable {
             case "state":
                 if let json = body["data"] as? String, !StateStore.save(json) {
                     message.webView?.evaluateJavaScript("window.dispatchEvent(new Event('arise:saveFailed'))")
+                } else if let scores = body["scores"] as? [String: Any],
+                          let prefixes = profile(at: Bundle.main.bundleURL)?["ApplicationIdentifierPrefix"] as? [String],
+                          let prefix = prefixes.first {
+                    ScoreSnapshot.share(scores, prefix: prefix)
                 }
             case "exportBackup":
                 if let json = body["data"] as? String, let view = message.webView {

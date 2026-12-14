@@ -10,6 +10,7 @@ on:
       - "index.html"
       - "styles.css"
       - "js/**"
+      - "tests/scoring.test.cjs"
       - "assets/**"
       - "ios/**"
       - ".github/workflows/build-ipa.yml"
@@ -28,6 +29,9 @@ jobs:
 
       - name: Xcode version
         run: xcodebuild -version
+
+      - name: Check scoring and import behavior
+        run: node --test tests/scoring.test.cjs
 
       - name: Build and verify iPhone package
         env:

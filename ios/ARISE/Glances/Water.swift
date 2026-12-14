@@ -3,6 +3,50 @@ import WidgetKit
 import AppIntents
 import Security
 
+// Separate, device-only item in the existing shared access group. Never copy raw samples or labels.
+enum ScoreSnapshot {
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "ARISE.Overview",
+         kSecAttrAccount as String: "scores-v1"]
+    }
+    private static func read() -> Data? {
+        var q = query
+        q[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
+    }
+    #if ARISE_WIDGET
+    static func today() -> Today? {
+        guard let data = read(),
+              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard payload["date"] as? String == formatter.string(from: Date()) else { return nil }
+        var today = Today()
+        today.percentages = payload["values"] as? [String: Int] ?? [:]
+        today.bands = payload["bands"] as? [String: String] ?? [:]
+        return today
+    }
+    #else
+    static func share(_ snapshot: [String: Any], prefix: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: snapshot, options: .sortedKeys),
+              data.count < 1024, data != read() else { return }
+        var q = query
+        q[kSecAttrAccessGroup as String] = prefix + ".com.arise.hunter.water"
+        let changes: [String: Any] = [kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        var status = SecItemUpdate(q as CFDictionary, changes as CFDictionary)
+        if status == errSecItemNotFound {
+            q.merge(changes) { _, new in new }
+            status = SecItemAdd(q as CFDictionary, nil)
+        }
+        if status == errSecSuccess { WidgetCenter.shared.reloadAllTimelines() }
+    }
+    #endif
+}
+
 enum Water {
     static let store = HKHealthStore()
     static let type = HKQuantityType(.dietaryWater)

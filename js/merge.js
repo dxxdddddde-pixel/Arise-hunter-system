@@ -25,7 +25,7 @@
 
   function newSectionTimes(local, remote) {
     const merged = Object.assign({}, local.sync.sections || {}, remote.sync.sections || {});
-    ["settings", "health", "claimed", "training", "body", "strength", "logs"].forEach((key) => {
+    ["settings", "health", "scoring", "claimed", "training", "body", "strength", "logs"].forEach((key) => {
       merged[key] = Math.max(sectionTime(local, key), sectionTime(remote, key));
     });
     return merged;
@@ -62,6 +62,7 @@
       notifications: s.notifications !== false,
       bonusXp: num(s.bonusXp),
       goals: s.goals,
+      scoring: s.scoring,
       dock: s.dock,
       appearance: s.appearance,
       days: s.days,
@@ -176,6 +177,8 @@
     out.workouts = clone(archiveWinner.workouts);
     out.lastSync = archiveWinner.lastSync || null;
     out.lastImport = clone(archiveWinner.lastImport);
+    out.scoring = clone(sectionTime(remote, "scoring") > sectionTime(local, "scoring") ? remote.scoring : local.scoring);
+    delete out.fitnessHistory; // Regenerate after workout and health records have both merged.
 
     const claimed = {};
     Object.keys(local.claimed || {}).forEach((key) => { if (local.claimed[key]) claimed[key] = true; });

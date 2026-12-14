@@ -1,0 +1,199 @@
+// Adapted from the supplied v1.1.0 scoring, component and calibration suites.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+global.window = global;
+require("../js/scoring.js");
+require("../js/health-model.js");
+require("../js/data.js");
+const S = FitnessScores, D = SystemData, R = S.rules;
+const score = days => S.scoreDays(days).at(-1);
+function sample(count = 43) {
+  const rows = Array.from({ length: count }, (_, i) => {
+    const d = i % 5 - 2;
+    return {
+      date: D.keyAdd("2026-01-01", i), hrv_ms: 65 + 2*d, rhr_bpm: 55 - d,
+      resp_per_min: 14, temp_delta_c: .1, spo2_pct: 98, sleep_min: 465 + 5*d,
+      bed_min: 510, deep_min: 65, rem_min: 95, quiet_hr_bpm: 66 + d,
+      quiet_hrv_ms: 50 - d, awake_hours: 10, workouts: i % 3 === 1 ? [] :
+        [{ kind: "cardio", minutes: 45, rpe: 6, zones_min: [5, 20, 10, 5, 0] }]
+    };
+  });
+  Object.assign(rows.at(-1), { hrv_ms: 52, rhr_bpm: 60, sleep_min: 390, bed_min: 445,
+    quiet_hr_bpm: 72, quiet_hrv_ms: 44 });
+  return rows;
+}
+
+test("age and sex adjust deep sleep targets", () => {
+  const row = { date: "2026-01-01", sleep_min: 480, deep_min: 48 };
+  assert.equal(score([row]).sleep.deep_target_min, 60);
+  for (const [age_years, biological_sex, target] of [[30,"female",67.2], [50,"male",52.8],
+    [70,"female",48], [80,"male",43.2], [29,"female",60]]) {
+    assert.equal(score([{...row, age_years, biological_sex}]).sleep.deep_target_min, target);
+  }
+});
+test("prior-only history, independent of input order", () => {
+  const days = sample(), results = S.scoreDays([...days].reverse()), last = results.at(-1);
+  assert.deepEqual(results.slice(0,-1), S.scoreDays(days.slice(0,-1)));
+  assert.equal(results[6].recovery.score, null);
+  assert.notEqual(results[7].recovery.score, null);
+  assert.equal(last.recovery.score, 54.507);
+  assert.equal(last.baselines.hrv_ms.days, 28);
+  days.at(-1).hrv_ms = 90;
+  const better = score(days);
+  assert.equal(last.baselines.hrv_ms.median, better.baselines.hrv_ms.median);
+  assert.ok(better.recovery.score > last.recovery.score);
+});
+test("rest differs from unknown", () => {
+  const days = sample();
+  days.at(-1).workouts = [];
+  const rest = score(days);
+  assert.equal(rest.training.strain, 0);
+  assert.notEqual(rest.training.ratios.cardio, null);
+  assert.equal(rest.training.ratios.strength, null);
+  delete days.at(-1).workouts;
+  const missing = score(days);
+  assert.equal(missing.training.strain, null);
+  assert.equal(missing.training.ratios, null);
+  assert.equal(missing.energy, null);
+  assert.deepEqual(rest.recovery, missing.recovery);
+});
+test("session load, TRIMP and complete windows", () => {
+  const days = sample().map(r => ({...r, workouts: sample(1)[0].workouts}));
+  const t = score(days).training;
+  assert.equal(t.session_load.total, 270);
+  assert.equal(t.session_load.edwards_trimp, 95);
+  assert.equal(t.ratios.total, 1);
+  assert.equal(t.strain, 50);
+  days.splice(-3,1);
+  assert.equal(score(days).training.windows[7].daily_mean, null);
+});
+test("sleep debt, recency and missing nights", () => {
+  const days = sample().slice(0,8).map(d => ({...d, sleep_min: 440}));
+  assert.equal(score(days).sleep.bank_min, -280);
+  assert.equal(score(days).sleep.target_min, 550);
+  assert.equal(score(days.slice(1)).sleep.bank_min, null);
+  days[0].sleep_min = 380;
+  const early = score(days).sleep.bank_min;
+  days[0].sleep_min = 440;
+  days.at(-2).sleep_min = 380;
+  assert.ok(score(days).sleep.bank_min < early);
+  assert.equal(score(days).sleep.target_min, 570);
+});
+test("stress, energy and sparse vital history", () => {
+  const days = sample(), before = score(days);
+  Object.assign(days.at(-1), {quiet_hr_bpm:64, quiet_hrv_ms:58});
+  const after = score(days);
+  assert.ok(before.stress.score > after.stress.score && before.energy < after.energy);
+  assert.deepEqual(before.recovery, after.recovery);
+  delete days.at(-1).quiet_hrv_ms;
+  assert.equal(score(days).stress.score, null);
+  const sparse = score(days.map(({date}) => ({date, rhr_bpm:55})));
+  assert.equal(sparse.recovery.weight_coverage, .25);
+  assert.equal(sparse.recovery.score, 70);
+});
+test("invalid data fails validation", () => {
+  const row = {date:"2026-01-01"};
+  for (const bad of [{hrv_ms:NaN}, {sleep_min:400,bed_min:390}, {rhr_bpm:true},
+    {sleep_min:60,deep_min:40,rem_min:30}, {workouts:null}, {date:"2026-02-29"},
+    {workouts:[{kind:"cardio",minutes:20,rpe:7,zones_min:[0,0,0,20,1]}]}]) {
+    assert.throws(() => score([{...row,...bad}]));
+  }
+  assert.throws(() => score([row, row]));
+});
+test("strength boundary preserves the unknown table", () => {
+  assert.throws(() => R.estimated1RM(60,12,7));
+  assert.equal(R.estimated1RM(60,13,7),86);
+  assert.equal(R.estimated1RM(60,12,6.5),84);
+  assert.equal(R.volume([[60,10],[50,8]]),1000);
+});
+test("journal gating", () => {
+  const five = Array(5).fill(1), values = five.concat(Array(5).fill(.9));
+  assert.ok(R.journalUnlocked(values,true));
+  assert.ok(!R.journalUnlocked(values));
+  assert.ok(!R.journalUnlocked(five.concat(Array(5).fill(0),Array(81).fill(null))));
+});
+test("heart rules and post-workout bounds", () => {
+  assert.equal(R.rmssdMs([900,930,890]), Math.sqrt(1250));
+  assert.equal(R.heartRateDipPct(80,60),25);
+  assert.equal(R.heartRateRecovery(4,160,130,120),30);
+  assert.equal(R.heartRateRecovery(3,150,130,120),null);
+  assert.equal(R.heartRateRecovery(5,180,130,121),null);
+});
+test("sleep efficiency and exact bands", () => {
+  assert.equal(R.sleepEfficiencyPct(420,480),87.5);
+  assert.deepEqual([69,70,85,86].map(R.sleepBand),["poor","normal","normal","excellent"]);
+});
+test("calibration cannot see current or held-out labels", () => {
+  const days = sample(180);
+  const refs = Object.fromEntries(S.scoreDays(days).map(r => [r.date,{sleep:r.sleep.score-8,strain:r.training.strain}]));
+  const {sleep,strain} = S.calibrate(days, refs).scores;
+  assert.equal(sleep.paired_prior_days,179);
+  assert.equal(sleep.method,"calibrated");
+  assert.ok(sleep.test.candidate.mae < 1e-8);
+  assert.equal(strain.method,"base");
+  for (const d of days.slice(-36)) refs[d.date].sleep = 10;
+  const changed = S.calibrate(days.reverse(),refs).scores.sleep;
+  assert.equal(changed.estimate,sleep.estimate);
+  assert.ok(changed.test.candidate.mae > 40);
+});
+test("optional steps and sparse labels", () => {
+  const days = sample(100), refs = {};
+  days.forEach((r,i) => {
+    r.nonworkout_steps = i%2 ? 9000 : 300;
+    r.workouts = [];
+    refs[r.date] = {strain:i%2 ? 25 : 4};
+  });
+  const {sleep,strain} = S.calibrate(days,refs).scores;
+  assert.ok(strain.test.candidate.mae < 4);
+  assert.equal(sleep.more_pairs_needed,60);
+  assert.equal(sleep.base,sleep.estimate);
+});
+test("CSV validation retains zero and skips blank cells", () => {
+  assert.deepEqual(S.readScores("date,strain,energy\n2026-01-01,105,\n"),{"2026-01-01":{strain:105}});
+  for (const rows of ["2026-01-01,NaN","2026-01-01,101","2026-01-01,8\n2026-01-01,9"])
+    assert.throws(() => S.readScores("date,sleep\n"+rows));
+});
+
+test("live import never substitutes SDNN or invents sleep, effort or rest", () => {
+  const date = "2026-06-01", start = date+"T10:00:00";
+  const state = D.applyImport(D.defaultState(), D.buildLiveResult({
+    days: {[date]:{hrv:74,sleepHours:null,steps:5600}},
+    workouts: [{id:"hk",start,duration:30,rawName:"Running",peak:170,after:138,secondsAfter:120,
+      pulseSeconds:{100:300,165:1500}}]
+  }));
+  assert.deepEqual(HealthModel.update(state).inputs[date], {date});
+  state.scoring.maxHR = 200;
+  state.training = {sessions:[{id:"local", date, startedAt:Date.parse(start), endedAt:Date.parse(start)+1800000,
+    kind:"cardio", rpe:7}]};
+  const model = HealthModel.update(state);
+  assert.equal(model.groups.get(date)[0].hrr,32);
+  assert.equal(model.history.results[date].training.session_load.total,210);
+  assert.equal(model.history.results[date].training.session_load.edwards_trimp,105);
+  const next = D.applyImport(state,D.buildLiveResult({windowStart:"2026-06-02", days:{"2026-06-02":{rhr:57}}}));
+  assert.equal(D.strainForDay(next, "2026-06-02"),null);
+  assert.deepEqual(next.fitnessHistory.results[date],model.history.results[date]);
+  next.scoring.rest = {"2026-06-02":true};
+  assert.equal(D.strainForDay(next, "2026-06-02"),0);
+});
+
+// Optional side-by-side run against the original files; never bundle the fixtures in ARISE.
+if (process.env.ARISE_REFERENCE) test("all supplied days and calibration diagnostics match Python", () => {
+  const cwd = process.env.ARISE_REFERENCE;
+  const raw = fs.readFileSync(path.join(cwd,"demo_daily.json"),"utf8").replace(/^\uFEFF/, "");
+  const {days, sleep_goal_min:goal} = JSON.parse(raw);
+  const python = (args, input) => JSON.parse(execFileSync("python", ["-B",...args], {cwd,input,maxBuffer:4e6}));
+  const results = S.scoreDays(days,goal);
+  assert.equal(results.length,180);
+  assert.deepEqual(results,python(["scoring.py"],raw));
+  const refs = Object.fromEntries(results.map((r,i) => [r.date,Object.fromEntries(S.TARGETS.map(k =>
+    [k,Math.max(0,Math.min(100,(S.value(r,k) ?? 0)*.8 + i%9))]))]));
+  const expected = python(["-c",`import json,sys,datetime,calibrate
+d,r,g=json.load(sys.stdin)
+print(json.dumps(calibrate.calibrate(d,{datetime.date.fromisoformat(k):v for k,v in r.items()},g)))`],
+    JSON.stringify([days,refs,goal]));
+  const rounded = x => JSON.parse(JSON.stringify(x, (_,v) => typeof v === "number" ? +v.toFixed(8) : v));
+  assert.deepEqual(rounded(S.calibrate(days,refs,goal)),rounded(expected));
+});

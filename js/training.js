@@ -1159,7 +1159,12 @@
       const state = ctx.getState();
       const current = ensure(state);
       if (current.activeSession?.id !== session.id) return;
-      if (save) current.sessions.unshift(stamp(state, { ...session, endedAt }));
+      if (save) {
+        const effort = $("#sessionRPE");
+        if (!effort.reportValidity()) return true;
+        const rpe = effort.value === "" ? undefined : effort.valueAsNumber;
+        current.sessions.unshift(stamp(state, { ...session, endedAt, rpe, kind: $("#sessionKind").value }));
+      }
       else tombstone(state, "trainingSessions", session.id);
       current.activeSession = null;
       if (!ctx.commit("training")) return true;
@@ -1173,7 +1178,10 @@
     };
     UI.openModal({
       title: "Finish workout?",
-      body: `<p><strong>${elapsed}</strong> · ${setCount(count)} logged. Save this workout to History?</p>`,
+      body: `<p><strong>${elapsed}</strong> · ${setCount(count)} logged. Save this workout to History?</p>
+        ${field("Session type", `<select id="sessionKind" data-initial-focus><option value="strength">Strength</option><option value="cardio">Cardio</option><option value="other">Other</option></select>`)}
+        ${field("Perceived effort · 0–10", `<input id="sessionRPE" type="number" inputmode="decimal" min="0" max="10" step="any" placeholder="Optional · 10 is maximal">`)}
+        <p>Training load needs an effort rating. You can add it later under Strain.</p>`,
       actions: [
         { label: "Keep training" },
         ...(!count ? [{ label: "Discard timer", kind: "danger", onClick: () => finish(false) }] : []),

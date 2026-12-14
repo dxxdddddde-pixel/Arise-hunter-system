@@ -25,7 +25,7 @@ enum Glance: String {
     }
     var detail: String {
         switch self {
-        case .overview: return "Today's strain, recovery and sleep scores. High loads can exceed 100% strain."
+        case .overview: return "Today’s personalized strain, recovery and sleep estimates."
         case .hydration: return "Log water directly to Apple Health and track your daily target."
         case .activity: return "Active energy, steps and exercise minutes."
         case .macros: return "Grams and estimated calorie split from protein, carbs and fat."
@@ -42,15 +42,19 @@ struct DailyProvider: TimelineProvider {
             return day
         }
         guard HKHealthStore.isHealthDataAvailable() else { return Today() }
+        // The phone also knows about manually rated workouts, custom goals and reference labels.
+        if let shared = ScoreSnapshot.today() { return shared }
         let snapshot: [String: Any] = await withCheckedContinuation { continuation in
             HealthKitManager.shared.snapshot { data, _ in continuation.resume(returning: data) }
         }
         // Use the same local scoring engine as the phone. Only show today's results.
-        guard let url = Bundle.main.url(forResource: "data", withExtension: "js"),
-              let source = try? String(contentsOf: url, encoding: .utf8),
-              let context = JSContext() else { return Today() }
+        guard let context = JSContext() else { return Today() }
         context.evaluateScript("var window = {};")
-        context.evaluateScript(source)
+        for name in ["scoring", "health-model", "data"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
+                  let source = try? String(contentsOf: url, encoding: .utf8) else { return Today() }
+            context.evaluateScript(source)
+        }
         let calculate = context.evaluateScript("""
             (function(snapshot) {
               const d = window.SystemData, key = d.todayKey();
@@ -62,7 +66,7 @@ struct DailyProvider: TimelineProvider {
               const result = {};
               for (const name of ["Strain", "Recovery", "Sleep"]) {
                 const id = name.toLowerCase(), value = d[id + "ForDay"](state, key);
-                result[name] = { value, band: d.scoreBand(id, value) };
+                result[name] = { value: value == null ? null : Math.round(value), band: d.scoreBand(id, value) };
               }
               return result;
             })
@@ -82,8 +86,7 @@ struct DailyProvider: TimelineProvider {
     func placeholder(in context: Context) -> Today {
         Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450,
                        .protein: 82, .carbs: 138, .fat: 52],
-              percentages: ["Strain": 64, "Recovery": 86, "Sleep": 78],
-              bands: ["Strain": "High", "Recovery": "Prime", "Sleep": "Restful"], waterTarget: 2500)
+              waterTarget: 2500)
     }
     func getSnapshot(in context: Context, completion: @escaping (Today) -> Void) {
         if context.isPreview { completion(placeholder(in: context)); return }

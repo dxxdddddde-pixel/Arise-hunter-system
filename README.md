@@ -16,9 +16,11 @@ XP, quests and unlockable shadows. Training Grounds and Body Log work offline.
    Sync again after workouts appear in the iPhone Health app. If the signing tool drops
    HealthKit, use the [Xcode build](#native-iphone-build) with a HealthKit-enabled team.
 
-The native app reads up to 40 days. After your first Apple Health import, **Data Link → Auto Sync**
-refreshes the dashboard on launch, on return (at most once per minute), and every 15 minutes while
-open. It does not run while the app is suspended. Automatic refresh skips empty or incomplete
+The native app reads up to 268 days (180 days plus baseline history). After your first Apple Health
+import, **Data Link → Auto Sync** refreshes on launch, on return, after HealthKit changes and every
+15 minutes while open, at most once per minute. The first refresh each day reads the full window;
+later refreshes update seven days and preserve earlier dates. Manual Sync refreshes the full window.
+It does not run while the app is suspended. Automatic refresh skips empty or incomplete
 archives. Use manual Sync to review replacements. Re-sign with the same app identifier to preserve
 local data. Deleting the app removes its local archive.
 
@@ -197,8 +199,9 @@ confirmation. Existing training logs, body records, strength entries and quest c
 
 ## What the scores mean
 
-Tap a **Strain**, **Recovery** or **Sleep** ring in Hunter Status, then select a day to see
-its readings. The seven-day average skips missing scores. **Daily quests** shows XP ready
+Tap any score ring or **Daily balance** metric in Hunter Status. Switch between 7, 28 and
+180 days and select a date for readings and contributors. Averages skip missing scores.
+**Daily quests** shows XP ready
 to claim. On iPhone, switching dock tabs remembers your place; tap the active tab to go
 back to the top. Swipe down from the More sheet's header to dismiss it.
 
@@ -206,16 +209,47 @@ Scores are heuristics meant for motivation and trend-spotting, not medical diagn
 
 | Score | Range | Inputs |
 | --- | --- | --- |
-| **Recovery** | 1–100% | Sleep plus HRV, resting heart rate, respiratory rate, wrist temperature and oxygen saturation vs. up to 28 preceding recorded days |
-| **Strain** | 0% and up | Logarithmic load from five-minute heart rate buckets, motion and workout estimates; may exceed 100% |
-| **Sleep** | 0–100% | Sleep duration vs. eight hours, deep and REM time, efficiency, interruptions and heart rate dip |
+| **Recovery** | 0–100 | Nightly RMSSD 35%, resting HR 25%, sleep 25%, respiration, wrist temperature deviation and blood oxygen 5% each. Needs calibrated RMSSD or resting HR. |
+| **Strain** | 0–100 base | Session minutes × effort by category. 50 × log₂(1 + load/reference), capped at 100. Reference is 300 AU until five active days, then the median active load over the prior 42 days. |
+| **Sleep** | 0–100 | Duration 60%, efficiency 20%, deep and REM sleep 10% each. Sleep Bank uses seven prior nights with 0.8 daily decay. Sleep Needed adds ¼ of debt, up to 90 min, to the goal (default 480 min). |
+| **Stress** | 0–100 | Both calibrated stationary awake HR and RMSSD are required. Physiological estimate, not mood. |
+| **Energy Bank** | 0–100 | Recovery minus hours awake × (1.5 + 0.025 × stress) minus 20% of strain. Requires all four readings. |
 
-These are ARISE's own weights and estimates based on public descriptions of
-[strain](https://www.bevel.health/blog/what-is-strain-score),
-[recovery](https://www.bevel.health/blog/what-is-recovery-score) and
-[sleep](https://www.bevel.health/blog/what-is-sleep-score). They do not reproduce
-Bevel's private formulas. Missing measurements reduce the evidence available;
-sync again after updating to collect the new inputs.
+These are independent v1.1.0 estimates. The coefficients need real-world validation. Missing
+contributors are excluded and remaining weights renormalized; coverage is not confidence. Each
+vital needs seven observations within the previous 28 calendar days. The baseline uses the
+median and scaled median absolute deviation, with a log transform for RMSSD. Wrist temperature
+is first expressed relative to a prior 28-day median. Results, model inputs, version and goal
+are stored with the archive and recomputed after imports, edits and restores.
+
+**On iPhone after updating:** choose **Sync Apple Health** once to review the new permissions.
+Allow heartbeat series, sleep, heart rate, resting HR, workout and effort reads where available.
+The main sleep period belongs to its wake date. Clean contiguous beat differences are computed
+within each series and summarized by median RMSSD, separately for sleep and for sedentary,
+non-workout periods with a same-source HR sample within two minutes. SDNN is shown separately.
+Historical energy uses the last observed awake non-exercise pulse after waking; today's snapshot
+uses sync time. Missing readings stay unavailable.
+
+**Training:** rate a session at Finish or tap **Strain → workout**. Recorded HealthKit workout
+effort is read on iOS 18+. Overlapping recordings count once. Confirm rest explicitly under
+Strain or review the last six weeks under **Calibration**. Unknown days prevent complete 7/42-day
+means and ratios. Enter measured maximum HR to enable zones (50/60/70/80/90% thresholds) and
+heart rate recovery (zone 4–5 peak minus last pulse within 120 seconds). Separate Edwards TRIMP
+requires five zone totals for every workout; sampled zones skip gaps over 60 seconds and need at
+least 90% time coverage. These ratios describe workload, not injury risk.
+
+**Optional reference calibration:** under **Calibration**, choose your own CSV with a `date`
+column (local YYYY-MM-DD) and any of `recovery,sleep,strain,stress,energy`. Use whole score
+units, consistent snapshot times and blank cells for unknowns. Save and reopen to inspect the
+report. Per score, at least 60 earlier pairs are split chronologically ~60/20/20. Ridge fitting
+uses training data only. The latest score changes only if validation MAE improves by more than
+0.5 points; held-out test errors are reported separately. Earlier history stays on the base
+model. No external service is needed. Optional backups include the imported labels.
+
+**Verification:** run `node --test tests/scoring.test.cjs`. With Python 3.11+ installed,
+set `ARISE_REFERENCE` to the folder containing the supplied Python files and `demo_daily.json`
+before running the command for the complete 180-day comparison and calibration checks. Test
+fixtures are not packaged in the iPhone app.
 
 The **Vitals** panel shows HRV, resting HR, sleep, active energy, steps, exercise, respiratory rate and
 VO₂ max for the selected day. A 35-day movement heatmap and plain-language insights sit below.
@@ -339,7 +373,7 @@ are included in JSON backups.
 2. Select your iPhone (iOS 16 or newer), build and run. The build bundles local dashboard assets
    with `ios/bundle_web.py`. Google sign-in, Firebase and Cloud Link are excluded from this build.
 3. Tap **Sync** or **Link → Connect Apple Health**. Allow the categories you want to share.
-   Each sync reads up to 40 days of activity, sleep, workouts and available vitals. Confirm
+   Full sync reads up to 268 days of activity, sleep, workouts and available vitals. Confirm
    replacement when an archive already exists. A failed or empty read keeps the previous archive.
 4. After a workout appears in the iPhone Health app, return to ARISE or tap **Sync**.
    The iPhone archive is separate
@@ -382,7 +416,7 @@ The following storage and Cloud Link options apply to the browser version only.
 | --- | --- |
 | OAuth never returns from `file://` | Use GitHub Pages or `http://localhost:8080` |
 | `origin_mismatch` / `invalid_client` | Register the site origin as an Authorized JavaScript origin |
-| Apple Health shows no records | Verify read access in Health and check the last 40 days for samples. |
+| Apple Health shows no records | Verify read access in Health, check for recent samples and run a manual Sync. |
 | Missing HealthKit entitlement | Use a provisioning profile with HealthKit enabled and sign again. |
 | "Save failed — storage is full" | Use **Export Backup**, then **Purge Data**, then sync a smaller source window |
 | Archive disappears after closing the tab | Some browsers do not persist `file://` storage; use GitHub Pages or `localhost` |
@@ -402,7 +436,10 @@ styles.css          theme, layout, responsive rules, animations
 manifest.webmanifest PWA metadata for Add to Home Screen
 sw.js               offline app-shell cache (GitHub Pages / HTTPS)
 firebase-config.js  Firebase config and public Google OAuth client IDs
-js/data.js          storage, scoring, XP/levels, quests, demo generator
+js/scoring.js       shared v1.1.0 formulas, component rules and optional calibration
+js/health-model.js  measurements, session matching and historical recomputation
+js/score-details.js contributor dialogs, trends, effort and calibration settings
+js/data.js          storage, archive import, XP/levels, quests, demo generator
 js/ui.js            renderers and view components
 js/training.js      weekly plan builder, set ledger, 1RM, overload, charts, PRs
 js/body.js          biometric checkpoints, calculated steps, monthly strength peaks, notification toggle

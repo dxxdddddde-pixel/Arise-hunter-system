@@ -11,6 +11,9 @@
 		B1000000000000000000000B = {isa = PBXBuildFile; fileRef = B2000000000000000000000C; };
 		B10000000000000000000008 = {isa = PBXBuildFile; fileRef = A10000000000000000000012; };
 		B10000000000000000000009 = {isa = PBXBuildFile; fileRef = B2000000000000000000000B; };
+		B1000000000000000000000C = {isa = PBXBuildFile; fileRef = B2000000000000000000000D; };
+		B1000000000000000000000D = {isa = PBXBuildFile; fileRef = B2000000000000000000000E; };
+		B1000000000000000000000E = {isa = PBXBuildFile; fileRef = B2000000000000000000000F; };
 		B10000000000000000000001 = {isa = PBXBuildFile; fileRef = B20000000000000000000001; };
 		B10000000000000000000002 = {isa = PBXBuildFile; fileRef = B20000000000000000000002; };
 		B10000000000000000000004 = {isa = PBXBuildFile; fileRef = B20000000000000000000003; };
@@ -25,6 +28,9 @@
 /* Begin PBXFileReference section */
 		B2000000000000000000000C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Water.swift; sourceTree = "<group>"; };
 		B2000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = text; name = data.js; path = "../../js/data.js"; sourceTree = SOURCE_ROOT; };
+		B2000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = text; name = scoring.js; path = "../../js/scoring.js"; sourceTree = SOURCE_ROOT; };
+		B2000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = text; name = "health-model.js"; path = "../../js/health-model.js"; sourceTree = SOURCE_ROOT; };
+		B2000000000000000000000F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessReadings.swift; sourceTree = "<group>"; };
 		B20000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Today.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets.swift; sourceTree = "<group>"; };
 		B20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "night-gate.png"; sourceTree = "<group>"; };
@@ -57,7 +63,7 @@
 			isa = PBXGroup;
 			path = Glances;
 			sourceTree = "<group>";
-			children = (B2000000000000000000000C, B2000000000000000000000B, B20000000000000000000001, B20000000000000000000002, B20000000000000000000003,
+			children = (B2000000000000000000000D, B2000000000000000000000E, B2000000000000000000000C, B2000000000000000000000B, B20000000000000000000001, B20000000000000000000002, B20000000000000000000003,
 				B20000000000000000000007,
 				B20000000000000000000009, B2000000000000000000000A, );
 		};
@@ -85,6 +91,7 @@
 				A10000000000000000000010 /* ARISEApp.swift */,
 				A10000000000000000000011 /* ContentView.swift */,
 				A10000000000000000000012 /* HealthKitManager.swift */,
+				B2000000000000000000000F /* FitnessReadings.swift */,
 				A10000000000000000000013 /* StateStore.swift */,
 				A10000000000000000000094 /* DriveBackup.swift */,
 				A10000000000000000000015 /* ARISE.entitlements */,
@@ -181,7 +188,7 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		B80000000000000000000004 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000009, B10000000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
+		B80000000000000000000004 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B1000000000000000000000C, B1000000000000000000000D, B10000000000000000000009, B10000000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000009 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -217,6 +224,7 @@
 				A10000000000000000000020 /* ARISEApp.swift in Sources */,
 				A10000000000000000000021 /* ContentView.swift in Sources */,
 				A10000000000000000000022 /* HealthKitManager.swift in Sources */,
+				B1000000000000000000000E /* FitnessReadings.swift in Sources */,
 				A10000000000000000000023 /* StateStore.swift in Sources */,
 				A10000000000000000000024 /* DriveBackup.swift in Sources */,
 				B1000000000000000000000B /* Water.swift in Sources */,
