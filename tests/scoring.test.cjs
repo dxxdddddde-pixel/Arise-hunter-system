@@ -39,7 +39,7 @@ test("prior-only history, independent of input order", () => {
   assert.deepEqual(results.slice(0,-1), S.scoreDays(days.slice(0,-1)));
   assert.equal(results[6].recovery.score, null);
   assert.notEqual(results[7].recovery.score, null);
-  assert.equal(last.recovery.score, 54.507);
+  assert.equal(last.recovery.score, 48.136);
   assert.equal(last.baselines.hrv_ms.days, 28);
   days.at(-1).hrv_ms = 90;
   const better = score(days);
@@ -91,7 +91,7 @@ test("stress, energy and sparse vital history", () => {
   delete days.at(-1).quiet_hrv_ms;
   assert.equal(score(days).stress.score, null);
   const sparse = score(days.map(({date}) => ({date, rhr_bpm:55})));
-  assert.equal(sparse.recovery.weight_coverage, .25);
+  assert.equal(sparse.recovery.weight_coverage, .3);
   assert.equal(sparse.recovery.score, 70);
 });
 test("invalid data fails validation", () => {

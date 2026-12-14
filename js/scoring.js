@@ -6,6 +6,7 @@
     hrv_ms: [1, 1000, .10], rhr_bpm: [20, 240, 3], resp_per_min: [3, 80, 1],
     spo2_pct: [1, 100, 1], temp_delta_c: [-10, 10, .3],
     quiet_hr_bpm: [20, 240, 4], quiet_hrv_ms: [1, 1000, .12],
+    passive_load: [0, 5000, null],
     sleep_min: [0, 1440], bed_min: [1, 1440], deep_min: [0, 1440],
     rem_min: [0, 1440], awake_hours: [0, 24]
   };
@@ -13,7 +14,7 @@
     awakenings: [0, 500], nonworkout_steps: [0, 200000], quiet_minutes: [0, 1440] };
   const WEIGHTS = {
     sleep: { duration: .60, efficiency: .20, deep_min: .10, rem_min: .10 },
-    recovery: { hrv_ms: .35, rhr_bpm: .25, sleep: .25, resp_per_min: .05, temp_delta_c: .05, spo2_pct: .05 },
+    recovery: { hrv_ms: .45, rhr_bpm: .30, sleep: .15, resp_per_min: .05, temp_delta_c: .025, spo2_pct: .025 },
     stress: { quiet_hr_bpm: .5, quiet_hrv_ms: .5 }
   };
   const TARGETS = ["recovery", "sleep", "strain", "stress", "energy"];
@@ -89,9 +90,9 @@
     }
   };
 
-  function workouts(items) {
+  function workouts(items, passive = 0) {
     check(Array.isArray(items), "Omit workouts if unknown");
-    const loads = { cardio: 0, strength: 0, other: 0 };
+    const loads = { cardio: 0, strength: 0, other: 0, passive: Number(passive) || 0 };
     let trimp = 0, minutes = 0, complete = true;
     for (const w of items) {
       check(record(w) && Object.keys(w).every(k => ["kind", "minutes", "rpe", "zones_min"].includes(k)) &&
@@ -126,7 +127,7 @@
       check((row.deep_min ?? 0) + (row.rem_min ?? 0) <= row.sleep_min &&
         row.sleep_min <= (row.bed_min ?? 1440), "Require deep + REM <= sleep <= time in bed");
     }
-    return { day, row, load: own(row, "workouts") ? workouts(row.workouts) : null };
+    return { day, row, load: own(row, "workouts") ? workouts(row.workouts, row.passive_load) : null };
   }
   function baseline(k, row, prior) {
     const transform = k.includes("hrv") ? Math.log : Number;
@@ -167,7 +168,7 @@
     for (const size of [7, 42]) {
       const records = [load, ...prior.filter(p => p.age < size).map(p => p.load)].filter(Boolean);
       const daily = records.length === size ? {} : null;
-      if (daily) for (const k of ["total", ...kinds]) daily[k] = mean(records.map(r => r[k]));
+      if (daily) for (const k of ["total", ...kinds, "passive"]) daily[k] = mean(records.map(r => r[k]));
       windows[size] = { days: records.length, daily_mean: daily };
     }
     const chronic = windows[42].daily_mean, ratios = chronic ? {} : null;
