@@ -2,91 +2,174 @@
 """Generate professional ARISE app icons using PIL."""
 from PIL import Image, ImageDraw, ImageFilter
 import os
+import math
 
 def create_icon(size):
     img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     
-    # Rounded rectangle background (iOS icon mask)
-    corner_radius = size * 0.215
-    # Dark gradient background
+    # iOS rounded rectangle mask
+    corner_radius = size * 0.2175
+    
+    # Create base with gradient background
+    base = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    base_draw = ImageDraw.Draw(base)
+    
+    # Deep midnight gradient
     for y in range(size):
         ratio = y / size
-        r = int(6 + ratio * 10)
-        g = int(20 + ratio * 16)
-        b = int(36 + ratio * 14)
-        draw.line([(0, y), (size, y)], fill=(r, g, b, 255))
+        # #0a1628 -> #06101f -> #020812
+        r = int(10 * (1 - ratio) + 6 * ratio * 0.5 + 2 * ratio)
+        g = int(22 * (1 - ratio) + 16 * ratio * 0.5 + 8 * ratio)
+        b = int(40 * (1 - ratio) + 31 * ratio * 0.5 + 18 * ratio)
+        base_draw.line([(0, y), (size, y)], fill=(r, g, b, 255))
     
     # Apply rounded corners mask
     mask = Image.new('L', (size, size), 0)
     mask_draw = ImageDraw.Draw(mask)
     mask_draw.rounded_rectangle([0, 0, size, size], radius=corner_radius, fill=255)
-    img.putalpha(mask)
+    base.putalpha(mask)
     
-    # Re-draw on masked image
-    draw = ImageDraw.Draw(img)
-    
-    # Subtle radial highlight
+    # Subtle radial highlight on background
     highlight = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     h_draw = ImageDraw.Draw(highlight)
-    h_draw.ellipse([size*0.1, size*0.05, size*0.9, size*0.55], fill=(10, 42, 74, 80))
-    highlight = highlight.filter(ImageFilter.GaussianBlur(radius=size*0.08))
-    img = Image.alpha_composite(img, highlight)
-    draw = ImageDraw.Draw(img)
+    h_draw.ellipse([size*0.1, size*0.0, size*0.9, size*0.45], fill=(10, 30, 60, 60))
+    highlight = highlight.filter(ImageFilter.GaussianBlur(radius=size*0.12))
+    base = Image.alpha_composite(base, highlight)
     
-    # Center coordinates
-    cx, cy = size // 2, size // 2
-    diamond_size = size * 0.26
+    # Subtle top rim light
+    rim = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    r_draw = ImageDraw.Draw(rim)
+    for i in range(int(size*0.15)):
+        alpha = int(30 * (1 - i / (size*0.15)))
+        r_draw.line([(0, i), (size, i)], fill=(255, 255, 255, alpha))
+    base = Image.alpha_composite(base, rim)
     
-    # Outer glow layers
-    for i, (alpha, scale) in enumerate([(30, 1.15), (50, 1.08), (70, 1.02)]):
-        glow_size = diamond_size * scale
-        points = [
-            (cx, cy - glow_size),
-            (cx + glow_size, cy),
-            (cx, cy + glow_size),
-            (cx - glow_size, cy)
-        ]
-        draw.polygon(points, fill=(79, 239, 255, alpha))
+    draw = ImageDraw.Draw(base)
+    cx, cy = size // 2, int(size * 0.52)
+    diamond = size * 0.27
     
-    # Main diamond with gradient simulation
-    main_points = [
-        (cx, cy - diamond_size),
-        (cx + diamond_size, cy),
-        (cx, cy + diamond_size),
-        (cx - diamond_size, cy)
+    # Ambient glow behind gem (on base)
+    glow_layer = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    g_draw = ImageDraw.Draw(glow_layer)
+    g_draw.ellipse([cx - size*0.42, cy - size*0.38, cx + size*0.42, cy + size*0.28], 
+                   fill=(0, 255, 247, 25))
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=size*0.15))
+    base = Image.alpha_composite(base, glow_layer)
+    draw = ImageDraw.Draw(base)
+    
+    # Outer diamond ring
+    ring_size = diamond * 1.1
+    ring_points = [
+        (cx, cy - ring_size),
+        (cx + ring_size, cy),
+        (cx, cy + ring_size),
+        (cx - ring_size, cy)
     ]
-    draw.polygon(main_points, fill=(0, 180, 216, 255))
+    draw.polygon(ring_points, fill=None, outline=(0, 229, 216, 90), width=max(1, size//340))
     
-    # Inner cut (creates gem facet look)
-    inner_size = diamond_size * 0.55
-    inner_points = [
-        (cx, cy - inner_size),
-        (cx + inner_size, cy),
-        (cx, cy + inner_size),
-        (cx - inner_size, cy)
+    # Main gem - bottom facet (shadow gradient simulation)
+    bottom_points = [
+        (cx, cy),
+        (cx + diamond, cy),
+        (cx, cy + diamond),
+        (cx - diamond, cy)
     ]
-    draw.polygon(inner_points, fill=(6, 20, 34, 255))
+    draw.polygon(bottom_points, fill=(0, 61, 58, 200))
     
-    # Center spark
-    spark_radius = size * 0.032
-    draw.ellipse([cx - spark_radius, cy - spark_radius, cx + spark_radius, cy + spark_radius], fill=(255, 255, 255, 230))
-    spark_inner = size * 0.018
-    draw.ellipse([cx - spark_inner, cy - spark_inner, cx + spark_inner, cy + spark_inner], fill=(0, 180, 216, 255))
+    # Main gem - top facet (main color)
+    top_points = [
+        (cx, cy - diamond),
+        (cx + diamond, cy),
+        (cx, cy),
+        (cx - diamond, cy)
+    ]
+    draw.polygon(top_points, fill=(0, 201, 184, 255))
     
-    # Subtle scan lines at bottom
-    line_y_start = int(size * 0.68)
-    for i in range(3):
-        y = line_y_start + i * int(size * 0.04)
-        draw.line([(int(size*0.1), y), (int(size*0.9), y)], fill=(79, 239, 255, 25), width=max(1, size//512))
+    # Top highlight facet
+    highlight_points = [
+        (cx, cy - diamond),
+        (cx + int(diamond*0.7), cy),
+        (cx, cy - int(diamond*0.25)),
+        (cx - int(diamond*0.7), cy)
+    ]
+    draw.polygon(highlight_points, fill=(125, 249, 255, 180))
     
-    return img
+    # Left facet highlight
+    left_points = [
+        (cx - diamond, cy),
+        (cx - int(diamond*0.23), cy),
+        (cx, cy - int(diamond*0.62)),
+        (cx, cy + int(diamond*0.31))
+    ]
+    draw.polygon(left_points, fill=(255, 255, 255, 50))
+    
+    # Right facet shadow
+    right_points = [
+        (cx + diamond, cy),
+        (cx + int(diamond*0.23), cy),
+        (cx, cy + int(diamond*0.31)),
+        (cx, cy - int(diamond*0.62))
+    ]
+    draw.polygon(right_points, fill=(0, 61, 58, 80))
+    
+    # Center core with radial gradient simulation
+    core_radius = int(size * 0.055)
+    # Core glow layers
+    for i, (r, alpha) in enumerate([(core_radius*1.4, 25), (core_radius*1.2, 50), (core_radius, 100)]):
+        draw.ellipse([cx-r, cy-r, cx+r, cy+r], fill=(0, 255, 247, alpha))
+    
+    # Core center bright
+    draw.ellipse([cx-core_radius, cy-core_radius, cx+core_radius, cy+core_radius], 
+                 fill=(255, 255, 255, 230))
+    
+    # Core inner gem color
+    inner_core = int(core_radius * 0.65)
+    draw.ellipse([cx-inner_core, cy-inner_core, cx+inner_core, cy+inner_core], 
+                 fill=(0, 201, 184, 255))
+    
+    # Core ring
+    draw.ellipse([cx-core_radius, cy-core_radius, cx+core_radius, cy+core_radius], 
+                 fill=None, outline=(255, 255, 255, 90), width=max(1, size//512))
+    
+    # Facet lines
+    line_width = max(1, size//680)
+    facet_color = (255, 255, 255, 50)
+    draw.line([(cx, cy - diamond), (cx, cy)], fill=facet_color, width=line_width)
+    draw.line([(cx - diamond, cy), (cx, cy)], fill=facet_color, width=line_width)
+    draw.line([(cx + diamond, cy), (cx, cy)], fill=facet_color, width=line_width)
+    draw.line([(cx, cy), (cx, cy + diamond)], fill=facet_color, width=line_width)
+    
+    # Corner accents
+    accent = int(size * 0.117)
+    accent_len = int(size * 0.078)
+    accent_w = max(1, size//680)
+    accent_color = (0, 255, 247, 40)
+    
+    # TL
+    draw.line([(accent, accent), (accent, accent + accent_len)], fill=accent_color, width=accent_w)
+    draw.line([(accent, accent), (accent + accent_len, accent)], fill=accent_color, width=accent_w)
+    # TR
+    draw.line([(size - accent, accent), (size - accent - accent_len, accent)], fill=accent_color, width=accent_w)
+    draw.line([(size - accent, accent), (size - accent, accent + accent_len)], fill=accent_color, width=accent_w)
+    # BL
+    draw.line([(accent, size - accent), (accent, size - accent - accent_len)], fill=accent_color, width=accent_w)
+    draw.line([(accent, size - accent), (accent + accent_len, size - accent)], fill=accent_color, width=accent_w)
+    # BR
+    draw.line([(size - accent, size - accent), (size - accent - accent_len, size - accent)], fill=accent_color, width=accent_w)
+    draw.line([(size - accent, size - accent), (size - accent, size - accent - accent_len)], fill=accent_color, width=accent_w)
+    
+    # Bottom subtle arc
+    arc_y = int(size * 0.83)
+    draw.arc([int(size*0.195), arc_y - 40, int(size*0.805), arc_y + 40], 
+             start=0, end=180, fill=(0, 229, 216, 35), width=max(1, size//512))
+    
+    return base
 
-# Generate all required sizes
 sizes = {
     'icon-192.png': 192,
     'icon-512.png': 512,
-    'apple-touch-icon.png': 180,  # Used by build to generate 120x120 and 180x180
+    'apple-touch-icon.png': 180,
     'favicon-32.png': 32,
 }
 

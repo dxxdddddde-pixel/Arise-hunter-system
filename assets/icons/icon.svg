@@ -1,55 +1,129 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
+    <!-- Deep midnight gradient background -->
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#061422"/>
-      <stop offset="100%" stop-color="#01040a"/>
+      <stop offset="0%" stop-color="#0a1628"/>
+      <stop offset="50%" stop-color="#06101f"/>
+      <stop offset="100%" stop-color="#020812"/>
     </linearGradient>
-    <linearGradient id="gem" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4fefff"/>
-      <stop offset="50%" stop-color="#00b4d8"/>
-      <stop offset="100%" stop-color="#0077a6"/>
+    
+    <!-- Premium cyan-teal gradient for the gem -->
+    <linearGradient id="gemMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00fff7"/>
+      <stop offset="25%" stop-color="#00e5d0"/>
+      <stop offset="50%" stop-color="#00c9b8"/>
+      <stop offset="75%" stop-color="#00a89d"/>
+      <stop offset="100%" stop-color="#008a84"/>
     </linearGradient>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="12" result="blur"/>
+    
+    <!-- Highlight gradient for top facet -->
+    <linearGradient id="gemHighlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.6"/>
+      <stop offset="40%" stop-color="#7df9ff" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#00fff7" stop-opacity="0"/>
+    </linearGradient>
+    
+    <!-- Deep shadow gradient for bottom facet -->
+    <linearGradient id="gemShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00fff7" stop-opacity="0"/>
+      <stop offset="60%" stop-color="#006b65" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#003d3a" stop-opacity="0.8"/>
+    </linearGradient>
+    
+    <!-- Center core glow -->
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="30%" stop-color="#7df9ff" stop-opacity="0.8"/>
+      <stop offset="70%" stop-color="#00fff7" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#00c9b8" stop-opacity="0"/>
+    </radialGradient>
+    
+    <!-- Outer ambient glow -->
+    <radialGradient id="ambientGlow" cx="50%" cy="45%" r="70%">
+      <stop offset="0%" stop-color="#00fff7" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#00c9b8" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#006b65" stop-opacity="0"/>
+    </radientGradient>
+    
+    <!-- Subtle rim light -->
+    <linearGradient id="rimLight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
-    <filter id="innerGlow" x="-20%" y="-20%" width="140%" height="140%">
+    
+    <filter id="sharpGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+    
+    <filter id="innerShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feOffset dx="0" dy="4"/>
       <feGaussianBlur stdDeviation="4" result="blur"/>
       <feComposite in="SourceGraphic" in2="blur" operator="over"/>
     </filter>
   </defs>
   
-  <!-- Background -->
-  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  <!-- iOS rounded rect background -->
+  <rect width="1024" height="1024" rx="223" fill="url(#bg)"/>
   
-  <!-- Subtle radial highlight -->
-  <ellipse cx="512" cy="300" rx="400" ry="200" fill="#0a2a4a" opacity="0.3"/>
+  <!-- Ambient glow behind gem -->
+  <ellipse cx="512" cy="440" rx="420" ry="280" fill="url(#ambientGlow)"/>
   
-  <!-- Main diamond/gem shape -->
-  <g transform="translate(512, 512)" filter="url(#glow)">
-    <!-- Outer diamond glow -->
-    <polygon points="0,-280 280,0 0,280 -280,0" fill="none" stroke="url(#gem)" stroke-width="8" opacity="0.4"/>
+  <!-- Subtle top highlight on background -->
+  <ellipse cx="512" cy="200" rx="380" ry="180" fill="url(#rimLight)"/>
+  
+  <g transform="translate(512, 520)" filter="url(#softGlow)">
+    <!-- Outer diamond ring (subtle) -->
+    <polygon points="0,-300 300,0 0,300 -300,0" 
+             fill="none" stroke="url(#gemMain)" stroke-width="3" opacity="0.35"/>
     
-    <!-- Main diamond -->
-    <polygon points="0,-240 240,0 0,240 -240,0" fill="url(#gem)"/>
+    <!-- Main gem body - bottom facet (darker) -->
+    <polygon points="0,0 260,0 0,260 -260,0" fill="url(#gemShadow)"/>
     
-    <!-- Inner diamond cut -->
-    <polygon points="0,-140 140,0 0,140 -140,0" fill="url(#bg)"/>
+    <!-- Main gem body - top facet (lighter) -->
+    <polygon points="0,-280 260,0 0,0 -260,0" fill="url(#gemMain)"/>
     
-    <!-- Center spark -->
-    <circle r="28" fill="#fff" opacity="0.9">
-      <animate attributeName="opacity" values="0.9;1;0.9" dur="3s" repeatCount="indefinite"/>
-    </circle>
-    <circle r="16" fill="url(#gem)"/>
+    <!-- Top highlight facet -->
+    <polygon points="0,-280 180,0 0,-60 -180,0" fill="url(#gemHighlight)"/>
+    
+    <!-- Left facet highlight -->
+    <polygon points="-260,0 -60,0 0,-160 0,80" fill="#ffffff" opacity="0.12"/>
+    
+    <!-- Right facet shadow -->
+    <polygon points="260,0 60,0 0,80 0,-160" fill="#003d3a" opacity="0.25"/>
+    
+    <!-- Center core -->
+    <circle r="56" fill="url(#coreGlow)" filter="url(#sharpGlow)"/>
+    
+    <!-- Inner core ring -->
+    <circle r="38" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
+    
+    <!-- Central facet lines -->
+    <g stroke="#ffffff" stroke-width="1.5" opacity="0.2">
+      <line x1="0" y1="-280" x2="0" y2="0"/>
+      <line x1="-260" y1="0" x2="0" y2="0"/>
+      <line x1="260" y1="0" x2="0" y2="0"/>
+      <line x1="0" y1="0" x2="0" y2="260"/>
+    </g>
   </g>
   
-  <!-- Subtle scan lines for tech feel -->
-  <g opacity="0.04" fill="#4fefff">
-    <line x1="100" y1="700" x2="924" y2="700" stroke-width="1"/>
-    <line x1="100" y1="740" x2="924" y2="740" stroke-width="1"/>
-    <line x1="100" y1="780" x2="924" y2="780" stroke-width="1"/>
+  <!-- Subtle corner accents -->
+  <g fill="none" stroke="#00fff7" stroke-width="1.5" opacity="0.15">
+    <path d="M 120 120 L 120 200 M 120 120 L 200 120"/>
+    <path d="M 904 120 L 824 120 M 904 120 L 904 200"/>
+    <path d="M 120 904 L 120 824 M 120 904 L 200 904"/>
+    <path d="M 904 904 L 904 824 M 904 904 L 824 904"/>
   </g>
+  
+  <!-- Bottom subtle arc -->
+  <path d="M 200 850 Q 512 920 824 850" 
+        fill="none" stroke="url(#gemMain)" stroke-width="1.5" opacity="0.1"/>
 </svg>
