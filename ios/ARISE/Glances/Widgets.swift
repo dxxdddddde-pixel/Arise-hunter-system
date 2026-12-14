@@ -427,17 +427,26 @@ struct GlanceView: View {
                     Image(systemName: "heart.text.square").foregroundStyle(HunterTheme.cyan)
                     Text("Scores unavailable").font(.caption.bold())
                     Text("Open ARISE and sync Apple Health.").font(.caption2).foregroundStyle(HunterTheme.ice)
-                } else if medium {
-                    HStack(spacing: 10) {
-                        ForEach(Score.allCases, id: \.self) { score in
-                            Link(destination: URL(string: "arise-hunter://" + score.rawValue.lowercased())!) {
-                                scoreView(score, compact: false)
+                } else {
+                    let isStale = Calendar.current.isDateInToday(day.date) == false
+                    if medium {
+                        HStack(spacing: 10) {
+                            ForEach(Score.allCases, id: \.self) { score in
+                                Link(destination: URL(string: "arise-hunter://" + score.rawValue.lowercased())!) {
+                                    scoreView(score, compact: false)
+                                }
                             }
                         }
-                    }
-                } else {
-                    VStack(spacing: 5) {
-                        ForEach(Score.allCases, id: \.self) { score in scoreView(score, compact: true) }
+                        if isStale {
+                            Text("From \(day.date.formatted(.dateTime.month().day()))").font(.caption2).foregroundStyle(HunterTheme.ice)
+                        }
+                    } else {
+                        VStack(spacing: 5) {
+                            ForEach(Score.allCases, id: \.self) { score in scoreView(score, compact: true) }
+                        }
+                        if isStale {
+                            Text("From \(day.date.formatted(.dateTime.month().day()))").font(.caption2).foregroundStyle(HunterTheme.ice)
+                        }
                     }
                 }
             } else if day.values.isEmpty {

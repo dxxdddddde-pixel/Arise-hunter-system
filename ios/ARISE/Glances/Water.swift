@@ -30,8 +30,12 @@ enum ScoreSnapshot {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         let now = Date()
-        guard payload.date == formatter.string(from: now) else { return nil }
-        return Today(date: now, percentages: payload.values, bands: payload.bands, quests: payload.quests)
+        let todayStr = formatter.string(from: now)
+        // Accept today's snapshot, or the most recent one if today's isn't available yet.
+        // The app's snapshot includes manual entries and merged history that raw HealthKit lacks.
+        guard payload.date <= todayStr else { return nil }
+        let snapshotDate = formatter.date(from: payload.date) ?? now
+        return Today(date: snapshotDate, percentages: payload.values, bands: payload.bands, quests: payload.quests)
     }
     #else
     static func share(_ snapshot: [String: Any], prefix: String) {
