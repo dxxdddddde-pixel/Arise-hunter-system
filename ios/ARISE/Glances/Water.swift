@@ -17,17 +17,21 @@ enum ScoreSnapshot {
         return result as? Data
     }
     #if ARISE_WIDGET
+    private struct Snapshot: Decodable {
+        let date: String
+        let values: [String: Int]
+        let bands: [String: String]
+        let quests: QuestSummary?
+    }
+
     static func today() -> Today? {
-        guard let data = read(),
-              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let data = read(), let payload = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        guard payload["date"] as? String == formatter.string(from: Date()) else { return nil }
-        var today = Today()
-        today.percentages = payload["values"] as? [String: Int] ?? [:]
-        today.bands = payload["bands"] as? [String: String] ?? [:]
-        return today
+        let now = Date()
+        guard payload.date == formatter.string(from: now) else { return nil }
+        return Today(date: now, percentages: payload.values, bands: payload.bands, quests: payload.quests)
     }
     #else
     static func share(_ snapshot: [String: Any], prefix: String) {
@@ -42,7 +46,10 @@ enum ScoreSnapshot {
             q.merge(changes) { _, new in new }
             status = SecItemAdd(q as CFDictionary, nil)
         }
-        if status == errSecSuccess { WidgetCenter.shared.reloadAllTimelines() }
+        if status == errSecSuccess {
+            WidgetCenter.shared.reloadTimelines(ofKind: "ARISE.DailyOverview")
+            WidgetCenter.shared.reloadTimelines(ofKind: "ARISE.Quests")
+        }
     }
     #endif
 }

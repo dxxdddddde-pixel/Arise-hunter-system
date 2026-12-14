@@ -247,8 +247,7 @@
      --------------------------------------------------------- */
   function claimQuests(type, id) {
     const dash = D.computeDashboard(state);
-    const ready = [...dash.quests.daily, ...dash.quests.weekly].filter(q =>
-      q.complete && !q.claimed && (!type || (q.type === type && q.id === id)));
+    const ready = dash.quests.ready.filter(q => !type || (q.type === type && q.id === id));
     if (!ready.length) return;
     const before = D.levelInfo(D.totalXp(state)).level;
     const xp = ready.reduce((sum, q) => sum + q.xp, 0);

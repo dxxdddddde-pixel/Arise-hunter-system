@@ -179,6 +179,22 @@ test("live import never substitutes SDNN or invents sleep, effort or rest", () =
   assert.equal(D.strainForDay(next, "2026-06-02"),0);
 });
 
+test("quest widget matches eligible daily and weekly rewards and excludes claimed XP", () => {
+  const state = D.defaultState(), today = D.todayKey();
+  assert.equal(D.questSummary(state), null);
+  state.days[D.keyAdd(today, -1)] = {steps: 42000};
+  assert.equal(D.questSummary(state).dailyAvailable, 0);
+  state.days[today] = {steps: 9000, exerciseMinutes: 35, sleepHours: 7.5};
+  const summary = D.questSummary(state);
+  assert.deepEqual(summary, {dailyDone: 2, dailyAvailable: 4, weeklyDone: 1, weeklyAvailable: 4,
+    ready: 3, xp: 300, next: "Walk 10,000 steps"});
+  const {quests} = D.computeDashboard(state);
+  for (const quest of quests.ready) state.claimed[D.questKey(quest)] = true;
+  assert.deepEqual(D.questSummary(state), {...summary, ready: 0, xp: 0});
+  state.lastImport = {filename: "demo-archive.json"};
+  assert.equal(D.questSummary(state), null);
+});
+
 // Optional side-by-side run against the original files; never bundle the fixtures in ARISE.
 if (process.env.ARISE_REFERENCE) test("all supplied days and calibration diagnostics match Python", () => {
   const cwd = process.env.ARISE_REFERENCE;

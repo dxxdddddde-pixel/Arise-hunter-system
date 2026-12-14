@@ -523,12 +523,13 @@
     return keyOf(d);
   }
 
-  function buildQuests(state, dash) {
+  function buildQuests(state, today) {
     // A stale archive can still show its latest scores, but cannot earn today's rewards.
-    const day = state.days[dash.today] || {};
+    const day = state.days[today] || {};
     const map = workoutsByDate(state);
-    const todayWorkouts = map[dash.today] || [];
-    const dataAvailable = !!state.days[dash.today];
+    const todayWorkouts = map[today] || [];
+    const dataAvailable = !!state.days[today];
+    const recovery = recoveryForDay(state, today);
     const daily = [
       {
         id: "steps", type: "daily", title: "Path of Ten Thousand Steps",
@@ -552,12 +553,12 @@
       },
       {
         id: "recovery", type: "daily", title: "Readiness Protocol",
-        desc: "Reach a 60 recovery score", target: 60, value: dash.scores.recovery || 0, unit: "",
-        xp: 70, available: dataAvailable && dash.scores.recovery !== null
+        desc: "Reach a 60 recovery score", target: 60, value: Math.round(recovery ?? 0), unit: "",
+        xp: 70, available: dataAvailable && recovery != null
       }
     ];
 
-    const weekKeys = lastNDaysEnding(dash.today, 7);
+    const weekKeys = lastNDaysEnding(today, 7);
     const weekStart = weekKeys[0];
     const weekEnd = weekKeys[weekKeys.length - 1];
     const weekWorkouts = (state.workouts || []).filter((w) => w.date >= weekStart && w.date <= weekEnd);
@@ -600,13 +601,31 @@
 
     const dailyOut = daily.map(prep);
     const weeklyOut = weekly.map(prep);
+    const ready = [...dailyOut, ...weeklyOut].filter(q => q.complete && !q.claimed);
     return {
       daily: dailyOut,
       weekly: weeklyOut,
+      ready,
+      rewardXP: ready.reduce((sum, q) => sum + q.xp, 0),
       dailyDone: dailyOut.filter((q) => q.complete).length,
       dailyAvailable: dailyOut.filter((q) => q.available).length,
       weeklyDone: weeklyOut.filter((q) => q.complete).length,
       weeklyAvailable: weeklyOut.filter(q => q.available).length
+    };
+  }
+
+  // Only display data goes to the widget. Claims remain owned by the app.
+  function questSummary(state, today = todayKey()) {
+    if (state.lastImport?.filename === "demo-archive.json") return null;
+    model.update(state);
+    const q = buildQuests(state, today);
+    if (!q.dailyAvailable && !q.weeklyAvailable) return null;
+    const next = q.daily.filter(item => item.available && !item.complete && !item.claimed)
+      .sort((a, b) => b.progress - a.progress)[0];
+    return {
+      dailyDone: q.dailyDone, dailyAvailable: q.dailyAvailable,
+      weeklyDone: q.weeklyDone, weeklyAvailable: q.weeklyAvailable,
+      ready: q.ready.length, xp: q.rewardXP, next: next?.desc ?? null
     };
   }
 
@@ -677,7 +696,7 @@
       archive: state.lastImport || null
     };
 
-    dash.quests = buildQuests(state, dash);
+    dash.quests = buildQuests(state, today);
     dash.insights = buildInsights(state, dash);
 
     const last30 = (state.workouts || []).filter((w) => w.date >= keyAdd(today, -30));
@@ -1079,6 +1098,7 @@
     generateDemo,
     questKey,
     questXp,
+    questSummary,
     weekStartKey,
     todayKey,
     keyAdd,

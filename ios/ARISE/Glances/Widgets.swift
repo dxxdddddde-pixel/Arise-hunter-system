@@ -7,10 +7,10 @@ import AppIntents
 extension Today: TimelineEntry {}
 
 enum Glance: String {
-    case overview = "Daily Overview", hydration = "Hydration", activity = "Activity", macros = "Macros"
+    case overview = "Daily Overview", hydration = "Hydration", activity = "Activity", macros = "Macros", quests = "Quests"
     var metrics: [Metric] {
         switch self {
-        case .overview: return []
+        case .overview, .quests: return []
         case .hydration: return [.water]
         case .activity: return [.move, .steps, .exercise]
         case .macros: return Metric.macros
@@ -21,6 +21,7 @@ enum Glance: String {
         case .overview, .macros: return "status"
         case .activity: return "strain"
         case .hydration: return "hydration"
+        case .quests: return "quests"
         }
     }
     var detail: String {
@@ -29,6 +30,7 @@ enum Glance: String {
         case .hydration: return "Log water directly to Apple Health and track your daily target."
         case .activity: return "Active energy, steps and exercise minutes."
         case .macros: return "Grams and estimated calorie split from protein, carbs and fat."
+        case .quests: return "Track daily and weekly quests. Tap to claim available XP in ARISE."
         }
     }
 }
@@ -36,6 +38,8 @@ enum Glance: String {
 struct DailyProvider: TimelineProvider {
     let glance: Glance
     private func read() async -> Today {
+        // HealthKit alone cannot tell us whether a reward has already been collected.
+        if glance == .quests { return ScoreSnapshot.today() ?? Today() }
         guard glance == .overview else {
             var day = await Today.read(glance.metrics, store: HKHealthStore())
             if glance == .hydration { day.waterTarget = Water.sharedTarget() }
@@ -86,7 +90,9 @@ struct DailyProvider: TimelineProvider {
     func placeholder(in context: Context) -> Today {
         Today(values: [.steps: 6482, .sleep: 7.5, .exercise: 32, .move: 430, .water: 1450,
                        .protein: 82, .carbs: 138, .fat: 52],
-              waterTarget: 2500)
+              waterTarget: 2500,
+              quests: QuestSummary(dailyDone: 3, dailyAvailable: 5, weeklyDone: 1, weeklyAvailable: 4,
+                                   ready: 2, xp: 120, next: "Walk 10,000 steps"))
     }
     func getSnapshot(in context: Context, completion: @escaping (Today) -> Void) {
         if context.isPreview { completion(placeholder(in: context)); return }
@@ -97,7 +103,7 @@ struct DailyProvider: TimelineProvider {
             let day = await read()
             let midnight = Calendar.current.dateInterval(of: .day, for: day.date)!.end
             let refresh = min(midnight, day.date.addingTimeInterval(900))
-            let entries = refresh == midnight ? [day, Today(date: midnight)] : [day]
+            let entries = refresh == midnight || glance == .quests ? [day, Today(date: midnight)] : [day]
             completion(Timeline(entries: entries, policy: .after(refresh)))
         }
     }
@@ -341,6 +347,78 @@ struct MetricReadings: View {
     }
 }
 
+struct QuestProgress: View {
+    let summary: QuestSummary
+    let medium: Bool
+
+    private func track(_ title: String, done: Int, total: Int, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(title).foregroundStyle(HunterTheme.ice)
+                Spacer(minLength: 2)
+                Text(total > 0 ? "\(done) / \(total)" : "—")
+                    .monospacedDigit().changingNumber()
+            }.font(.system(size: medium ? 14 : 12, weight: .semibold, design: .rounded))
+            HStack(spacing: 3) {
+                ForEach(0..<max(1, total), id: \.self) { index in
+                    Capsule().fill(index < done ? tint : HunterTheme.ice.opacity(0.2))
+                        .frame(maxWidth: .infinity, maxHeight: 6)
+                }
+            }.frame(height: 6)
+        }.accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title) quests")
+            .accessibilityValue(total > 0 ? "\(done) of \(total) complete" : "Awaiting sync")
+    }
+
+    private var tracks: some View {
+        VStack(spacing: medium ? 12 : 8) {
+            track("Daily", done: summary.dailyDone, total: summary.dailyAvailable, tint: HunterTheme.cyan)
+            track("Weekly", done: summary.weeklyDone, total: summary.weeklyAvailable, tint: HunterTheme.violet)
+        }
+    }
+
+    private var status: String {
+        if summary.ready > 0 { return "+\(summary.xp) XP ready" }
+        if summary.dailyAvailable == 0 { return "Sync today" }
+        if summary.dailyDone == summary.dailyAvailable { return "Daily clear" }
+        return "View quests"
+    }
+
+    private var reward: some View {
+        HStack(spacing: 4) {
+            Image(systemName: summary.ready > 0 ? "sparkles" : "checklist")
+            Text(status).monospacedDigit().changingNumber()
+        }.font(.system(size: medium ? 15 : 12, weight: .bold, design: .rounded))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .foregroundStyle(summary.ready > 0 ? Today.navy : HunterTheme.cyan)
+            .frame(maxWidth: .infinity, minHeight: medium ? 30 : 23)
+            .background(summary.ready > 0 ? HunterTheme.cyan : HunterTheme.cyan.opacity(0.14), in: Capsule())
+    }
+
+    var body: some View {
+        Group {
+            if medium {
+                HStack(spacing: 16) {
+                    tracks
+                    VStack(spacing: 7) {
+                        reward
+                        if let next = summary.next {
+                            Text("Next · \(next)")
+                        } else {
+                            Text(summary.dailyAvailable == 0 ? "Open ARISE to sync" : "Daily quests complete")
+                        }
+                    }.font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity).padding(9)
+                        .background(Today.navy.opacity(0.78), in: RoundedRectangle(cornerRadius: 14))
+                }
+            } else {
+                VStack(spacing: 9) { tracks; reward }
+            }
+        }.privacySensitive()
+    }
+}
+
 struct GlanceView: View {
     @Environment(\.widgetFamily) var family
     let glance: Glance
@@ -358,7 +436,15 @@ struct GlanceView: View {
             }.font(.system(size: medium ? 12 : 10, weight: .bold, design: .monospaced))
                 .lineLimit(1).minimumScaleFactor(0.68).shadow(color: .black, radius: 3)
             Spacer(minLength: 0)
-            if glance == .hydration {
+            if glance == .quests {
+                if let summary = day.quests {
+                    QuestProgress(summary: summary, medium: medium)
+                } else {
+                    Image(systemName: "checklist").foregroundStyle(HunterTheme.cyan)
+                    Text("Awaiting sync").font(.caption.bold())
+                    Text("Open ARISE to refresh quests.").font(.caption2).foregroundStyle(HunterTheme.ice)
+                }
+            } else if glance == .hydration {
                 WaterControls(day: day, medium: medium)
             } else if glance == .overview && !day.percentages.isEmpty {
                 if medium {
@@ -419,6 +505,7 @@ struct OverviewWidget: AriseWidget { let glance = Glance.overview }
 struct HydrationWidget: AriseWidget { let glance = Glance.hydration }
 struct MacrosWidget: AriseWidget { let glance = Glance.macros }
 struct ActivityWidget: AriseWidget { let glance = Glance.activity }
+struct QuestsWidget: AriseWidget { let glance = Glance.quests }
 
 @main
 struct AriseWidgets: WidgetBundle {
@@ -427,5 +514,6 @@ struct AriseWidgets: WidgetBundle {
         HydrationWidget()
         MacrosWidget()
         ActivityWidget()
+        QuestsWidget()
     }
 }

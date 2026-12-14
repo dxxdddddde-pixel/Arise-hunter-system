@@ -26,7 +26,7 @@ struct ContentView: View {
             }
             .onOpenURL { url in
                 if url.scheme == "arise-hunter", let route = url.host,
-                   ["status", "hydration", "strain", "recovery", "sleep"].contains(route) {
+                   ["status", "hydration", "strain", "recovery", "sleep", "quests"].contains(route) {
                     HealthKitManager.shared.openWidget(route)
                 }
             }

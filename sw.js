@@ -1,7 +1,7 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "arise-hunter-v32";
+const CACHE = "arise-hunter-v33";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
@@ -21,14 +21,14 @@ const PRECACHE = [
   "./assets/icons/favicon-32.png",
   "./js/scoring.js?v=32",
   "./js/health-model.js?v=32",
-  "./js/data.js?v=32",
-  "./js/ui.js?v=32",
+  "./js/data.js?v=33",
+  "./js/ui.js?v=33",
   "./js/score-details.js?v=32",
   "./js/training.js?v=32",
   "./js/body.js?v=31",
   "./js/merge.js?v=32",
   "./js/cloud.js?v=29",
-  "./js/app.js?v=32"
+  "./js/app.js?v=33"
 ].map(abs);
 
 self.addEventListener("install", (event) => {

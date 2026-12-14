@@ -42,12 +42,19 @@ enum Metric: String, CaseIterable {
     }
 }
 
+struct QuestSummary: Decodable {
+    let dailyDone, dailyAvailable, weeklyDone, weeklyAvailable: Int
+    let ready, xp: Int
+    let next: String?
+}
+
 struct Today {
     var date = Date()
     var values: [Metric: Double] = [:]
     var percentages: [String: Int] = [:]
     var bands: [String: String] = [:]
     var waterTarget: Int?
+    var quests: QuestSummary?
     static let navy = Color(red: 0.025, green: 0.067, blue: 0.14)
 
     // Missing samples are not zero grams. Only estimate a split from a complete set.

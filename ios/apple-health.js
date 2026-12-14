@@ -273,7 +273,7 @@
     }
     window.addEventListener("arise:widget", ({ detail }) => {
       const route = detail.route;
-      if (!["status", "strain", "sleep", "recovery", "hydration"].includes(route)) return;
+      if (!["status", "strain", "sleep", "recovery", "hydration", "quests"].includes(route)) return;
       if ($("#modal.is-open .score-detail")) SystemUI.closeModal();
       if ($(".overlay.is-open")) return;
       pendingScore = $(`.score-card[data-score="${route}"]`);
@@ -355,7 +355,8 @@
         bands[name] = SystemData.scoreBand(id, value);
       }
     }
-    bridge?.postMessage({ type: "state", data, scores: { date, values, bands } });
+    const quests = SystemData.questSummary(state, date);
+    bridge?.postMessage({ type: "state", data, scores: { date, values, bands, quests } });
   }
 
   function exportBackup(data) {

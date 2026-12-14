@@ -179,9 +179,8 @@
 
     const left = Math.max(0, dash.quests.dailyAvailable - dash.quests.dailyDone);
     const daily = dash.quests.daily.filter(q => q.available);
-    const rewards = [...dash.quests.daily, ...dash.quests.weekly].filter(q => q.complete && !q.claimed);
-    const ready = rewards.length;
-    const reward = rewards.reduce((sum, q) => sum + q.xp, 0);
+    const ready = dash.quests.ready.length;
+    const reward = dash.quests.rewardXP;
     $(".quest-brief").hidden = !daily.length && !ready;
     $("#briefProgress").textContent = daily.length ? `${dash.quests.dailyDone} of ${daily.length} complete` : "Weekly rewards available";
     $("#questActions").hidden = !ready;
