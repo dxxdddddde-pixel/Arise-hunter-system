@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // UI renderer
+   ALTAR // UI renderer
    ========================================================= */
 (function () {
   "use strict";
@@ -13,28 +13,30 @@
     }[c]));
 
   let gateFilter = "week";
+  let armyFilter = "all";
+  let selectedDay;
+  let dashboard, archive;
   let currentView = "status";
+  const scrollPositions = new Map();
 
   const monthNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
   /* ---------------------------------------------------------
      small view helpers
      --------------------------------------------------------- */
-  function scorePercent(value, max) {
-    if (value === null || value === undefined || !Number(max)) return null;
-    return Math.max(0, Math.min(100, (Number(value) / Number(max)) * 100));
+  function haptic(kind = "selection") {
+    window.webkit?.messageHandlers?.ariseBridge?.postMessage({ type: "haptic", kind });
   }
 
-  function setBevel(el, value, max, rawEl, label) {
-    if (!el) return;
-    const pct = scorePercent(value, max);
-    el.style.setProperty("--fill", (pct === null ? 0 : pct).toFixed(2) + "%");
-    el.setAttribute("aria-label", label + ": " + (pct === null ? "no data" : Math.round(pct) + " percent"));
-    if (rawEl) {
-      rawEl.textContent = value === null || value === undefined
-        ? "RAW -- / " + max
-        : "RAW " + (Math.round(Number(value) * 10) / 10) + " / " + max;
-    }
+  function applyAppearance(state) {
+    const light = state.appearance === "light";
+    document.documentElement.dataset.mode = light ? "light" : "dark";
+    $('meta[name="theme-color"]').content = light ? "#f1f5fb" : "#080f1d";
+    $("#appearance").setAttribute("aria-pressed", String(light));
+    $("#appearance").title = `Switch to ${light ? "dark" : "light"} mode`;
+    $("#soundToggle").classList.toggle("is-muted", !state.sound);
+    $("#soundToggle").setAttribute("aria-pressed", String(!!state.sound));
+    $("#soundToggle").title = state.sound ? "Mute system audio" : "Enable system audio";
   }
 
   function sparkline(values, color, max) {
@@ -129,7 +131,7 @@
       })
       .join("");
 
-    return `<svg viewBox="0 0 260 220" role="img" aria-label="Hunter attribute chart">
+    return `<svg viewBox="0 0 260 220" role="img" aria-label="Reader attribute chart">
       ${grid}${axes}
       <polygon class="radar-shape" points="${shapePts}"/>
       ${dots}${labelsOut}
@@ -145,7 +147,7 @@
     document.body.dataset.rank = rank.key;
 
     const nameEl = $("#hunterName");
-    if (nameEl) nameEl.textContent = state.hunter.name || "UNKNOWN HUNTER";
+    if (nameEl) nameEl.textContent = state.hunter.name || "UNKNOWN READER";
     const lv = $("#levelNum");
     if (lv) lv.textContent = String(lvl.level);
     const letter = $("#rankLetter");
@@ -172,14 +174,28 @@
     if (nextText) {
       nextText.textContent = rank.nextLevel
         ? "Reach LV. " + rank.nextLevel + " to ascend to " + rank.nextName + "."
-        : "The Monarch ceiling is yours. Continue to compound power.";
+        : "The Star Stream has recorded your final chapter.";
     }
 
     const left = Math.max(0, dash.quests.dailyAvailable - dash.quests.dailyDone);
+    const daily = dash.quests.daily.filter(q => q.available);
+    const ready = dash.quests.ready.length;
+    const reward = dash.quests.rewardXP;
+    $(".quest-brief").hidden = !daily.length && !ready;
+    $("#briefProgress").textContent = daily.length ? `${dash.quests.dailyDone} of ${daily.length} complete` : "Weekly rewards available";
+    $("#questActions").hidden = !ready;
+    $("#claimSummary").textContent = `${ready} ${ready === 1 ? "reward" : "rewards"} ready`;
+    $("#claimAll").textContent = `Claim all · +${reward} XP`;
+    $("#briefReward").textContent = reward ? `${reward} XP ready` : left ? "View scenarios" : "All claimed";
     $$(".quest-badge").forEach((badge) => {
-      badge.textContent = String(left);
-      badge.style.display = left > 0 ? "" : "none";
+      badge.textContent = String(ready);
+      badge.hidden = !ready;
     });
+    const badge = $(".dock-badge");
+    badge.hidden = !ready;
+    badge.textContent = String(ready);
+    badge.parentElement.setAttribute("aria-label", (badge.parentElement.id ? "More" : "Quests") +
+      (ready ? `, ${ready} rewards ready` : ""));
 
     const statCode = $("#statCode");
     if (statCode) statCode.textContent = "SYS-" + rank.key + String(lvl.level).padStart(2, "0");
@@ -188,51 +204,52 @@
   /* ---------------------------------------------------------
      scores
      --------------------------------------------------------- */
+  const scoreTypes = {
+    strain: {
+      name: "Strain", icon: "M14 2 4 14h7l-1 8 10-13h-7Z",
+    },
+    recovery: {
+      name: "Recovery", icon: "M3 12h5l3-9 3 18 3-9h4",
+    },
+    sleep: {
+      name: "Sleep", icon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
+    }
+  };
+
   function renderScores(dash) {
-    const day = dash.day || {};
-    const s = dash.scores;
+    for (const card of $$(".score-card")) {
+      const key = card.dataset.score;
+      const { name, icon } = scoreTypes[key];
+      const value = dash.scores[key];
+      const series = dash.series[key];
+      const result = dash.modelData.history.results[dash.activeKey];
+      const learning = key === "recovery" && value == null && (result?.baselines.hrv_ms || result?.baselines.rhr_bpm);
+      const label = learning ? "Calibrating" : D.scoreBand(key, series.at(-1));
+      if (!$(".score-ring", card)) {
+        card.innerHTML = `<span class="score-name">${name}<span aria-hidden="true">›</span></span>
+          <span class="score-ring">
+            <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+              <circle cx="50" cy="50" r="41" stroke="var(--track)" stroke-width="7"/>
+              <circle class="ring-arc" cx="50" cy="50" r="41" transform="rotate(-90 50 50)"
+                pathLength="100" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-dasharray="100 100"/>
+            </svg>
+            <svg class="score-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icon}"/></svg>
+            <strong id="${key}Val"></strong>
+          </span>
+          <span class="score-tag"></span><span class="spark" aria-hidden="true"></span>`;
+      }
+      card.classList.toggle("is-empty", value == null);
+      card.setAttribute("aria-label", `${name}: ${value == null ? label : value + "% · " + label}. View seven-day breakdown`);
+      $(".ring-arc", card).style.strokeDashoffset = 100 - Math.min(100, value || 0);
+      $("strong", card).textContent = value == null ? "—" : String(value);
+      $(".score-tag", card).textContent = label;
+      $(".spark", card).innerHTML = sparkline(series, "currentColor", Math.max(100, ...series));
+    }
+  }
 
-    // recovery
-    setBevel($("#recoveryBevel"), s.recovery, 100, $("#recoveryRaw"), "Recovery");
-    $("#recoveryVal").textContent = s.recovery === null ? "--" : String(Math.round(scorePercent(s.recovery, 100)));
-    $("#cardRecovery").classList.toggle("is-empty", s.recovery === null);
-    $("#recoveryTag").textContent =
-      s.recovery === null ? "NO DATA" :
-      s.recovery >= 80 ? "PRIME" :
-      s.recovery >= 65 ? "OPTIMAL" :
-      s.recovery >= 45 ? "MODERATE" : "DEPLETED";
-    $("#recoveryDesc").textContent = s.recovery === null
-      ? "Sync Google Health data to calculate recovery from sleep, heart rate and body temperature."
-      : "HRV " + (day.hrv || "—") + " ms · resting HR " + (day.rhr || "—") + " bpm · sleep " + (day.sleepHours || 0) + "h.";
-    $("#recoverySpark").innerHTML = sparkline(dash.series.recovery, "#54ffc1", 100);
-
-    // strain
-    setBevel($("#strainBevel"), s.strain, 21, $("#strainRaw"), "Strain");
-    $("#strainVal").textContent = s.strain === null ? "--" : String(Math.round(scorePercent(s.strain, 21)));
-    $("#cardStrain").classList.toggle("is-empty", s.strain === null);
-    $("#strainTag").textContent =
-      s.strain === null ? "NO DATA" :
-      s.strain >= 18 ? "OVERDRIVE" :
-      s.strain >= 13 ? "HIGH" :
-      s.strain >= 7 ? "MODERATE" : "LIGHT";
-    $("#strainDesc").textContent = s.strain === null
-      ? "Daily cardiovascular load from active energy, exercise minutes and gate activity."
-      : D.fmtNum(day.activeEnergy || 0) + " kcal · " + (day.exerciseMinutes || 0) + " active min · " + dash.workoutsToday.length + " gate" + (dash.workoutsToday.length === 1 ? "" : "s") + ".";
-    $("#strainSpark").innerHTML = sparkline(dash.series.strain, "#ff9a5c", 21);
-
-    // sleep
-    setBevel($("#sleepBevel"), s.sleep, 100, $("#sleepRaw"), "Sleep");
-    $("#sleepVal").textContent = s.sleep === null ? "--" : String(Math.round(scorePercent(s.sleep, 100)));
-    $("#cardSleep").classList.toggle("is-empty", s.sleep === null);
-    $("#sleepTag").textContent =
-      s.sleep === null ? "NO DATA" :
-      s.sleep >= 85 ? "EXCELLENT" :
-      s.sleep >= 70 ? "RESTFUL" :
-      s.sleep >= 50 ? "FAIR" : "POOR";
-    $("#sleepDesc").textContent = s.sleep === null
-      ? "Sleep debt, duration and stage balance from your watch's overnight readings."
-      : (day.sleepHours || 0) + "h total · " + (day.deepHours || 0) + "h deep · " + (day.remHours || 0) + "h REM.";
-    $("#sleepSpark").innerHTML = sparkline(dash.series.sleep, "#8a6bff", 100);
+  function openScore(state, card) {
+    window.ScoreDetails.open(card.dataset.score);
   }
 
   /* ---------------------------------------------------------
@@ -269,7 +286,7 @@
       const cfg = rows[key];
       const strong = el.querySelector("strong");
       const bar = el.querySelector(".vital-bar i");
-      if (!cfg || cfg.value === null || cfg.value === undefined || cfg.value === 0) {
+      if (!cfg || !Number.isFinite(cfg.value) || cfg.value === 0) {
         strong.innerHTML = "--";
         bar.style.width = "0%";
         return;
@@ -286,14 +303,42 @@
      heatmap + insights
      --------------------------------------------------------- */
   function renderHeatmap(dash) {
-    $("#heatmap").innerHTML = dash.heat.map((cell) => {
-      const title = D.fmtShort(cell.key) + " · " + D.fmtNum(cell.steps) + " steps";
-      return `<div class="heat-cell${cell.isToday ? " is-today" : ""}${cell.isFuture ? " is-future" : ""}" data-level="${cell.level}" title="${esc(title)}"></div>`;
+    const grid = $("#heatmap");
+    grid.innerHTML = dash.heat.map(cell => {
+      const label = D.fmtFull(cell.key).replace(/^0/, "") + " · " + (cell.recorded ? D.fmtNum(cell.steps) + " steps" : "No readings");
+      return `<button class="heat-cell" data-day="${cell.key}" data-level="${cell.level}" aria-label="${esc(label)}"
+        title="${esc(label)}">${Number(cell.key.slice(-2))}</button>`;
     }).join("");
+    const days = $$("button", grid);
+    const inspect = button => {
+      selectedDay = button.dataset.day;
+      for (const day of days) {
+        day.tabIndex = day === button ? 0 : -1;
+        day.setAttribute("aria-pressed", String(day === button));
+      }
+      const data = archive.days[selectedDay];
+      const metric = n => Number.isFinite(n) ? D.fmtNum(Math.round(n)) : "—";
+      const details = data ? `${metric(data.steps)} steps · ${metric(data.exerciseMinutes)} min · ${metric(data.activeEnergy)} kcal` : "No readings for this day";
+      $("#heatDetail").textContent = `${D.fmtShort(selectedDay)}  ·  ${details}`;
+    };
+    grid.onclick = e => { if (days.includes(e.target)) inspect(e.target); };
+    grid.onkeydown = e => {
+      const offset = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[e.key];
+      if (!offset) return;
+      e.preventDefault();
+      const next = days[days.indexOf(e.target) + offset];
+      if (next) { inspect(next); next.focus({preventScroll:true}); }
+    };
+    inspect(days.find(day => day.dataset.day === (selectedDay || dash.activeKey)) || days.at(-1));
   }
 
   function renderInsights(dash) {
-    $("#insights").innerHTML = dash.insights.map((i) => {
+    const focus = $("#dayFocus");
+    focus.hidden = !dash.hasData;
+    const first = dash.insights[0];
+    focus.dataset.tone = first.tone;
+    focus.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="m10 3 2.8 6.2L19 12l-6.2 2.8L10 21l-2.8-6.2L1 12l6.2-2.8zM19 1v6m-3-3h6"/></svg><p>${first.text}</p>`;
+    $("#insights").innerHTML = dash.insights.slice(1).map((i) => {
       const mark = i.tone === "warn" ? "!" : i.tone === "good" ? "✓" : "◆";
       return `<div class="insight" data-tone="${i.tone || ""}">
         <span class="insight-mark">${mark}</span>
@@ -304,16 +349,16 @@
     const recent = dash.workouts.slice(0, 4);
     if (!recent.length) {
       $("#recentGates").innerHTML = `<div class="recent-gates-title"><span class="eyebrow">RECENT CLEARANCE</span></div>
-        <p class="empty-list">NO GATES CLEARED YET</p>`;
+        <p class="empty-list">Sync a workout from Apple Health to see your first completed chapter.</p>`;
       return;
     }
     $("#recentGates").innerHTML = `<div class="recent-gates-title">
         <span class="eyebrow">RECENT CLEARANCE</span>
-        <button class="link-btn" data-view="gates">VIEW ALL</button>
+        <button class="link-btn" data-view="gates" id="allGates">View all</button>
       </div>` + recent.map((w) => `<div class="recent-gate">
-        <span class="mini-rank rank-${w.rank}">${w.rank}</span>
+        <span class="mini-rank rank-${esc(w.rank)}">${esc(w.rank)}</span>
         <span class="recent-gate-name">${esc(w.name)}</span>
-        <span class="recent-gate-xp">+${w.xp} XP</span>
+        <span class="recent-gate-xp">+${esc(w.xp)} XP</span>
       </div>`).join("");
   }
 
@@ -328,34 +373,49 @@
   }
 
   function renderGates(dash) {
-    $$("#gateFilters button").forEach((b) => b.classList.toggle("is-active", b.dataset.filter === gateFilter));
+    $$("#gateFilters button").forEach(b => {
+      b.setAttribute("aria-pressed", String(b.dataset.filter === gateFilter));
+      b.classList.toggle("is-active", b.dataset.filter === gateFilter);
+    });
     const cutoff = gateCutoff(gateFilter);
-    const list = dash.workouts.filter((w) => w.date >= cutoff);
+    const query = $("#gateSearch").value.trim().toLowerCase();
+    const sort = $("#gateSort").value;
+    const list = dash.workouts.filter(w => w.date >= cutoff &&
+      `${w.name} ${w.raw} ${w.type} ${w.date}`.toLowerCase().includes(query));
+    if (sort !== "new") list.sort((a, b) => b[sort] - a[sort]);
 
     $("#gatesCleared").textContent = String(list.length);
-    $("#gatesLoad").textContent = String(Math.round(list.reduce((s, w) => s + (w.strain || 0), 0) * 10) / 10);
+    const ids = new Set(list.map(w => w.id));
+    const rated = [...dash.modelData.groups.values()].flat().filter(w => ids.has(w.id) && Number.isFinite(w.rpe));
+    $("#gatesLoad").textContent = rated.length ? String(Math.round(rated.reduce((s, w) => s + w.minutes * w.rpe, 0))) : "—";
     const top = list.reduce((t, w) => ("EDCBAS".indexOf(w.rank) > "EDCBAS".indexOf(t) ? w.rank : t), "E");
     $("#gatesRank").textContent = list.length ? top : "--";
     const mins = list.reduce((s, w) => s + (w.duration || 0), 0);
-    $("#gatesTime").textContent = mins >= 60 ? (mins / 60).toFixed(1) + "h" : mins + "m";
-    $("#gateCount").textContent = list.length + " RECORDS";
+    $("#gatesTime").textContent = mins >= 60 ? (mins / 60).toFixed(1) + "h" : Math.round(mins) + "m";
+    $("#gateCount").textContent = list.length + (list.length === 1 ? " record" : " records");
 
     if (!list.length) {
-      $("#gateList").innerHTML = `<div class="empty-list">NO GATES IN THIS WINDOW<br/><button class="btn btn-ghost btn-sm" data-view="link">TURN ON LIVE SYNC</button></div>`;
+      $("#gateList").innerHTML = dash.workouts.length ?
+        `<div class="empty-list">No matching workouts.<br><button class="link-btn">Show all workouts</button></div>` :
+        `<div class="empty-list">Workouts from Apple Health appear here.<br><button class="link-btn" data-view="link">Open Data Link</button></div>`;
+      if (dash.workouts.length) $("#gateList button").onclick = () => {
+        $("#gateSearch").value = "";
+        setGateFilter("all");
+        $("#gateSearch").focus();
+      };
       return;
     }
 
     $("#gateList").innerHTML = list.map((w) => `
       <div class="gate-row">
-        <div class="gate-badge rank-${w.rank}">${w.rank}</div>
+        <div class="gate-badge rank-${esc(w.rank)}">${esc(w.rank)}</div>
         <div class="gate-info">
           <div class="gate-name">${esc(w.name)}</div>
           <div class="gate-meta">${D.fmtShort(w.date)} · ${esc(w.raw)}</div>
         </div>
         <div class="gate-stat gate-time"><strong>${Math.round(w.duration)}m</strong><span>duration</span></div>
         <div class="gate-stat gate-energy"><strong>${D.fmtNum(w.energy)}</strong><span>kcal</span></div>
-        <div class="gate-xp">+${w.xp} XP</div>
-        <div class="gate-cleared">CLEARED</div>
+        <div class="gate-xp">+${esc(w.xp)} XP</div>
       </div>
     `).join("");
   }
@@ -381,7 +441,7 @@
     if (q.claimed) {
       action = `<span class="quest-reward">CLAIMED +${q.xp} XP</span>`;
     } else if (q.complete) {
-      action = `<button class="quest-claim" data-claim="${q.type}:${q.id}">CLAIM +${q.xp}</button>`;
+      action = `<button class="quest-claim" aria-label="Claim +${q.xp} XP · ${esc(q.title)}" data-claim="${q.type}:${q.id}">Claim +${q.xp}</button>`;
     } else {
       action = `<span class="quest-reward">+${q.xp} XP</span>`;
     }
@@ -402,11 +462,11 @@
   function renderQuests(state, dash) {
     $("#dailyQuests").innerHTML = dash.quests.daily.map(questRow).join("");
     $("#weeklyQuests").innerHTML = dash.quests.weekly.map(questRow).join("");
-    $("#dailyProgress").textContent = dash.quests.dailyDone + " / " + dash.quests.dailyAvailable;
-    $("#weeklyProgress").textContent = dash.quests.weeklyDone + " / " + dash.quests.weeklyAvailable;
+    $("#dailyProgress").textContent = dash.quests.dailyAvailable ? dash.quests.dailyDone + " / " + dash.quests.dailyAvailable : "Awaiting sync";
+    $("#weeklyProgress").textContent = dash.quests.weeklyAvailable ? dash.quests.weeklyDone + " / " + dash.quests.weeklyAvailable : "Awaiting sync";
     $("#questStreak").textContent = String(dash.streak);
     $("#questClaimedXp").textContent = D.fmtNum(state.bonusXp || 0);
-    $("#questMiniCount").textContent = dash.quests.dailyDone + " / " + dash.quests.dailyAvailable;
+    $("#questMiniCount").textContent = $("#dailyProgress").textContent;
 
     $("#miniQuests").innerHTML = dash.quests.daily.map((q) => `
       <div class="mini-quest${q.complete ? " is-done" : ""}">
@@ -423,8 +483,9 @@
   function renderArmy(dash) {
     const level = dash.level.level;
     const unlocked = D.SHADOWS.filter((s) => level >= s.level);
-    $("#armyCount").textContent = unlocked.length + " / " + D.SHADOWS.length + " SUMMONED";
-    $("#armyGrid").innerHTML = D.SHADOWS.map((s) => {
+    $("#armyCount").textContent = unlocked.length + " / " + D.SHADOWS.length + " CONNECTED";
+    const visible = D.SHADOWS.filter(s => armyFilter === "all" || (level >= s.level) === (armyFilter === "unlocked"));
+    $("#armyGrid").innerHTML = visible.map((s) => {
       const open = level >= s.level;
       return `<article class="shadow-card ${open ? "is-unlocked" : "is-locked"}">
         ${open ? "" : `<span class="shadow-lock">LOCKED</span>`}
@@ -432,9 +493,15 @@
         <div class="shadow-name">${esc(s.name)}</div>
         <div class="shadow-epithet">${esc(s.epithet)}</div>
         <p class="shadow-role">${open ? esc(s.role) : "An unknown presence waits beyond your current limit."}</p>
-        <div class="shadow-status">${open ? "BOUND TO YOUR SHADOW" : "REQUIRES LV. " + s.level}</div>
+        <div class="shadow-status">${open ? "SPONSOR CONNECTED" : "REQUIRES LV. " + s.level}</div>
       </article>`;
-    }).join("");
+    }).join("") || `<p class="empty-list">${armyFilter === "locked" ? "Every constellation has connected." : "Reach level 5 to meet your first constellation."}</p>`;
+  }
+
+  function filterArmy(filter) {
+    armyFilter = filter;
+    $$("#armyFilters button").forEach(b => b.setAttribute("aria-pressed", String(filter === b.dataset.army)));
+    renderArmy(dashboard);
   }
 
   /* ---------------------------------------------------------
@@ -443,8 +510,8 @@
   function renderLink(state, dash) {
     const imp = state.lastImport;
     const health = window.SystemHealth ? window.SystemHealth.status() : null;
-    const healthLive = !!(health && (health.authorized || health.lastSyncAt));
-    const live = !!imp || healthLive;
+    if (health) window.SystemHealth.render();
+    const live = !!imp && !health?.lastError;
     const chip = $("#linkChip");
     const syncChip = $("#syncChip");
     const stateEl = $("#linkState");
@@ -455,31 +522,22 @@
     [chip, syncChip, stateEl].forEach((el) => {
       if (el) el.classList.toggle("is-live", live);
     });
-    if (linkChipText) {
-      linkChipText.textContent = health && health.syncing ? "HEALTH SYNCING"
-        : health && health.partial ? "PARTIAL HEALTH LINK"
-        : healthLive ? "GOOGLE HEALTH LINK"
-        : live ? "ARCHIVE LINKED" : "AWAITING SYNC";
-    }
-    if (syncChipText) {
-      syncChipText.textContent = health && health.syncing ? "HEALTH SYNCING"
-        : health && health.partial ? "PARTIAL HEALTH LINK"
-        : healthLive ? "GOOGLE HEALTH LIVE"
-        : live ? "ARCHIVE SYNCED" : "AWAITING SYNC";
-    }
-    if (label) {
-      label.textContent = health && health.partial ? "PARTIAL HEALTH LINK"
-        : healthLive ? "GOOGLE HEALTH LIVE"
-        : live ? "ARCHIVE LINKED" : "SIGNAL LOST";
-    }
+    const signal = health?.syncing ? "HEALTH SYNCING" : health?.lastError ? "CHECK ACCESS"
+      : health?.lastSyncAt ? "APPLE HEALTH SYNCED" : live ? "ARCHIVE LINKED" : "";
+    if (linkChipText) linkChipText.textContent = signal || "AWAITING SYNC";
+    if (syncChipText) syncChipText.textContent = health?.syncing ? "SYNCING" : health?.lastError ? "ACCESS"
+      : health?.lastSyncAt ? "SYNCED" : live ? "ARCHIVE" : "LINK";
+    if (label) label.textContent = signal || "Ready to connect";
+    $("#syncBtn").setAttribute("aria-busy", String(!!health?.syncing));
+    $("#syncBtn span").textContent = health?.syncing ? "Syncing" : "Sync";
+    $(".score-grid").classList.toggle("loading", !!health?.syncing && !dash.hasData);
+    $(".score-grid").setAttribute("aria-busy", String(!!health?.syncing));
 
     $("#linkStatusText").textContent = health && health.syncing ? "SYNCING"
       : health && health.lastError ? "ERROR"
-      : health && health.authorized ? (health.partial ? "PARTIAL" : "LIVE")
-      : health && health.lastSyncAt ? "LINKED"
       : live ? "SYNCED" : "STANDBY";
     $("#lastSyncText").textContent = D.fmtDateTime(state.lastSync);
-    $("#linkSourceText").textContent = imp ? imp.source : healthLive ? "Google Health" : "—";
+    $("#linkSourceText").textContent = imp ? imp.source : "—";
     $("#linkSourceText").title = imp ? imp.filename : "";
     $("#archiveRange").textContent = imp && imp.rangeStart && imp.rangeEnd
       ? (imp.rangeStart === imp.rangeEnd
@@ -493,40 +551,22 @@
     const status = $("#importStatus");
     if (status) {
       status.classList.toggle("is-live", live);
-      if (health && health.lastError) {
-        status.innerHTML = `<div class="import-status-mark">!</div><div>
-             <strong>GOOGLE HEALTH ERROR</strong>
-             <p>${esc(health.lastError)}</p>
-           </div>`;
-      } else if (health && health.authorized) {
-        const autoNote = health.autoSync
-          ? health.autoSyncPaused
-            ? ` Live sync is paused (${esc(health.autoSyncPaused)}); press RENEW GOOGLE HEALTH SYNC to resume.`
-            : " Live sync refreshes the archive every minute while this tab is open."
-          : " Press TURN ON GOOGLE HEALTH SYNC to refresh the archive.";
-        status.innerHTML = `<div class="import-status-mark">✓</div><div>
-             <strong>${health.partial ? "PARTIAL GOOGLE HEALTH LINK" : "GOOGLE HEALTH CONNECTED"}</strong>
-             <p>Authorized for this browser session. ${health.partial ? "Some read scopes were not granted, so those metrics stay blank. " : ""}${autoNote}</p>
-           </div>`;
+      if (health?.apple) {
+        const title = health.syncing ? "READING APPLE HEALTH" : health.lastError ? "APPLE HEALTH"
+          : imp ? "ARCHIVE ACTIVE" : "CONNECT APPLE HEALTH";
+        const detail = health.lastError || (imp ? `${imp.source} · ${imp.days} days · ${imp.workouts} workouts`
+          : "Connect Apple Health to import your iPhone health records.");
+        status.innerHTML = `<div class="import-status-mark">${health.lastError ? "!" : imp ? "✓" : "·"}</div>
+          <div><strong>${title}</strong><p>${esc(detail)}</p></div>`;
       } else if (imp) {
         status.innerHTML = `<div class="import-status-mark">✓</div><div>
-             <strong>ARCHIVE ACTIVE · ${imp.days} DAYS · ${imp.workouts} GATES</strong>
+             <strong>ARCHIVE ACTIVE · ${esc(imp.days)} DAYS · ${esc(imp.workouts)} GATES</strong>
              <p>${esc(imp.filename || "health archive")} processed locally. Scores recalculated from ${D.fmtShort(imp.rangeStart || dash.activeKey)}${imp.rangeEnd ? " – " + D.fmtShort(imp.rangeEnd) : ""}.</p>
-           </div>`;
-      } else if (health && health.lastSyncAt) {
-        const autoNote = health.autoSync
-          ? health.autoSyncPaused
-            ? ` Live sync is paused (${esc(health.autoSyncPaused)}). Press RENEW GOOGLE HEALTH SYNC to resume.`
-            : " Live sync will resume after the next successful refresh."
-          : " Press TURN ON GOOGLE HEALTH SYNC to refresh your archive.";
-        status.innerHTML = `<div class="import-status-mark">✓</div><div>
-             <strong>GOOGLE HEALTH LINKED</strong>
-             <p>Authorization is session-only.${autoNote}</p>
            </div>`;
       } else {
         status.innerHTML = `<div class="import-status-mark">!</div><div>
              <strong>NO ARCHIVE DETECTED</strong>
-             <p>Connect Google Health and sync at least one day of data to initialize scores, stats and quests.</p>
+              <p>Import a backup or load the demo to initialize scores, stats and scenarios.</p>
            </div>`;
       }
     }
@@ -536,17 +576,13 @@
       ? metrics.map((m) => `<span class="metric-chip"><i></i>${esc(D.METRIC_LABELS[m] || m)}</span>`).join("")
       : `<span class="metric-chip is-empty">NO METRICS DETECTED</span>`;
 
-    const imports = state.imports || [];
-    $("#importHistory").innerHTML = imports.length
-      ? imports.map((h) => `<div class="history-item">
-          <strong title="${esc(h.filename)}">${esc(h.filename)}</strong>
-          <span>${D.fmtDateTime(h.at)}</span>
-          <small>${esc(h.source)} · ${h.days} days · ${h.workouts} gates</small>
-        </div>`).join("")
-      : `<div class="history-empty">NO SYNC HISTORY ON RECORD</div>`;
-
     const banner = $("#emptyBanner");
     if (banner) banner.hidden = dash.hasData;
+    $("#statusMetrics").hidden = $("#statusHistory").hidden = !dash.hasData;
+    if (!dash.hasData && health?.apple) {
+      $("#welcomeCopy").textContent = health.lastError || (health.syncing ? "Reading your activity, sleep and recovery data…" :
+        "Connect Apple Health to see your scores. Choose what to share, or start a workout without connecting.");
+    }
   }
 
   /* ---------------------------------------------------------
@@ -583,27 +619,42 @@
      --------------------------------------------------------- */
   function render(state) {
     const dash = D.computeDashboard(state);
+    archive = state;
+    dashboard = dash;
+    applyAppearance(state);
+    renderDock(state);
     renderProfile(state, dash);
     renderScores(dash);
+    window.ScoreDetails.render(dash);
     renderStats(dash);
     renderVitals(dash);
     renderHeatmap(dash);
     renderInsights(dash);
-    renderGates(dash);
     renderQuests(state, dash);
-    if (window.SystemTraining) window.SystemTraining.render(state);
-    if (window.SystemBody) window.SystemBody.render(state);
+    renderSection();
     if (window.SystemCloud) window.SystemCloud.render(state);
-    renderArmy(dash);
     renderLink(state, dash);
     renderLog(state);
 
     const statusDate = $("#statusDate");
     if (statusDate) {
-      statusDate.textContent = D.fmtFull(dash.activeKey) + (dash.activeKey !== dash.today ? " · LATEST RECORD" : "");
+      statusDate.textContent = (dash.activeKey === dash.today ? "TODAY" : "LATEST") + " · " + D.fmtFull(dash.activeKey);
     }
     renderClock();
     return dash;
+  }
+
+  // Defer long lists and training analysis until their screen is open.
+  function renderSection() {
+    if (currentView === "training") window.SystemTraining?.render(archive);
+    const focused = currentView === "training" && !!archive.training?.activeSession;
+    if (document.body.classList.contains("in-workout") !== focused) {
+      document.body.classList.toggle("in-workout", focused);
+      window.dispatchEvent(new CustomEvent("arise:workoutFocus", { detail: focused }));
+    }
+    if (currentView === "gates") renderGates(dashboard);
+    if (currentView === "army") renderArmy(dashboard);
+    if (currentView === "body" || currentView === "link") window.SystemBody?.render(archive);
   }
 
   function renderClock() {
@@ -618,6 +669,106 @@
   /* ---------------------------------------------------------
      mobile command deck
      --------------------------------------------------------- */
+  // Keep destinations stable between visits. Only the three middle tabs are editable.
+  const destinations = {
+    status: ["Status", "Status", "Reader vitals"],
+    hydration: ["Water", "Hydration", "Log water and set your target"],
+    training: ["Train", "Training Hall", "Workouts and sets"],
+    quests: ["Scenarios", "Scenarios", "Daily and weekly rewards"],
+    body: ["Body", "Body Log", "Checkpoints and strength"],
+    gates: ["Stories", "Story Archive", "Workout history"],
+    army: ["Stars", "Constellations", "Unlocked allies"],
+    link: ["Link", "Data Link", "Apple Health and backups"]
+  };
+
+  function shortcuts() {
+    return Object.keys(destinations).filter(id => id !== "status" && $("#view-" + id));
+  }
+
+  function dockTabs(saved) {
+    const available = shortcuts();
+    const defaults = [available.includes("hydration") ? "hydration" : "gates", "training", "quests"];
+    if (!Array.isArray(saved) || saved.length !== 3 || new Set(saved).size !== 3) return defaults;
+    // Keep valid shortcuts in their original positions when a screen is retired.
+    const replacements = defaults.filter(id => !saved.includes(id));
+    return saved.map(id => available.includes(id) ? id : replacements.shift());
+  }
+
+  function navIcon(id) {
+    return $(`.nav-btn[data-view="${id}"] svg`).outerHTML;
+  }
+
+  function highlightTab() {
+    const more = $("#mobileMore");
+    const inMore = !!$(`.sheet-link[data-view="${currentView}"]`);
+    $$(".dock-btn, .sheet-link, .nav-btn").forEach(button => {
+      const selected = button === more ? inMore : button.dataset.view === currentView;
+      button.classList.toggle("is-active", selected);
+      if (selected) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+  }
+
+  function renderDock(state) {
+    const tabs = dockTabs(state.dock);
+    const dock = $(".dock-inner");
+    if (dock.dataset.tabs === tabs.join()) return;
+    dock.dataset.tabs = tabs.join();
+    $$(".dock-btn[data-view], .dock-badge").forEach(b => b.remove());
+    $("#mobileMore").setAttribute("aria-label", "More");
+    $("#mobileMore").insertAdjacentHTML("beforebegin", ["status", ...tabs].map(id =>
+      `<button class="dock-btn" data-view="${id}" aria-label="${destinations[id][0]}">
+         <span class="dock-icon">${navIcon(id)}</span><span class="dock-label">${destinations[id][0]}</span>
+       </button>`).join(""));
+    ($('.dock-btn[data-view="quests"]') || $("#mobileMore")).insertAdjacentHTML("beforeend",
+      '<span class="dock-badge" aria-hidden="true" hidden></span>');
+    $(".sheet-links").innerHTML = shortcuts().filter(id => !tabs.includes(id)).map(id =>
+      `<button class="sheet-link" data-view="${id}">${navIcon(id)}
+        <span><strong>${destinations[id][1]}</strong> <small>${destinations[id][2]}</small></span>
+        <span class="sheet-arrow" aria-hidden="true">›</span></button>`).join("");
+    highlightTab();
+  }
+
+  function editDock(saved, save) {
+    const tabs = dockTabs(saved);
+    const choices = shortcuts();
+    let selected = 0;
+    closeMobileSheet();
+    openModal({
+      eyebrow: "Navigation",
+      title: "Customize tabs",
+      body: `<p>Choose a position, then tap a shortcut. The rest stay in More.</p>
+        <div class="dock-slots" role="group" aria-label="Middle tab positions"></div>
+        <div class="dock-options">${choices.map(id =>
+          `<button>${navIcon(id)}<span>${destinations[id][1]}</span></button>`).join("")}</div>
+        <button class="link-btn" id="dockReset">RESTORE DEFAULTS</button>`,
+      actions: [{ label: "CANCEL" }, { label: "SAVE TABS", kind: "primary", onClick: () => !save(tabs) }]
+    });
+    function update() {
+      $(".dock-slots").innerHTML = tabs.map((id, i) =>
+        `<button aria-pressed="${i === selected}" aria-label="${destinations[id][0]}, position ${i + 1}">
+          ${navIcon(id)}${destinations[id][0]}</button>`).join("");
+      $$(".dock-slots button").forEach((btn, i) => btn.onclick = () => {
+        selected = i;
+        update();
+        $$(".dock-slots button")[i].focus({ preventScroll: true });
+      });
+      $$(".dock-options button").forEach((btn, i) => {
+        const id = choices[i];
+        btn.setAttribute("aria-pressed", String(id === tabs[selected]));
+        btn.onclick = () => {
+          const other = tabs.indexOf(id);
+          if (other >= 0) tabs[other] = tabs[selected];
+          tabs[selected] = id;
+          update();
+          haptic();
+        };
+      });
+    }
+    $("#dockReset").onclick = () => { tabs.splice(0, 3, ...dockTabs()); update(); };
+    update();
+  }
+
   function toggleMobileSheet(force) {
     const sheet = $("#mobileSheet");
     const scrim = $("#mobileSheetScrim");
@@ -628,6 +779,8 @@
     sheet.setAttribute("aria-hidden", open ? "false" : "true");
     scrim.hidden = !open;
     if (more) more.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) enterDialog(sheet, $("#mobileSheetClose"));
+    else leaveDialog(sheet);
   }
 
   function closeMobileSheet() {
@@ -637,39 +790,44 @@
   /* ---------------------------------------------------------
      views
      --------------------------------------------------------- */
-  function setView(view) {
-    if (!view) return;
+  function setView(view, resume = false) {
+    if (!destinations[view] || !document.getElementById("view-" + view)) return;
+    // Switching dock tabs resumes a long log; tapping the active tab returns to its top.
+    const restoreY = resume && currentView !== view ? scrollPositions.get(view) : 0;
+    scrollPositions.set(currentView, window.scrollY);
     currentView = view;
-    $$(".nav-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
-    $$(".dock-btn[data-view], .sheet-link[data-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
-    const dockMore = $("#mobileMore");
-    if (dockMore) dockMore.classList.toggle("is-active", ["quests", "army", "link"].indexOf(view) !== -1);
+    document.body.dataset.screen = view;
+    highlightTab();
     closeMobileSheet();
     $$(".view").forEach((v) => v.classList.toggle("is-active", v.id === "view-" + view));
+    renderSection();
     if (location.hash !== "#" + view) {
       try { history.replaceState(null, "", "#" + view); } catch (err) { /* file protocol */ }
     }
-    const titles = {
-      status: "Status", gates: "Gate Log", quests: "Quests", training: "Training Grounds", body: "Body Log", army: "Shadow Army", link: "Data Link"
-    };
-    document.title = "ARISE // " + (titles[view] || "Hunter System");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.title = "ALTAR // " + destinations[view][1];
+    if (view === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
+    window.scrollTo(0, restoreY || 0);
   }
 
   function getView() {
     return currentView;
   }
 
-  function setGateFilter(state, filter) {
-    gateFilter = filter;
-    const dash = D.computeDashboard(state);
-    renderGates(dash);
+  function setGateFilter(filter) {
+    if (filter) gateFilter = filter;
+    renderGates(dashboard);
   }
 
   /* ---------------------------------------------------------
      overlays / notifications
      --------------------------------------------------------- */
   function toast(type, title, message) {
+    if ((type === "warn" || type === "error") && $("#modal.is-open")) {
+      const alert = $("#modalAlert");
+      alert.textContent = `${title}: ${message}`;
+      alert.hidden = false;
+      return;
+    }
     const host = $("#toasts");
     if (!host) return;
     const el = document.createElement("div");
@@ -679,14 +837,13 @@
     el.innerHTML = `<span class="toast-mark">${mark}</span><div><strong></strong><p></p></div>`;
     el.querySelector("strong").textContent = title || "SYSTEM";
     el.querySelector("p").textContent = message || "";
-    host.appendChild(el);
+    host.replaceChildren(el);
     const remove = () => {
       if (!el.isConnected) return;
       el.classList.add("is-out");
       setTimeout(() => el.remove(), 280);
     };
-    el.addEventListener("click", remove);
-    setTimeout(remove, 5600);
+    setTimeout(remove, type === "success" ? 2900 : 5600);
   }
 
   function working(on, text) {
@@ -697,23 +854,60 @@
     el.setAttribute("aria-hidden", on ? "false" : "true");
   }
 
+  const dialogs = new Map();
+  function updateLayers() {
+    const top = Array.from(dialogs.keys()).at(-1);
+    for (const element of $$("#app, #mobileDock, #mobileSheet, #modal, #levelup")) {
+      element.inert = !!top && element !== top;
+    }
+    document.documentElement.classList.toggle("dialog-open", !!top);
+  }
+
+  function enterDialog(overlay, target) {
+    if (!dialogs.has(overlay)) dialogs.set(overlay, document.activeElement);
+    updateLayers();
+    target.focus({preventScroll:true});
+  }
+
+  function leaveDialog(overlay) {
+    if (!dialogs.has(overlay)) return;
+    const previous = dialogs.get(overlay);
+    dialogs.delete(overlay);
+    updateLayers();
+    if (previous?.isConnected && !previous.closest('[aria-hidden="true"], [inert]')) {
+      previous.focus({preventScroll:true});
+    }
+  }
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Tab" || !dialogs.size) return;
+    const top = Array.from(dialogs.keys()).at(-1);
+    const targets = $$("button:enabled, input:enabled, select:enabled, textarea:enabled, summary, a[href]", top)
+      .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
+    const index = targets.indexOf(document.activeElement);
+    if (index < 0 || (event.shiftKey ? index === 0 : index === targets.length - 1)) {
+      event.preventDefault();
+      targets.at(event.shiftKey ? -1 : 0)?.focus();
+    }
+  });
+
   function showLevelUp(info, newShadows) {
     const overlay = $("#levelup");
     if (!overlay) return;
     $("#luLevel").textContent = String(info.level);
-    const rankName = info.rank.name === "NATIONAL LEVEL" ? "NATIONAL LEVEL HUNTER" :
-      info.rank.name === "MONARCH" ? "SHADOW MONARCH" : info.rank.name + " HUNTER";
+    const rankName = info.rank.name;
     $("#luRank").textContent = rankName;
     if (newShadows && newShadows.length) {
       const names = newShadows.map((s) => s.name).join(" · ");
       $("#luCopy").textContent = (newShadows.length === 1
-        ? "A new shadow answers your call — " + names + ", " + newShadows[0].epithet + "."
-        : "New shadows answer your call — " + names + ".");
+        ? "A constellation is watching — " + names + ", " + newShadows[0].epithet + "."
+        : "New constellations are watching — " + names + ".");
     } else {
       $("#luCopy").textContent = "Your body has adapted. New strength is available to you.";
     }
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
+    enterDialog(overlay, $("#luClose"));
   }
 
   function hideLevelUp() {
@@ -721,11 +915,26 @@
     if (!overlay) return;
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
+    leaveDialog(overlay);
+  }
+
+  function validFields(overlay) {
+    for (const input of $$("input:enabled:not([readonly])", overlay)) {
+      if (!input.getClientRects().length) continue;
+      input.required = true;
+      if (!input.reportValidity()) return false;
+    }
+    return true;
   }
 
   function openModal(opts) {
     const overlay = $("#modal");
     if (!overlay) return;
+    $(".modal-card", overlay).scrollTop = 0;
+    const alert = $("#modalAlert");
+    alert.hidden = true;
+    $("#toasts").replaceChildren();
+    $(".modal-head .eyebrow", overlay).textContent = opts.eyebrow || "System prompt";
     $("#modalTitle").textContent = opts.title || "System Prompt";
     $("#modalBody").innerHTML = opts.body || "";
     const actions = $("#modalActions");
@@ -736,15 +945,25 @@
       btn.textContent = a.label || "OK";
       btn.dataset.index = String(i);
       btn.addEventListener("click", () => {
+        alert.hidden = true;
         const keep = a.onClick ? a.onClick(overlay) : false;
-        if (a.close !== false && keep !== true) closeModal();
+        if (keep !== true && !alert.hidden) {
+          const message = alert.textContent;
+          alert.hidden = true;
+          queueMicrotask(() => toast("warn", message, ""));
+        }
+        if (btn.isConnected && a.close !== false && keep !== true) closeModal();
       });
       actions.appendChild(btn);
     });
+    actions.prepend(alert);
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
-    const input = overlay.querySelector("input, textarea");
-    if (input) setTimeout(() => { input.focus(); input.select(); }, 60);
+    const input = overlay.querySelector("input:not([type=date], [type=month], [type=checkbox], [type=hidden], [readonly]), textarea");
+    const first = overlay.querySelector("[data-initial-focus]");
+    const preset = input?.id === "logName" && input.value;
+    enterDialog(overlay, first || (preset ? $("#modalActions .btn-primary") : input || $("#modalClose")));
+    if (!first && !preset && input?.type === "text") input.select();
   }
 
   function closeModal() {
@@ -752,9 +971,16 @@
     if (!overlay) return;
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
+    leaveDialog(overlay);
   }
 
   window.SystemUI = {
+    validFields,
+    applyAppearance,
+    filterArmy,
+    haptic,
+    editDock,
+    openScore,
     render,
     renderClock,
     setView,

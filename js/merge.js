@@ -25,7 +25,7 @@
 
   function newSectionTimes(local, remote) {
     const merged = Object.assign({}, local.sync.sections || {}, remote.sync.sections || {});
-    ["settings", "health", "claimed", "training", "body", "strength", "logs"].forEach((key) => {
+    ["settings", "health", "scoring", "claimed", "training", "body", "strength", "logs"].forEach((key) => {
       merged[key] = Math.max(sectionTime(local, key), sectionTime(remote, key));
     });
     return merged;
@@ -33,7 +33,7 @@
 
   function mergeDeleted(localDeleted, remoteDeleted) {
     const out = {};
-    ["trainingLogs", "bodyEntries", "strengthEntries"].forEach((bucket) => {
+    ["trainingLogs", "trainingSessions", "bodyEntries", "strengthEntries"].forEach((bucket) => {
       const a = (localDeleted && localDeleted[bucket]) || {};
       const b = (remoteDeleted && remoteDeleted[bucket]) || {};
       const ids = Array.from(new Set(Object.keys(a).concat(Object.keys(b))));
@@ -55,7 +55,6 @@
     const training = s.training || {};
     const body = s.body || {};
     const strength = s.strength || {};
-    const health = s.health || {};
     const pick = {
       version: s.version,
       hunter: s.hunter,
@@ -63,9 +62,11 @@
       notifications: s.notifications !== false,
       bonusXp: num(s.bonusXp),
       goals: s.goals,
+      scoring: s.scoring,
+      dock: s.dock,
+      appearance: s.appearance,
       days: s.days,
       workouts: s.workouts,
-      imports: s.imports,
       claimed: s.claimed,
       lastSync: s.lastSync,
       lastImport: s.lastImport,
@@ -73,17 +74,13 @@
       training: {
         activeWeek: training.activeWeek,
         selectedDay: training.selectedDay,
-        weeks: training.weeks || []
+        weeks: training.weeks || [],
+        logs: training.logs || [],
+        sessions: training.sessions || [],
+        activeSession: training.activeSession || null
       },
       body: { entries: body.entries || [] },
       strength: { entries: strength.entries || [] },
-      health: {
-        lastSyncAt: num(health.lastSyncAt),
-        autoSync: health.autoSync === true,
-        scopes: health.scopes || [],
-        email: health.email || null,
-        lastError: health.lastError || null
-      },
       deleted: s.deleted,
       sync: { sections: s.sync.sections || {} }
     };
@@ -157,7 +154,7 @@
   function merge(localRaw, remoteRaw) {
     const local = D.normalizeState(localRaw);
     const remote = D.normalizeState(remoteRaw);
-    const out = D.normalizeState(local);
+    const out = D.normalizeState(clone(local));
     const times = newSectionTimes(local, remote);
     out.sync = {
       deviceId: local.sync.deviceId,
@@ -170,20 +167,18 @@
     out.sound = settingsWinner.sound !== false;
     out.notifications = settingsWinner.notifications !== false;
     out.goals = clone(settingsWinner.goals || local.goals);
-    out.health.autoSync = settingsWinner.health.autoSync === true;
-    out.health.scopes = Array.isArray(settingsWinner.health.scopes) ? clone(settingsWinner.health.scopes) : [];
-    out.health.email = settingsWinner.health.email || null;
-    out.health.lastError = settingsWinner.health.lastError || null;
+    out.dock = clone(settingsWinner.dock);
+    out.appearance = settingsWinner.appearance;
 
-    const remoteArchiveAt = Math.max(num(remote.health.lastSyncAt), num(remote.lastSync));
-    const localArchiveAt = Math.max(num(local.health.lastSyncAt), num(local.lastSync));
+    const remoteArchiveAt = Math.max(sectionTime(remote, "health"), Date.parse(remote.lastSync) || 0);
+    const localArchiveAt = Math.max(sectionTime(local, "health"), Date.parse(local.lastSync) || 0);
     const archiveWinner = remoteArchiveAt > localArchiveAt ? remote : local;
     out.days = clone(archiveWinner.days);
     out.workouts = clone(archiveWinner.workouts);
-    out.imports = clone(archiveWinner.imports);
     out.lastSync = archiveWinner.lastSync || null;
     out.lastImport = clone(archiveWinner.lastImport);
-    out.health.lastSyncAt = archiveWinner.health.lastSyncAt || null;
+    out.scoring = clone(sectionTime(remote, "scoring") > sectionTime(local, "scoring") ? remote.scoring : local.scoring);
+    delete out.fitnessHistory; // Regenerate after workout and health records have both merged.
 
     const claimed = {};
     Object.keys(local.claimed || {}).forEach((key) => { if (local.claimed[key]) claimed[key] = true; });
@@ -203,6 +198,13 @@
       (item) => item.id,
       out.deleted.trainingLogs
     );
+    trainingBase.sessions = mergeRecords(
+      local.training?.sessions, remote.training?.sessions, item => item.id, out.deleted.trainingSessions
+    );
+    // An unrelated plan edit on another device must not stop a running timer.
+    const active = [local.training?.activeSession, remote.training?.activeSession].find(item =>
+      item && !trainingBase.sessions.some(s => s.id === item.id) && !out.deleted.trainingSessions[item.id]);
+    trainingBase.activeSession = active ? clone(active) : null;
     out.training = trainingBase;
 
     const bodyWinner = sectionTime(remote, "body") > sectionTime(local, "body") ? remote : local;

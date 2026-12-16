@@ -1,38 +1,36 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "arise-hunter-v18";
+const CACHE = "altar-reader-v43";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=18",
+  "./styles.css?v=43",
+  "./assets/night-gate.svg",
   "./manifest.webmanifest",
-  "./firebase-config.js?v=18",
-  "./assets/fonts.css",
+  "./firebase-config.js?v=43",
+  "./assets/fonts.css?v=43",
   "./assets/fonts/Orbitron-500.woff2",
-  "./assets/fonts/Rajdhani-400.woff2",
-  "./assets/fonts/Rajdhani-500.woff2",
-  "./assets/fonts/Rajdhani-600.woff2",
-  "./assets/fonts/Rajdhani-700.woff2",
-  "./assets/fonts/ShareTechMono-400.woff2",
+  "./assets/fonts/Inter-latin.woff2",
+  "./assets/icons/altar-star-stream.png",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/apple-touch-icon.png",
   "./assets/icons/favicon-32.png",
-  "./js/data.js?v=18",
-  "./js/ui.js?v=18",
-  "./js/training.js?v=18",
-  "./js/body.js?v=18",
-  "./js/merge.js?v=18",
-  "./js/cloud.js?v=18",
-  "./js/health.js?v=18",
-  "./js/app.js?v=18",
-  "https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js",
-  "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth-compat.js",
-  "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-compat.js"
+  "./js/scoring.js?v=43",
+  "./js/health-model.js?v=43",
+  "./js/data.js?v=43",
+  "./js/ui.js?v=43",
+  "./js/profile.js?v=43",
+  "./js/score-details.js?v=43",
+  "./js/training.js?v=43",
+  "./js/body.js?v=43",
+  "./js/merge.js?v=43",
+  "./js/cloud.js?v=43",
+  "./js/app.js?v=43"
 ].map(abs);
 
 self.addEventListener("install", (event) => {
@@ -46,7 +44,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith("arise-hunter-v") || key.startsWith("altar-reader-v")) && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

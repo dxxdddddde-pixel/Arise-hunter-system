@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // data core
+   ALTAR // data core
    Storage, health data parsing, scoring and game systems.
    Runs entirely client-side. No data leaves the browser.
    ========================================================= */
@@ -7,41 +7,42 @@
   "use strict";
 
   const STORAGE_KEY = "arise-hunter-system-v1";
+  const model = window.HealthModel;
   const DAY_MS = 86400000;
 
   /* ---------------------------------------------------------
      constants
      --------------------------------------------------------- */
   const RANKS = [
-    { min: 1, key: "E", name: "E-RANK" },
-    { min: 5, key: "D", name: "D-RANK" },
-    { min: 10, key: "C", name: "C-RANK" },
-    { min: 16, key: "B", name: "B-RANK" },
-    { min: 24, key: "A", name: "A-RANK" },
-    { min: 34, key: "S", name: "S-RANK" },
-    { min: 50, key: "N", name: "NATIONAL LEVEL" },
-    { min: 70, key: "M", name: "MONARCH" }
+    { min: 1, key: "E", name: "FIRST READER" },
+    { min: 5, key: "D", name: "INCARNATION" },
+    { min: 10, key: "C", name: "WANDERER" },
+    { min: 16, key: "B", name: "PROPHET" },
+    { min: 24, key: "A", name: "STORY WEAVER" },
+    { min: 34, key: "S", name: "CONSTELLATION" },
+    { min: 50, key: "N", name: "NEBULA" },
+    { min: 70, key: "M", name: "OLDEST DREAM" }
   ];
 
   const SHADOWS = [
-    { id: "igris", name: "IGRIS", epithet: "Blood-Red Commander", level: 5, sigil: "I", role: "Knight of the legion. Sharpens strength and shields your recovery." },
-    { id: "iron", name: "IRON", epithet: "Steel Fist", level: 8, sigil: "II", role: "Immovable vanguard. Converts heavy training load into raw power." },
-    { id: "tusk", name: "TUSK", epithet: "High Orc Shaman", level: 12, sigil: "III", role: "Keeper of mana. Rewards deep sleep and steady vital signs." },
-    { id: "kaisel", name: "KAISEL", epithet: "Sky Wyvern", level: 16, sigil: "IV", role: "Winged scout. Amplifies distance covered and cardio output." },
-    { id: "beru", name: "BERU", epithet: "Ant King", level: 20, sigil: "V", role: "Apex predator. Devours fatigue and accelerates adaptation." },
-    { id: "greed", name: "GREED", epithet: "Gatekeeper", level: 25, sigil: "VI", role: "Sentinel of the threshold. Strengthens consistency and streaks." },
-    { id: "bellion", name: "BELLION", epithet: "Grand Marshal", level: 30, sigil: "VII", role: "First shadow soldier. Commands the army in your name." },
-    { id: "kamish", name: "KAMISH", epithet: "Dragon of Ruin", level: 40, sigil: "VIII", role: "Calamity bound to your will. Opens the upper echelons of the legion." },
-    { id: "tank", name: "TANK", epithet: "Ironhide Sentinel", level: 44, sigil: "IX", role: "Unbreakable rear guard. Turns heavy sets into immovable mass." },
-    { id: "cerberus", name: "CERBERUS", epithet: "Hound of the Threshold", level: 48, sigil: "X", role: "Three-headed hunter. Guards every gate you have cleared." },
-    { id: "naberius", name: "NABERIUS", epithet: "Duke of the Abyss", level: 52, sigil: "XI", role: "Abyssal tactician. Rewards precision in every programmed week." },
-    { id: "baran", name: "BARAN", epithet: "Demon Monarch", level: 56, sigil: "XII", role: "A monarch's will, bent to yours. Amplifies your darkest training blocks." },
-    { id: "valtan", name: "VALTAN", epithet: "Beast Sovereign", level: 62, sigil: "XIII", role: "Raw instinct incarnate. Feeds on progressive overload and rising volume." },
-    { id: "rakan", name: "RAKAN", epithet: "Flame Sovereign", level: 68, sigil: "XIV", role: "Eternal fire bound to your banner. Burns away stagnation." },
-    { id: "yogumunt", name: "YOGUMUNT", epithet: "Death General", level: 76, sigil: "XV", role: "Marshal of the fallen. Counts every personal record as a tribute." },
-    { id: "levia", name: "LEVIA", epithet: "Tide Sovereign", level: 84, sigil: "XVI", role: "Master of currents. Keeps recovery flowing through the legion." },
-    { id: "terak", name: "TERAK", epithet: "Stone Sovereign", level: 90, sigil: "XVII", role: "The bedrock of your army. Nothing moves it but your command." },
-    { id: "eternal", name: "ETERNAL SHADOW", epithet: "Apex of the Legion", level: 96, sigil: "XVIII", role: "The final evolution. Every foe you have conquered stands behind you." }
+    { id: "igris", name: "Keeper of the Last Page", epithet: "Constellation I", level: 5, sigil: "I", role: "Records the first chapter of your training." },
+    { id: "iron", name: "Torch of the Eastern Line", epithet: "Constellation II", level: 8, sigil: "II", role: "Carries the light of a consistent routine." },
+    { id: "tusk", name: "The Midnight Librarian", epithet: "Constellation III", level: 12, sigil: "III", role: "Keeps watch over your nights of rest." },
+    { id: "kaisel", name: "Traveller of the First Station", epithet: "Constellation IV", level: 16, sigil: "IV", role: "Follows your path through the city." },
+    { id: "beru", name: "The Silent Navigator", epithet: "Constellation V", level: 20, sigil: "V", role: "Marks the distance between milestones." },
+    { id: "greed", name: "Watcher of the Fourth Wall", epithet: "Constellation VI", level: 25, sigil: "VI", role: "Remembers each day you returned." },
+    { id: "bellion", name: "Master of the Unread Map", epithet: "Constellation VII", level: 30, sigil: "VII", role: "Charts your progress through every scenario." },
+    { id: "kamish", name: "The Bronze Messenger", epithet: "Constellation VIII", level: 40, sigil: "VIII", role: "Carries news of a personal best." },
+    { id: "tank", name: "Keeper of a Thousand Steps", epithet: "Constellation IX", level: 44, sigil: "IX", role: "Follows your footsteps across the Star Stream." },
+    { id: "cerberus", name: "The Unbroken Compass", epithet: "Constellation X", level: 48, sigil: "X", role: "Points the way back after a missed day." },
+    { id: "naberius", name: "Cartographer of Dusk", epithet: "Constellation XI", level: 52, sigil: "XI", role: "Records quiet evenings and early starts." },
+    { id: "baran", name: "Witness of the Empty Throne", epithet: "Constellation XII", level: 56, sigil: "XII", role: "Witnesses your longest training streak." },
+    { id: "valtan", name: "The Patient Sword", epithet: "Constellation XIII", level: 62, sigil: "XIII", role: "Honours careful technique before heavier loads." },
+    { id: "rakan", name: "Morning Star of Seoul", epithet: "Constellation XIV", level: 68, sigil: "XIV", role: "Greets the opening of a new chapter." },
+    { id: "yogumunt", name: "Scribe of the Unwritten End", epithet: "Constellation XV", level: 76, sigil: "XV", role: "Writes down the small gains between records." },
+    { id: "levia", name: "Ferryman of the Milky Way", epithet: "Constellation XVI", level: 84, sigil: "XVI", role: "Follows your journey across the night sky." },
+    { id: "terak", name: "Guardian of the Final Platform", epithet: "Constellation XVII", level: 90, sigil: "XVII", role: "Keeps your place at the end of the line." },
+    { id: "eternal", name: "The Oldest Dream", epithet: "Constellation XVIII", level: 96, sigil: "XVIII", role: "Remembers the whole story, from the first page." }
   ];
 
   const METRIC_LABELS = {
@@ -50,7 +51,10 @@
     basalEnergy: "Basal Energy",
     exerciseMinutes: "Exercise",
     sleepHours: "Sleep",
-    hrv: "HRV",
+    hrv: "HRV (SDNN)",
+    rmssd: "Nightly RMSSD",
+    quietRMSSD: "Quiet RMSSD",
+    quietHR: "Stationary heart rate",
     rhr: "Resting HR",
     respiratory: "Respiratory",
     vo2max: "VO2 Max",
@@ -60,9 +64,9 @@
   };
 
   const GATE_NAMES = [
-    { test: /run|jog|track|sprint/i, name: "Gate of the Swift", type: "cardio" },
+    { test: /run|jog|track|sprint/i, name: "The First Station", type: "cardio" },
     { test: /walk/i, name: "Whispering Path", type: "cardio" },
-    { test: /cycl|bike|spin/i, name: "Windward Gate", type: "cardio" },
+    { test: /cycl|bike|spin/i, name: "Windward Chapter", type: "cardio" },
     { test: /swim/i, name: "Abyssal Basin", type: "cardio" },
     { test: /strength|weight|core|function/i, name: "Iron Hold", type: "strength" },
     { test: /hiit|cross|circuit|jump/i, name: "Crimson Furnace", type: "strength" },
@@ -183,30 +187,25 @@
   function defaultState() {
     return {
       version: 1,
-      hunter: { name: "SUNG JIN-WOO" },
+      hunter: { name: "READER 01" },
       sound: true,
       notifications: true,
+      appearance: "dark",
+      dock: [],
       bonusXp: 0,
       days: {},
       workouts: [],
-      imports: [],
       claimed: {},
       lastSync: null,
       lastImport: null,
-      goals: { steps: 10000, exercise: 30, sleep: 7.5 },
+      goals: { steps: 10000, exercise: 30, sleep: 7.5, water: 2500 },
+      scoring: {},
       training: null,
       body: {
         entries: [],
         reminder: { enabled: true, nextAt: null, lastPromptAt: null }
       },
       strength: { entries: [] },
-      health: {
-        lastSyncAt: null,
-        lastError: null,
-        email: null,
-        scopes: [],
-        autoSync: false
-      },
       cloud: {
         uid: null,
         email: null,
@@ -218,6 +217,7 @@
       },
       deleted: {
         trainingLogs: {},
+        trainingSessions: {},
         bodyEntries: {},
         strengthEntries: {}
       },
@@ -231,31 +231,29 @@
   function normalizeState(s) {
     const base = defaultState();
     if (!s || typeof s !== "object") return base;
+    // Retain imported metrics, but discard retired provider account settings.
+    const { health, fit, imports, ...saved } = s;
+    const water = s.goals?.water;
     return {
       ...base,
-      ...s,
-      hunter: { ...base.hunter, ...(s.hunter || {}) },
-      goals: { ...base.goals, ...(s.goals || {}) },
+      ...saved,
+      hunter: { ...base.hunter, ...(s.hunter || {}), name: s.hunter?.name === "SUNG JIN-WOO" ? base.hunter.name : (s.hunter?.name || base.hunter.name) },
+      goals: { ...base.goals, ...(s.goals || {}),
+        water: Number.isInteger(water) && water >= 100 && water <= 10000 ? water : base.goals.water },
       notifications: s.notifications !== false,
+      appearance: s.appearance === "light" ? "light" : "dark",
+      dock: Array.isArray(s.dock) ? s.dock.filter(id => typeof id === "string").slice(0, 3) : [],
       training: s.training && typeof s.training === "object" ? s.training : null,
+      scoring: s.scoring && typeof s.scoring === "object" ? s.scoring : {},
       body: s.body && typeof s.body === "object" ? s.body : base.body,
       strength: s.strength && typeof s.strength === "object" ? s.strength : base.strength,
-      health: (() => {
-        const saved = s.health && typeof s.health === "object"
-          ? s.health
-          : s.fit && typeof s.fit === "object" ? s.fit : null;
-        const merged = saved ? { ...base.health, ...saved } : { ...base.health };
-        merged.scopes = Array.isArray(merged.scopes) ? merged.scopes : [];
-        merged.autoSync = merged.autoSync === true;
-        return merged;
-      })(),
       cloud: s.cloud && typeof s.cloud === "object" ? { ...base.cloud, ...s.cloud } : base.cloud,
       days: s.days && typeof s.days === "object" ? s.days : {},
       workouts: Array.isArray(s.workouts) ? s.workouts : [],
-      imports: Array.isArray(s.imports) ? s.imports : [],
       claimed: s.claimed && typeof s.claimed === "object" ? s.claimed : {},
       deleted: {
         trainingLogs: s.deleted && s.deleted.trainingLogs && typeof s.deleted.trainingLogs === "object" ? s.deleted.trainingLogs : {},
+        trainingSessions: s.deleted?.trainingSessions && typeof s.deleted.trainingSessions === "object" ? s.deleted.trainingSessions : {},
         bodyEntries: s.deleted && s.deleted.bodyEntries && typeof s.deleted.bodyEntries === "object" ? s.deleted.bodyEntries : {},
         strengthEntries: s.deleted && s.deleted.strengthEntries && typeof s.deleted.strengthEntries === "object" ? s.deleted.strengthEntries : {}
       },
@@ -268,29 +266,46 @@
     };
   }
 
+  let lastSave;
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return normalizeState(JSON.parse(raw));
+      if (raw) {
+        const loaded = normalizeState(JSON.parse(raw));
+        lastSave = raw;
+        return loaded;
+      }
     } catch (err) {
-      console.warn("ARISE: could not read save data", err);
+      window.ariseReadFailed = true;
+      console.warn("ALTAR: could not read save data", err);
     }
     return defaultState();
   }
 
   function saveState(state) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      model.update(state);
+      const data = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, data);
+      lastSave = data;
+      window.SystemHealth?.saveNative?.(data, state);
       return true;
     } catch (err) {
-      console.warn("ARISE: could not persist save data", err);
+      console.warn("ALTAR: could not persist save data", err);
       return false;
     }
+  }
+
+  // Mutating editors share the state object. Restore the last committed snapshot
+  // on quota failures so subsequent edits cannot include a failed mutation.
+  function rollback() {
+    return lastSave ? normalizeState(JSON.parse(lastSave)) : defaultState();
   }
 
   function clearState() {
     try {
       localStorage.removeItem(STORAGE_KEY);
+      lastSave = null;
     } catch (err) {
       /* ignore */
     }
@@ -306,96 +321,19 @@
     return vals.length >= 2 ? mean(vals) : null;
   }
 
-  function recoveryScore(day, base) {
-    if (!day) return null;
-    let score = 58;
-    let weight = 0;
-
-    if (day.hrv > 0 && base && base.hrv > 0) {
-      const delta = day.hrv / base.hrv - 1;
-      score += clamp(delta * 90, -30, 30) * 0.55;
-      weight += 0.55;
+  function scoreBand(key, value) {
+    if (!Number.isFinite(value)) return "No data";
+    switch (key) {
+      case "strain": return value >= 86 ? "Overdrive" : value >= 62 ? "High" : value >= 33 ? "Moderate" : "Light";
+      case "recovery": return value >= 80 ? "Prime" : value >= 65 ? "Optimal" : value >= 45 ? "Moderate" : "Depleted";
+      case "sleep": return value > 85 ? "Excellent" : value >= 70 ? "Normal" : "Poor";
+      default: return "Estimate";
     }
-    if (day.rhr > 0 && base && base.rhr > 0) {
-      const diff = base.rhr - day.rhr;
-      score += clamp(diff * 5.5, -22, 22) * 0.4;
-      weight += 0.4;
-    }
-    if (day.sleepHours > 0) {
-      const s = clamp(52 + (day.sleepHours - 7.5) * 16, 5, 98);
-      score += (s - 52) * 0.45;
-      weight += 0.45;
-    }
-    if (day.respiratory > 0 && base && base.respiratory > 0) {
-      const diff = base.respiratory - day.respiratory;
-      score += clamp(diff * 16, -12, 12) * 0.15;
-      weight += 0.15;
-    }
-    if (day.wristTemp > 0 && base && base.wristTemp > 0) {
-      const dev = day.wristTemp - base.wristTemp;
-      if (dev > 0.35) score -= (dev - 0.35) * 55;
-    }
-    if (weight === 0) return null;
-    return Math.round(clamp(score, 1, 99));
   }
 
-  function sleepScore(day) {
-    if (!day || !(day.sleepHours > 0)) return null;
-    const hours = day.sleepHours;
-    let score = 50;
-
-    if (hours >= 7 && hours <= 9) score += 24 - Math.abs(8 - hours) * 5;
-    else if (hours < 7) score += (hours - 7) * 14;
-    else score += (9 - hours) * 9;
-
-    if (day.awakeHours > 0) {
-      const total = hours + day.awakeHours;
-      const eff = total > 0 ? hours / total : 0;
-      score += (eff - 0.9) * 70;
-    }
-    if (day.deepHours > 0) {
-      const share = day.deepHours / hours;
-      score += (share - 0.17) * 90;
-    }
-    if (day.remHours > 0) {
-      const share = day.remHours / hours;
-      score += (share - 0.22) * 65;
-    }
-    return Math.round(clamp(score, 1, 99));
-  }
-
-  function workoutIntensity(w) {
-    if (!w || !(w.duration > 0)) return 1.2;
-    const perMin = (w.energy || 0) / w.duration;
-    return clamp(perMin / 5, 0.8, 3.2);
-  }
-
-  function strainScore(day, workouts) {
-    if (!day) return null;
-    const energy = day.activeEnergy > 0 ? day.activeEnergy : (day.steps || 0) * 0.04;
-    const minutes = day.exerciseMinutes || 0;
-    if (!energy && !minutes && !(workouts && workouts.length)) return null;
-    let score = (energy / 520) * 7 + (minutes / 60) * 5;
-    (workouts || []).forEach((w) => {
-      score += ((w.duration || 0) / 60) * workoutIntensity(w);
-    });
-    return round(clamp(score, 0, 21), 1);
-  }
-
-  function recoveryForDay(state, key) {
-    const day = state.days[key];
-    if (!day) return null;
-    return recoveryScore(day, {
-      hrv: baselineBefore(state, key, "hrv"),
-      rhr: baselineBefore(state, key, "rhr"),
-      respiratory: baselineBefore(state, key, "respiratory"),
-      wristTemp: baselineBefore(state, key, "wristTemp")
-    });
-  }
-
-  function sleepForDay(state, key) {
-    return sleepScore(state.days[key]);
-  }
+  const recoveryForDay = (state, key) => model.value(state, key, "recovery");
+  const sleepForDay = (state, key) => model.value(state, key, "sleep");
+  const strainForDay = (state, key) => model.value(state, key, "strain");
 
   function workoutsByDate(state) {
     const map = {};
@@ -404,11 +342,6 @@
       (map[w.date] = map[w.date] || []).push(w);
     });
     return map;
-  }
-
-  function strainForDay(state, key, map) {
-    const byDate = map || workoutsByDate(state);
-    return strainScore(state.days[key], byDate[key] || []);
   }
 
   function xpForDay(day, workouts) {
@@ -531,35 +464,34 @@
     const out = [];
     const s = dash.scores;
     if (!dash.hasData) {
-      out.push({ tone: "warn", text: "<strong>No archive detected.</strong> The System requires health data before it can evaluate your body." });
+      out.push({ tone: "", text: "<strong>Waiting for readings.</strong> Connect Apple Health to see your daily trends." });
       return out;
     }
-    if (s.recovery !== null && s.recovery >= 78) {
-      out.push({ tone: "good", text: "<strong>Recovery is primed.</strong> Your nervous system is ready for a high-load gate. Push the intensity today." });
-    } else if (s.recovery !== null && s.recovery < 40) {
-      out.push({ tone: "warn", text: "<strong>Recovery is suppressed.</strong> HRV and resting heart rate suggest accumulated fatigue. Choose restoration over strain." });
+    if (dash.activeKey !== dash.today) {
+      return [{ tone: "", text: "<strong>Showing your last recorded day.</strong> Refresh your archive for today's scores and quests." }];
     }
-    if (s.sleep !== null && s.sleep < 55) {
-      out.push({ tone: "warn", text: "<strong>Mana reserves are low.</strong> Sleep debt is limiting adaptation. Protect a 7.5–8.5 hour window tonight." });
-    } else if (s.sleep !== null && s.sleep >= 82) {
-      out.push({ tone: "good", text: "<strong>Deep restoration detected.</strong> Sleep architecture is supporting muscle repair and hormone balance." });
+    const lowRecovery = s.recovery != null && s.recovery < 45;
+    const lowSleep = s.sleep != null && s.sleep < 55;
+    if (s.strain >= 72) {
+      out.push({ tone: "warn", text: `<strong>High load · ${s.strain}% strain.</strong> Allow time for recovery before another hard session.` });
+    } else if (lowRecovery || lowSleep) {
+      out.push({ tone: "warn", text: `<strong>${lowRecovery ? "Recovery" : "Sleep"} is low.</strong> Consider a lighter session or a rest day.` });
+    } else if (s.recovery >= 78) {
+      out.push({ tone: "good", text: `<strong>${s.recovery}% recovery.</strong> Check how you feel during your warm-up before increasing the load.` });
     }
-    if (s.strain !== null && s.strain >= 15) {
-      out.push({ tone: "warn", text: "<strong>Strain threshold crossed.</strong> Today's load is high. Keep tomorrow's gate light and prioritize protein and sleep." });
-    } else if (s.strain !== null && s.strain <= 4) {
-      out.push({ tone: "", text: "<strong>Low load detected.</strong> Your body is under-stimulated. A 30-minute gate would raise adaptation without excessive fatigue." });
-    }
-    if (dash.day && dash.day.steps < 5000 && s.strain !== null && s.strain < 10) {
-      out.push({ tone: "warn", text: "<strong>Movement is stagnant.</strong> Baseline steps are below the System's minimum. A walk clears the weakest gate." });
+    const recent = dash.series.sleep.slice(0, -1).filter(Number.isFinite);
+    if (s.sleep != null && recent.length >= 3) {
+      const delta = Math.round(s.sleep - mean(recent));
+      out.push({ tone: delta >= 5 ? "good" : "", text: `<strong>Sleep trend.</strong> ${delta ? `${Math.abs(delta)} points ${delta > 0 ? "above" : "below"}` : "Level with"} your average over the previous ${recent.length} readings.` });
     }
     if (dash.streak >= 7) {
-      out.push({ tone: "good", text: "<strong>" + dash.streak + "-day streak confirmed.</strong> Consistency is compounding. The Shadow Army recognizes your discipline." });
+      out.push({ tone: "good", text: "<strong>" + dash.streak + "-day streak confirmed.</strong> Consistency is compounding. The Star Stream recognizes your discipline." });
     }
     if (dash.hrvDelta !== null && dash.hrvDelta >= 0.15) {
-      out.push({ tone: "good", text: "<strong>HRV is elevated " + Math.round(dash.hrvDelta * 100) + "%</strong> above baseline — a strong signal of parasympathetic readiness." });
+      out.push({ tone: "", text: "<strong>Heart rate variability.</strong> HRV is " + Math.round(dash.hrvDelta * 100) + "% above your recent baseline." });
     }
     if (!out.length) {
-      out.push({ tone: "", text: "<strong>System stable.</strong> Metrics are within expected ranges. Continue the current protocol and re-sync after your next sleep cycle." });
+      out.push({ tone: "", text: "<strong>Track your baseline.</strong> Sync after waking to compare sleep and recovery over time." });
     }
     return out.slice(0, 3);
   }
@@ -591,11 +523,13 @@
     return keyOf(d);
   }
 
-  function buildQuests(state, dash) {
-    const day = dash.day || {};
+  function buildQuests(state, today) {
+    // A stale archive can still show its latest scores, but cannot earn today's rewards.
+    const day = state.days[today] || {};
     const map = workoutsByDate(state);
-    const todayWorkouts = map[dash.activeKey] || [];
-    const dataAvailable = !!dash.day;
+    const todayWorkouts = map[today] || [];
+    const dataAvailable = !!state.days[today];
+    const recovery = recoveryForDay(state, today);
     const daily = [
       {
         id: "steps", type: "daily", title: "Path of Ten Thousand Steps",
@@ -608,23 +542,23 @@
         available: dataAvailable
       },
       {
-        id: "gate", type: "daily", title: "Clear One Gate",
+        id: "gate", type: "daily", title: "Complete a Chapter",
         desc: "Complete a workout", target: 1, value: todayWorkouts.length, unit: "", xp: 80,
         available: dataAvailable
       },
       {
-        id: "sleep", type: "daily", title: "Mana Recovery",
+        id: "sleep", type: "daily", title: "A Quiet Chapter",
         desc: "Sleep at least 7 hours", target: 7, value: day.sleepHours || 0, unit: "h", xp: 60,
         available: dataAvailable
       },
       {
         id: "recovery", type: "daily", title: "Readiness Protocol",
-        desc: "Reach a 60 recovery score", target: 60, value: dash.scores.recovery || 0, unit: "",
-        xp: 70, available: dash.scores.recovery !== null
+        desc: "Reach a 60 recovery score", target: 60, value: Math.round(recovery ?? 0), unit: "",
+        xp: 70, available: dataAvailable && recovery != null
       }
     ];
 
-    const weekKeys = lastNDaysEnding(dash.activeKey, 7);
+    const weekKeys = lastNDaysEnding(today, 7);
     const weekStart = weekKeys[0];
     const weekEnd = weekKeys[weekKeys.length - 1];
     const weekWorkouts = (state.workouts || []).filter((w) => w.date >= weekStart && w.date <= weekEnd);
@@ -637,8 +571,8 @@
 
     const weekly = [
       {
-        id: "gates5", type: "weekly", title: "Legion Maneuvers",
-        desc: "Clear 5 gates this week", target: 5, value: weekWorkouts.length, unit: "gates", xp: 160
+        id: "gates5", type: "weekly", title: "A Week of Stories",
+        desc: "Complete 5 workouts this week", target: 5, value: weekWorkouts.length, unit: "gates", xp: 160
       },
       {
         id: "steps50", type: "weekly", title: "Territory Survey",
@@ -653,7 +587,8 @@
         desc: "Log 300 exercise minutes", target: 300, value: weekExercise, unit: "min", xp: 180
       }
     ];
-    weekly.forEach((q) => { q.available = dataAvailable; });
+    const hasWeek = weekKeys.some(k => state.days[k]);
+    weekly.forEach((q) => { q.available = hasWeek; });
 
     const prep = (q) => {
       const available = q.available !== false;
@@ -666,13 +601,31 @@
 
     const dailyOut = daily.map(prep);
     const weeklyOut = weekly.map(prep);
+    const ready = [...dailyOut, ...weeklyOut].filter(q => q.complete && !q.claimed);
     return {
       daily: dailyOut,
       weekly: weeklyOut,
+      ready,
+      rewardXP: ready.reduce((sum, q) => sum + q.xp, 0),
       dailyDone: dailyOut.filter((q) => q.complete).length,
       dailyAvailable: dailyOut.filter((q) => q.available).length,
       weeklyDone: weeklyOut.filter((q) => q.complete).length,
-      weeklyAvailable: weeklyOut.length
+      weeklyAvailable: weeklyOut.filter(q => q.available).length
+    };
+  }
+
+  // Only display data goes to the widget. Claims remain owned by the app.
+  function questSummary(state, today = todayKey()) {
+    if (state.lastImport?.filename === "demo-archive.json") return null;
+    model.update(state);
+    const q = buildQuests(state, today);
+    if (!q.dailyAvailable && !q.weeklyAvailable) return null;
+    const next = q.daily.filter(item => item.available && !item.complete && !item.claimed)
+      .sort((a, b) => b.progress - a.progress)[0];
+    return {
+      dailyDone: q.dailyDone, dailyAvailable: q.dailyAvailable,
+      weeklyDone: q.weeklyDone, weeklyAvailable: q.weeklyAvailable,
+      ready: q.ready.length, xp: q.rewardXP, next: next?.desc ?? null
     };
   }
 
@@ -681,33 +634,23 @@
      --------------------------------------------------------- */
   function computeDashboard(state) {
     const today = todayKey();
-    const keys = Object.keys(state.days).sort();
-    const hasData = keys.length > 0;
-    const activeKey = state.days[today] ? today : (keys.length ? keys[keys.length - 1] : today);
+    const modelData = model.update(state);
+    const keys = Object.keys(modelData.inputs).filter(k => k <= today);
+    const hasData = Object.keys(state.days).length > 0;
+    const activeKey = keys.at(-1) || today;
     const day = state.days[activeKey] || null;
     const map = workoutsByDate(state);
     const workouts = (state.workouts || []).slice().sort((a, b) => (b.start || "").localeCompare(a.start || ""));
     const workoutsToday = map[activeKey] || [];
 
-    const baselines = {
-      hrv: hasData ? baselineBefore(state, activeKey, "hrv") : null,
-      rhr: hasData ? baselineBefore(state, activeKey, "rhr") : null,
-      respiratory: hasData ? baselineBefore(state, activeKey, "respiratory") : null,
-      wristTemp: hasData ? baselineBefore(state, activeKey, "wristTemp") : null
-    };
-
-    const scores = {
-      recovery: hasData ? recoveryScore(day, baselines) : null,
-      sleep: hasData ? sleepScore(day) : null,
-      strain: hasData ? strainScore(day, workoutsToday) : null
-    };
-
+    const baselines = modelData.history.results[activeKey]?.baselines || {};
+    const scores = {}, series = {};
     const seriesKeys = lastNDaysEnding(activeKey, 7);
-    const series = {
-      recovery: seriesKeys.map((k) => recoveryForDay(state, k)),
-      sleep: seriesKeys.map((k) => sleepForDay(state, k)),
-      strain: seriesKeys.map((k) => strainForDay(state, k, map))
-    };
+    for (const key of window.FitnessScores.TARGETS) {
+      series[key] = seriesKeys.map(date => model.value(state, date, key));
+      const latest = series[key].at(-1);
+      scores[key] = latest == null ? null : Math.round(latest);
+    }
 
     const xp = totalXp(state);
     const level = levelInfo(xp);
@@ -715,10 +658,10 @@
     const stats = computeStats(state, activeKey, scores);
 
     let hrvDelta = null;
-    if (day && day.hrv && baselines.hrv) hrvDelta = day.hrv / baselines.hrv - 1;
+    if (baselines.hrv_ms?.median) hrvDelta = modelData.inputs[activeKey].hrv_ms / baselines.hrv_ms.median - 1;
 
     const heat = [];
-    const heatStart = keyAdd(weekStartKey(today), -28);
+    const heatStart = keyAdd(today, -34);
     const heatKeys = [];
     for (let i = 0; i < 35; i++) heatKeys.push(keyAdd(heatStart, i));
     heatKeys.forEach((k) => {
@@ -729,8 +672,7 @@
       else if (steps >= 9000) level = 3;
       else if (steps >= 6000) level = 2;
       else if (steps >= 3000) level = 1;
-      else if (d && (d.sleepHours || d.hrv)) level = 1;
-      heat.push({ key: k, steps, level, isToday: k === today, isFuture: k > today });
+      heat.push({ key: k, steps, level, isToday: k === today, recorded: !!d });
     });
 
     const dash = {
@@ -739,6 +681,7 @@
       day,
       hasData,
       baselines,
+      modelData,
       scores,
       series,
       level,
@@ -753,13 +696,12 @@
       archive: state.lastImport || null
     };
 
-    dash.quests = buildQuests(state, dash);
+    dash.quests = buildQuests(state, today);
     dash.insights = buildInsights(state, dash);
 
     const last30 = (state.workouts || []).filter((w) => w.date >= keyAdd(today, -30));
     dash.gateStats = {
       count30: last30.length,
-      load30: round(last30.reduce((s, w) => s + (w.strain || 0), 0), 1),
       time30: last30.reduce((s, w) => s + (w.duration || 0), 0),
       topRank: last30.reduce((top, w) => {
         const order = "EDCBAS";
@@ -838,7 +780,7 @@
     const energy = clamp(data.energy || 0, 0, 5000);
     const rank = gateRank(duration, energy);
     const workout = {
-      id: uid(),
+      id: data.id || start.toISOString() + ":" + raw,
       raw,
       name: gate.name,
       type: gate.type,
@@ -849,7 +791,9 @@
       energy: Math.round(energy),
       rank,
       xp: gateXp(duration, energy, rank),
-      strain: round((duration / 60) * workoutIntensity({ duration, energy }), 1),
+      minutes: duration,
+      kind: data.kind, rpe: data.rpe, zones_min: data.zones_min,
+      peak: data.peak, after: data.after, secondsAfter: data.secondsAfter, pulseSeconds: data.pulseSeconds,
       source: data.source || ""
     };
     acc.workouts.push(workout);
@@ -877,7 +821,7 @@
       delete d._avg;
 
       const staged = (d.deepHours || 0) + (d.remHours || 0) + (d.coreHours || 0);
-      if (staged > 0) d.sleepHours = staged;
+      if (staged > 0) d.sleepHours = Math.max(d.sleepHours || 0, staged);
 
       if (!(d.exerciseMinutes > 0) && map[key] && map[key].length) {
         d.exerciseMinutes = Math.round(map[key].reduce((s, w) => s + w.duration, 0));
@@ -886,8 +830,8 @@
       ["steps", "activeEnergy", "basalEnergy", "exerciseMinutes"].forEach((m) => { d[m] = Math.round(d[m] || 0); });
       ["sleepHours", "deepHours", "remHours", "coreHours", "awakeHours"].forEach((m) => { d[m] = round(d[m] || 0, 2); });
 
-      const meaningful = d.steps || d.activeEnergy || d.exerciseMinutes || d.sleepHours || d.hrv || d.rhr || d.respiratory || d.vo2max || d.wristTemp || d.hrAvg || d.workouts;
-      if (!meaningful) delete acc.days[key];
+      const meaningful = d.steps || d.activeEnergy || d.exerciseMinutes || d.sleepHours || d.hrv || d.rhr || d.respiratory || d.vo2max || d.wristTemp || d.spo2 || d.zoneLoad || d.hrAvg || d.workouts;
+      if (!meaningful && !Object.keys(d.measurements || {}).length && !d.confirmedRest) delete acc.days[key];
     });
 
     acc.workouts.sort((a, b) => (b.start || "").localeCompare(a.start || ""));
@@ -929,12 +873,16 @@
       "steps", "activeEnergy", "basalEnergy", "exerciseMinutes",
       "sleepHours", "deepHours", "remHours", "coreHours", "awakeHours",
       "hrv", "rhr", "respiratory", "vo2max", "wristTemp",
-      "hrAvg", "hrMin", "hrMax"
+      "hrAvg", "hrMin", "hrMax", "spo2", "rmssd", "quietRMSSD", "quietHR"
     ];
 
     Object.keys(dayMap).forEach((key) => {
       const src = dayMap[key] || {};
       const d = accDay(acc, key);
+      d.measurements = model.measurements(src);
+      if (src.confirmedRest === true) d.confirmedRest = true;
+      if (Number.isFinite(src.interruptions) && src.interruptions >= 0) d.interruptions = src.interruptions;
+      if (Number.isFinite(src.hrDip)) d.hrDip = src.hrDip;
       fields.forEach((metric) => {
         const value = src[metric];
         if (typeof value === "number" && isFinite(value) && value > 0) d[metric] = value;
@@ -943,12 +891,13 @@
 
     (snapshot.workouts || []).forEach((w) => {
       addWorkout(acc, {
+        ...w,
         rawName: w.rawName || w.name || "Workout",
         start: w.start,
         end: w.end || null,
         duration: w.duration,
         energy: w.energy,
-        source: w.source || "Google Health"
+        source: w.source || "Apple Health"
       });
     });
 
@@ -961,42 +910,41 @@
       });
     }
 
-    return buildResult(
+    const result = buildResult(
       acc,
-      snapshot.source || "Google Health",
-      snapshot.filename || "google-health-live"
+      snapshot.source || "Apple Health",
+      snapshot.filename || "healthkit-live"
     );
+    result.meta.windowStart = snapshot.windowStart;
+    result.meta.windowDays = snapshot.windowDays;
+    return result;
   }
 
   function applyImport(state, result) {
     const meta = result.meta;
-    const importRecord = {
-      id: uid(),
-      at: new Date().toISOString(),
-      filename: meta.filename,
-      source: meta.source,
-      days: meta.days,
-      workouts: meta.workouts,
-      records: meta.records,
-      rangeStart: meta.rangeStart,
-      rangeEnd: meta.rangeEnd
-    };
+    let days = result.days, workouts = result.workouts;
+    if (meta.filename === "healthkit-live" && state.lastImport?.filename === meta.filename && meta.windowStart) {
+      // Incremental refreshes replace only the queried interval. Older measurements remain available.
+      const previous = Object.entries(state.days).filter(([date]) => date < meta.windowStart);
+      days = { ...Object.fromEntries(previous), ...days };
+      workouts = workouts.concat(state.workouts.filter(w => w.date < meta.windowStart));
+    }
     return {
       ...state,
-      days: result.days,
-      workouts: result.workouts,
-      lastSync: importRecord.at,
+      days, workouts,
+      lastSync: new Date().toISOString(),
       lastImport: {
         source: meta.source,
         filename: meta.filename,
-        days: meta.days,
-        workouts: meta.workouts,
+        days: Object.keys(days).length,
+        workouts: workouts.length,
         records: meta.records,
-        rangeStart: meta.rangeStart,
+        rangeStart: Object.keys(days).sort()[0] || meta.rangeStart,
         rangeEnd: meta.rangeEnd,
-        metrics: meta.metrics
-      },
-      imports: [importRecord, ...(state.imports || [])].slice(0, 12)
+        metrics: meta.metrics,
+        windowStart: meta.windowStart,
+        fullSyncDay: meta.windowDays >= 240 ? todayKey() : state.lastImport?.fullSyncDay
+      }
     };
   }
 
@@ -1060,7 +1008,7 @@
           start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 18, 10).toISOString(),
           duration: 52,
           energy: 392,
-          source: "Demo Watch"
+          source: "Demo"
         });
         continue;
       }
@@ -1106,7 +1054,7 @@
           start: startDate.toISOString(),
           duration,
           energy,
-          source: "Demo Watch"
+          source: "Demo"
         });
         if (Math.random() < 0.18) {
           const second = workoutPool[Math.floor(Math.random() * workoutPool.length)];
@@ -1116,14 +1064,14 @@
             start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour + 1, 30).toISOString(),
             duration: dur2,
             energy: Math.round(second.kcal * 0.6),
-            source: "Demo Watch"
+            source: "Demo"
           });
         }
       }
       acc.recordCount++;
     }
 
-    const result = buildResult(acc, "Simulated Watch Archive", "demo-archive.json");
+    const result = buildResult(acc, "Simulated Health Archive", "demo-archive.json");
     result.meta.days = Object.keys(acc.days).length;
     return result;
   }
@@ -1132,7 +1080,7 @@
      export / public API
      --------------------------------------------------------- */
   const api = {
-    STORAGE_KEY,
+    STORAGE_KEY, rollback,
     RANKS,
     SHADOWS,
     METRIC_LABELS,
@@ -1150,6 +1098,7 @@
     generateDemo,
     questKey,
     questXp,
+    questSummary,
     weekStartKey,
     todayKey,
     keyAdd,
@@ -1159,8 +1108,10 @@
     fmtFull,
     fmtDateTime,
     fmtNum,
-    recoveryForDay,
-    sleepForDay,
+    scoreBand,
+    recoveryForDay: (s, d) => { model.update(s); return recoveryForDay(s, d); },
+    strainForDay: (s, d) => { model.update(s); return strainForDay(s, d); },
+    sleepForDay: (s, d) => { model.update(s); return sleepForDay(s, d); },
     TABLES: { RANKS, SHADOWS, METRIC_LABELS }
   };
 

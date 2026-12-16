@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // training grounds
+   ALTAR // training grounds
    Weekly protocol, set ledger, 1RM, overload and records.
    ========================================================= */
 (function () {
@@ -162,6 +162,7 @@
 
   const metricStep = (timed) => (timed ? 5 : 1);
   const metricCeiling = (timed) => (timed ? 600 : 100);
+  const logCeiling = (timed) => (timed ? 86400 : 100);
   const metricWord = (timed) => (timed ? "SEC" : "REPS");
   const metricValue = (n, timed) => (timed ? Math.round(num(n)) + "S" : Math.round(num(n)) + " REPS");
   const normalizeSuper = (v) => {
@@ -279,7 +280,7 @@
             weight: Math.max(0, num(ex.weight)),
             rest: clamp(Math.round(num(ex.rest) || 60), 15, 600),
             superset: normalizeSuper(ex.superset),
-            superRest: clamp(Math.round(num(ex.superRest) || 90), 0, 600),
+            superRest: clamp(Math.round(num(ex.superRest ?? 90)), 0, 600),
             updatedAt: Number(ex.updatedAt) || 0,
             updatedBy: String(ex.updatedBy || "")
           };
@@ -287,16 +288,24 @@
       });
     });
     if (!Array.isArray(t.logs)) t.logs = [];
+    const validStart = s => typeof s?.id === "string" && s.id && Number.isSafeInteger(s.startedAt) &&
+      s.startedAt > 0 && Number.isFinite(new Date(s.startedAt).getTime()) && /^\d{4}-\d\d-\d\d$/.test(s.date);
+    t.sessions = (Array.isArray(t.sessions) ? t.sessions : []).filter(s => validStart(s) &&
+      Number.isSafeInteger(s.endedAt) && s.endedAt >= s.startedAt).sort((a,b) => b.startedAt - a.startedAt);
+    if (!validStart(t.activeSession) || t.sessions.some(s => s.id === t.activeSession.id)) t.activeSession = null;
     t.logs = t.logs.filter((l) => l && l.name && l.date).map((l) => ({
       id: l.id || uid(),
       date: String(l.date),
       name: String(l.name),
       weight: Math.max(0, round1(num(l.weight))),
       timed: isTimed(l),
-      reps: clamp(Math.round(num(l.reps)), 1, 600),
+      reps: clamp(Math.round(num(l.reps)), 1, isTimed(l) ? logCeiling(true) : 600),
+      sessionId: String(l.sessionId || ""),
+      target: l.target || targetFor(l.name),
+      muscle: l.muscle || groupFor(l.name),
       exId: l.exId ? String(l.exId) : "",
       plannedWeight: l.plannedWeight === undefined ? undefined : Math.max(0, round1(num(l.plannedWeight))),
-      plannedReps: l.plannedReps === undefined ? undefined : clamp(Math.round(num(l.plannedReps)), 1, 600),
+      plannedReps: l.plannedReps === undefined ? undefined : clamp(Math.round(num(l.plannedReps)), 1, isTimed(l) ? logCeiling(true) : 600),
       plannedSets: l.plannedSets === undefined ? undefined : clamp(Math.round(num(l.plannedSets)), 1, 20),
       at: l.at || new Date().toISOString(),
       source: l.source || "manual",
@@ -348,6 +357,10 @@
         }
       }
     }
+    if (t.activeSession) {
+      const match = sessionPlan(t).find(ex => ex.name.trim().toLowerCase() === name.trim().toLowerCase());
+      if (match) return match;
+    }
     return planTargetFor(name, t);
   }
 
@@ -362,7 +375,8 @@
      prescribed load with every set hitting the current target (reps or seconds). */
   function sessionCleared(t, target, name, date) {
     const key = name.trim().toLowerCase();
-    const sets = t.logs.filter((l) => l.date === date && l.name.trim().toLowerCase() === key);
+    const sets = t.logs.filter((l) => l.date === date && l.name.trim().toLowerCase() === key &&
+      (t.activeSession?.date !== date || (l.sessionId === t.activeSession.id && (!l.exId || l.exId === target.id))));
     if (sets.length < target.sets) return false;
     /* Only the latest complete group of sets counts as the current session. */
     const latest = sets.slice(-target.sets);
@@ -562,8 +576,8 @@
 
   function analyse(logs) {
     const byName = nameMap(logs);
-    const sessions = {};
-    const prs = {};
+    const sessions = Object.create(null);
+    const prs = Object.create(null);
 
     Object.keys(byName).forEach((key) => {
       const items = byName[key];
@@ -580,7 +594,8 @@
       const holdSession = list.reduce((a, b) => (b.holdSeconds > a.holdSeconds ? b : a), list[0]);
       prs[name] = {
         name: name,
-        group: groupFor(name),
+        group: items[0].muscle || groupFor(name),
+        target: items[0].target || targetFor(name),
         timed: timed,
         rm: { value: oneRm(rmSet), date: rmSet.date, weight: rmSet.weight, reps: rmSet.reps },
         set: { weight: set.weight, reps: set.reps, date: set.date },
@@ -658,8 +673,8 @@
   /* ---------------------------------------------------------
      SVG charts
      --------------------------------------------------------- */
-  function lineChartSVG(points) {
-    const W = 640, H = 220, L = 48, R = 14, T = 16, B = 34;
+  function lineChartSVG(points, timed) {
+    const W = 390, H = 196, L = 48, R = 14, T = 16, B = 34;
     const vals = points.map((p) => p.value);
     let min = Math.min.apply(null, vals);
     let max = Math.max.apply(null, vals);
@@ -679,17 +694,17 @@
     const coords = points.map((p, i) => [x(i), y(p.value)]);
     const line = coords.map((c, i) => (i ? "L" : "M") + c[0].toFixed(1) + " " + c[1].toFixed(1)).join(" ");
     const area = line + " L" + coords[coords.length - 1][0].toFixed(1) + " " + (H - B) + " L" + coords[0][0].toFixed(1) + " " + (H - B) + " Z";
-    const dots = coords.map((c, i) => `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${i === coords.length - 1 ? 4.5 : 3}" class="chart-dot"><title>${esc(points[i].label)} · ${points[i].value} KG</title></circle>`).join("");
+    const dots = coords.map((c, i) => `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${i === coords.length - 1 ? 4.5 : 3}" class="chart-dot"><title>${esc(points[i].label)} · ${round1(points[i].value)} ${timed ? "s" : "kg"}</title></circle>`).join("");
     const marks = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((v, i, a) => a.indexOf(v) === i);
     const labels = marks.map((i) => `<text x="${x(i).toFixed(1)}" y="${H - 10}" text-anchor="${i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}" class="chart-axis">${esc(points[i].label)}</text>`).join("");
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Estimated 1RM over time">
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${timed ? "Longest hold" : "Estimated 1RM"} over time">
       <defs><linearGradient id="trainArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57e6ff" stop-opacity=".28"/><stop offset="1" stop-color="#57e6ff" stop-opacity="0"/></linearGradient></defs>
       ${grid}<path d="${area}" fill="url(#trainArea)"/><path d="${line}" class="chart-line"/>${dots}${labels}
     </svg>`;
   }
 
   function barChartSVG(weeks) {
-    const W = 640, H = 220, L = 48, R = 14, T = 16, B = 34;
+    const W = 390, H = 196, L = 45, R = 10, T = 20, B = 34;
     const max = Math.max(1, ...weeks.map((w) => w.total));
     const top = Math.ceil(max / 500) * 500 || 500;
     const inner = W - L - R;
@@ -712,7 +727,7 @@
         yCursor -= h;
         out += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${yCursor.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" fill="${GROUP_COLORS[seg.key] || "#6e84a9"}" opacity=".82"><title>${esc(w.label)} · ${seg.key} ${fmt(seg.value)} KG</title></rect>`;
       });
-      out += `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" class="chart-axis">${esc(w.label)}</text>`;
+      if (i % 2 === 0 || i === weeks.length - 1) out += `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" class="chart-axis">${esc(w.label)}</text>`;
       if (w.total > 0) out += `<text x="${cx.toFixed(1)}" y="${(H - B - (w.total / top) * (H - T - B) - 5).toFixed(1)}" text-anchor="middle" class="chart-value">${compact(w.total)}</text>`;
       return out;
     }).join("");
@@ -733,10 +748,6 @@
     $("#train1rm").textContent = peak > 0 ? round1(peak) + " KG" : "--";
     $("#trainPrCount").textContent = String(names.length);
     $("#trainOverload").textContent = names.length ? overload + " / " + names.length : "--";
-    const chip = $("#trainingWeekChip");
-    if (chip) chip.classList.toggle("is-live", state.training.logs.length > 0);
-    $("#trainingWeekLabel").textContent = "WEEK " + String(state.training.activeWeek + 1).padStart(2, "0") + " // " +
-      (state.training.logs.length ? state.training.logs.length + " SETS LOGGED" : "PLAN IDLE");
   }
 
   /* Exercises sharing a superset key on the same day are performed back-to-back.
@@ -770,12 +781,15 @@
     const pct = planned.length ? Math.min(100, Math.round((completedExercises / planned.length) * 100)) : (logged.length ? 100 : 0);
     const status = !planned.length && !logged.length ? "REST DAY"
       : completedExercises >= planned.length && planned.length > 0 ? "CLEARED"
-        : completedExercises || logged.length ? "IN PROGRESS" : "AWAITING ORDER";
+        : completedExercises || logged.length ? "IN PROGRESS" : "READY";
 
     $("#todayDateLabel").textContent = D.fmtFull(today);
+    const last = t.sessions[0];
+    $("#lastWorkout").hidden = !last;
+    if (last) $("#lastWorkout").textContent = `Last workout · ${D.fmtShort(last.date)} · ${duration(last)} ›`;
     $("#todayCode").textContent = DAY_NAMES[idx].toUpperCase() + " · WEEK " + String(t.activeWeek + 1).padStart(2, "0");
     $("#todayExCount").textContent = String(planned.length);
-    $("#todaySetsDone").textContent = doneSets + " / " + targetSets;
+    $("#todaySetsDone").textContent = targetSets ? doneSets + " / " + targetSets : String(doneSets);
     $("#todayVolume").textContent = fmt(todayVol) + " KG";
     const statusEl = $("#todayStatus");
     statusEl.textContent = status;
@@ -804,9 +818,9 @@
       $("#todayList").innerHTML = `<div class="today-rest">
         <span class="today-rest-mark">✧</span>
         <strong>RECOVERY PROTOCOL · ${DAY_NAMES[idx]}</strong>
-        <p>The System has assigned no drills today. Rest, borrow the next programmed session, or log an unplanned set if the chamber calls.</p>
+        <p>Nothing planned. Rest today, copy the next workout, or log a set.</p>
         <div class="today-rest-actions">
-          <button class="btn btn-ghost btn-sm" data-train="today-borrow">BORROW NEXT SESSION</button>
+          ${t.weeks[t.activeWeek].days.some(day => day.length) ? '<button class="btn btn-ghost btn-sm" data-train="today-borrow">Copy next workout</button>' : ""}
           <button class="btn btn-ghost btn-sm" data-train="today-log-any">LOG UNPLANNED SET</button>
         </div>
       </div>`;
@@ -829,13 +843,13 @@
         }
         const logButton = done
           ? `<button class="btn btn-ghost btn-sm today-log-btn" type="button" disabled title="Session complete">✓ DONE</button>`
-          : `<button class="btn btn-ghost btn-sm today-log-btn" data-train="today-log" data-id="${esc(ex.id)}">LOG</button>`;
+          : `<button class="btn btn-ghost btn-sm today-log-btn" data-train="today-log" data-id="${esc(ex.id)}" aria-label="Log ${esc(ex.name)}">+ Log</button>`;
         const ssTag = ex.superset ? `<i class="ss-tag">SS ${esc(ex.superset)}</i>` : "";
         return `<div class="today-row${done ? " is-done" : ""}"${ex.superset ? ` data-superset="${esc(ex.superset)}"` : ""}>
           <span class="today-row-num">${String(i + 1).padStart(2, "0")}</span>
           <div class="today-ex">
             <strong>${ssTag}${esc(ex.name)}</strong>
-            <small>${esc(targetFor(ex.name))} · ${ex.repMin}–${ex.repMax} ${word} · ${ex.superset ? "IN SUPERSET" : "REST " + ex.rest + "S"}</small>
+            <small>${esc(ex.target)} · ${ex.repMin}–${ex.repMax} ${word}</small>
           </div>
           <div class="today-target">
             <span>${timed ? "HOLD" : "TARGET"}<strong>${ex.sets} × ${ex.reps}<em>/${ex.repMax}</em></strong></span>
@@ -843,7 +857,8 @@
           </div>
           <div class="today-actual">
             <span class="today-chip${done ? " is-done" : clearedSets ? " is-partial" : ""}">${done ? "CLEARED" : clearedSets ? clearedSets + "/" + ex.sets + " AT TARGET" : "PENDING"}</span>
-            <small>${best ? (timed ? "BEST " + bestHold + "S HOLD" : "BEST " + best.weight + " KG × " + best.reps) : "NO SETS YET"}</small>
+            ${ex.superset ? "" : `<button class="rest-btn" data-rest="${ex.rest}" aria-label="Rest ${ex.rest}s after ${esc(ex.name)}">Rest ${ex.rest}s</button>`}
+            ${best ? `<small>${timed ? "Best " + bestHold + "s" : "Best " + best.weight + " kg × " + best.reps}</small>` : ""}
           </div>
           ${logButton}
         </div>`;
@@ -853,11 +868,11 @@
         if (!group.key) return rowHtml(group.items[0], rowIndex++);
         const groupDone = group.items.every((ex) => sessionCompleted(t, today, ex));
         const rows = group.items.map((ex) => rowHtml(ex, rowIndex++)).join("");
-        const rest = Math.max.apply(null, group.items.map((ex) => num(ex.superRest) || 90));
+        const rest = Math.max(...group.items.map(ex => ex.superRest));
         return `<div class="today-superset${groupDone ? " is-done" : ""}">
           <div class="today-ss-head">
             <span>SUPERSET ${esc(group.key)}</span>
-            <small>${group.items.length} DRILLS · ${Math.round(rest)}S AFTER GROUP</small>
+            ${rest ? `<button class="rest-btn" data-rest="${rest}">Rest ${rest}s after group</button>` : ""}
             <em>${groupDone ? "CLEARED" : "IN PROGRESS"}</em>
           </div>
           <div class="today-ss-rows">${rows}</div>
@@ -867,7 +882,7 @@
 
     $("#todayLogCount").textContent = doneSets + " SET" + (doneSets === 1 ? "" : "S");
     if (!logged.length) {
-      $("#todayLog").innerHTML = `<div class="today-log-empty">NO SETS RECORDED TODAY — THE CHAMBER IS WAITING.</div>`;
+      $("#todayLog").innerHTML = `<div class="today-log-empty">Log your first set to start tracking today's session.</div>`;
     } else {
       $("#todayLog").innerHTML = logged.slice().reverse().slice(0, 8).map((l) => {
         const d = new Date(l.at);
@@ -884,7 +899,7 @@
     const week = t.weeks[t.activeWeek];
     const day = week.days[t.selectedDay];
     const totalEx = week.days.reduce((s, list) => s + list.length, 0);
-    $("#planWeekLabel").textContent = "WEEK " + String(t.activeWeek + 1).padStart(2, "0") + " OF " + String(t.weeks.length).padStart(2, "0");
+    $("#planWeekLabel").textContent = t.weeks.length > 1 ? `${week.name} · ${t.activeWeek + 1}/${t.weeks.length}` : week.name;
     $("#planCode").textContent = "W" + (t.activeWeek + 1) + " · " + totalEx + " EX";
     $("#planPrev").disabled = t.activeWeek === 0;
     $("#planNext").disabled = t.activeWeek === t.weeks.length - 1;
@@ -892,7 +907,7 @@
 
     $("#planDays").innerHTML = DAY_SHORT.map((label, i) => {
       const count = week.days[i].length;
-      return `<button class="day-tab${i === t.selectedDay ? " is-active" : ""}" data-train="day" data-day="${i}" role="tab" aria-selected="${i === t.selectedDay}">
+      return `<button class="day-tab${i === t.selectedDay ? " is-active" : ""}" data-train="day" data-day="${i}" aria-pressed="${i === t.selectedDay}">
         <span>${label}</span><small>${count ? count + " EX" : "REST"}</small>
       </button>`;
     }).join("");
@@ -911,7 +926,7 @@
       const word = metricWord(timed);
       return `<div class="plan-row"${ex.superset ? ` data-superset="${esc(ex.superset)}"` : ""}>
         <span class="plan-row-num">${String(i + 1).padStart(2, "0")}</span>
-        <div class="plan-ex"><strong>${ex.superset ? `<i class="ss-tag">SS ${esc(ex.superset)}</i>` : ""}${esc(ex.name)}</strong><small>${esc(targetFor(ex.name))} · ${esc(ex.muscle)} · ${ex.kind} · ${ex.repMin}–${ex.repMax} ${word}${ex.superset ? ` · ${ex.superRest}S AFTER GROUP` : ` · ${ex.rest}S REST`}</small></div>
+        <div class="plan-ex"><strong>${ex.superset ? `<i class="ss-tag">SS ${esc(ex.superset)}</i>` : ""}${esc(ex.name)}</strong><small>${esc(ex.target)} · ${esc(ex.muscle)} · ${esc(ex.kind)} · ${ex.repMin}–${ex.repMax} ${word}${ex.superset ? ` · ${ex.superRest}S AFTER GROUP` : ` · ${ex.rest}S REST`}</small></div>
         <div class="plan-target">
           <span>SETS<strong>${ex.sets}</strong></span>
           <span>${timed ? "HOLD" : "REPS"}<strong>${ex.reps}<em>/${ex.repMax}</em></strong></span>
@@ -928,10 +943,10 @@
 
   function renderOverload(info) {
     const order = { surge: 0, baseline: 1, hold: 2, deload: 3, idle: 4 };
-    const list = info.overload.slice().sort((a, b) => order[a.status] - order[b.status]);
+    const list = info.overload.filter(o => o.latest).sort((a, b) => order[a.status] - order[b.status]);
     $("#overloadCode").textContent = list.length + " SIGNAL" + (list.length === 1 ? "" : "S");
     if (!list.length) {
-      $("#overloadList").innerHTML = `<div class="empty-list">NO LIFTS PROGRAMMED — ADD AN EXERCISE TO RECEIVE DIRECTIVES.</div>`;
+      $("#overloadList").innerHTML = `<p class="panel-note">Record your first planned exercise to get a target for your next session.</p>`;
       return;
     }
     $("#overloadList").innerHTML = list.map((o) => {
@@ -948,7 +963,7 @@
           <strong>${esc(o.name)}</strong>
           <span class="overload-badge">${esc(o.status.toUpperCase())}</span>
         </div>
-        <div class="overload-meter"><i style="width:${width}%"></i></div>
+        ${pct === null ? "" : `<div class="overload-meter"><i style="width:${width}%"></i></div>`}
         <p>${esc(o.advice)}</p>
         <div class="overload-meta">
           <span>${last}</span>
@@ -961,7 +976,7 @@
 
   function renderOneRm(info) {
     const names = Object.keys(info.prs).filter((n) => info.prs[n].rm.value > 0)
-      .sort((a, b) => info.prs[b].rm.value - info.prs[a].rm.value).slice(0, 8);
+      .sort((a, b) => info.prs[b].rm.value - info.prs[a].rm.value);
     if (!names.length) {
       $("#onermGrid").innerHTML = `<div class="empty-list">LOG WEIGHTED SETS TO ESTIMATE YOUR LIMITS.<br/><button class="btn btn-ghost btn-sm" data-train="log-set">+ LOG A SET</button></div>`;
       return;
@@ -998,7 +1013,7 @@
            <div><span>SESSION VOL.</span><strong>${fmt(p.session.value)} <small>KG</small></strong><small>${D.fmtShort(p.session.date)}</small></div>
            <div><span>MAX REPS</span><strong>${p.reps.value} <small>@ ${p.reps.weight} KG</small></strong><small>${D.fmtShort(p.reps.date)}</small></div>`;
       return `<article class="pr-card">
-        <div class="pr-head"><strong>${esc(name)}</strong><span>${esc(targetFor(name))} · ${esc(p.group)}</span></div>
+        <div class="pr-head"><strong>${esc(name)}</strong><span>${esc(p.target)} · ${esc(p.group)}</span></div>
         <div class="pr-metrics">${metrics}</div>
       </article>`;
     }).join("");
@@ -1007,25 +1022,25 @@
   function renderProgress(state, info) {
     const names = Object.keys(info.sessions).filter((n) =>
       info.sessions[n].some((s) => (s.timed ? s.hold > 0 : s.oneRm > 0)));
-    const tabs = $("#progressTabs");
+    const select = $("#progressExercise");
+    select.hidden = !names.length;
     if (!names.length) {
-      tabs.innerHTML = "";
+      select.innerHTML = "";
       $("#progressCode").textContent = "NO DATA";
-      $("#progressChart").innerHTML = `<div class="empty-list">NO SESSIONS RECORDED — LOG SETS TO PLOT YOUR TRAJECTORY.</div>`;
+      $("#progressChart").innerHTML = `<p class="panel-note">Log a weighted set or timed hold to plot your progress.</p>`;
       $("#progressCaption").textContent = "";
       return;
     }
     if (names.indexOf(state.training.progressExercise) === -1) state.training.progressExercise = names[names.length - 1];
     const selected = state.training.progressExercise;
-    const shown = names.slice(-8);
-    if (shown.indexOf(selected) === -1) shown[shown.length - 1] = selected;
-    tabs.innerHTML = shown.map((n) => `<button class="${n === selected ? "is-active" : ""}" data-train="progress" data-name="${esc(n)}">${esc(n.split(" ").slice(-1)[0].toUpperCase())}</button>`).join("");
+    select.innerHTML = names.sort((a,b) => a.localeCompare(b)).map(n => `<option>${esc(n)}</option>`).join("");
+    select.value = selected;
 
     const timed = info.sessions[selected].some((s) => s.timed) || timedFor(selected);
     const list = info.sessions[selected].filter((s) => (timed ? s.hold > 0 : s.oneRm > 0));
     const points = list.map((s) => ({ label: D.fmtShort(s.date), value: timed ? s.hold : s.oneRm }));
     $("#progressCode").textContent = list.length + " SESSION" + (list.length === 1 ? "" : "S");
-    $("#progressChart").innerHTML = lineChartSVG(points);
+    $("#progressChart").innerHTML = lineChartSVG(points, timed);
     const first = points[0].value;
     const last = points[points.length - 1].value;
     const delta = first ? ((last - first) / first) * 100 : 0;
@@ -1044,7 +1059,7 @@
       const inWeek = logs.filter((l) => l.date >= monday && l.date <= end);
       const segments = ["PUSH", "PULL", "LEGS", "CORE", "OTHER"].map((key) => ({
         key: key,
-        value: inWeek.filter((l) => groupFor(l.name) === key).reduce((s, l) => s + volume(l), 0)
+        value: inWeek.filter((l) => l.muscle === key).reduce((s, l) => s + volume(l), 0)
       }));
       weeks.push({
         label: i === 0 ? "NOW" : D.fmtShort(monday),
@@ -1053,45 +1068,244 @@
         segments: segments
       });
     }
-    $("#volumeChart").innerHTML = barChartSVG(weeks);
     const total = weeks.reduce((s, w) => s + w.total, 0);
-    const best = weeks.reduce((a, b) => (b.total > a.total ? b : a), weeks[0]);
-    $("#volumeCaption").innerHTML = `<strong>${fmt(total)} KG</strong> ACCUMULATED · BEST WEEK ${esc(best.label)} (${fmt(best.total)} KG) · <strong>${logs.length}</strong> SETS LOGGED`;
-  }
-
-  function renderLedger(state) {
-    const logs = state.training.logs.slice().sort((a, b) => (b.date + (b.at || "")).localeCompare(a.date + (a.at || "")));
-    $("#ledgerCode").textContent = logs.length + " SET" + (logs.length === 1 ? "" : "S");
-    if (!logs.length) {
-      $("#ledgerList").innerHTML = `<div class="empty-list">LEDGER EMPTY — LOG A SET TO BEGIN THE CHAMBER.</div>`;
+    $("#volumeChart").innerHTML = total ? barChartSVG(weeks) : "";
+    if (!total) {
+      $("#volumeCaption").textContent = "No weighted sets in the last eight weeks.";
       return;
     }
-    $("#ledgerList").innerHTML = logs.slice(0, 14).map((l) => {
+    const count = logs.filter(l => l.date >= weeks[0].monday && l.date <= today).length;
+    const best = weeks.reduce((a, b) => (b.total > a.total ? b : a), weeks[0]);
+    $("#volumeCaption").innerHTML = `<strong>${fmt(total)} kg</strong> across ${count} sets · Best week: ${D.fmtShort(best.monday)} (${fmt(best.total)} kg)`;
+  }
+
+  // Timers only repaint the clock. The timestamps survive suspension without per-second saves.
+  function clock(seconds) {
+    const pad = n => String(n).padStart(2, "0");
+    const hours = Math.floor(seconds / 3600);
+    return (hours ? pad(hours) + ":" : "") + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60);
+  }
+
+  function duration(session, end = session.endedAt ?? Date.now()) {
+    return clock(Math.max(0, Math.floor((end - session.startedAt) / 1000)));
+  }
+
+  let workoutTick;
+  function refreshWorkoutTime() {
+    clearTimeout(workoutTick);
+    const session = ctx.getState().training?.activeSession;
+    if (!session || document.hidden || UI.getView() !== "training") return;
+    $("#workoutTime").textContent = duration(session);
+    workoutTick = setTimeout(refreshWorkoutTime, 1000 - (Date.now() - session.startedAt) % 1000);
+  }
+
+  function setCount(count) {
+    return `${count} ${count === 1 ? "set" : "sets"}`;
+  }
+
+  function setText(ex) {
+    const load = ex.weight ? `${ex.weight} kg` : "BW";
+    return `${load} × ${ex.reps}${isTimed(ex) ? " s" : " reps"}`;
+  }
+
+  function sessionPlan(t) {
+    const day = t.activeSession ? (D.parseKey(t.activeSession.date).getDay() + 6) % 7 : todayIndex();
+    return t.weeks[t.activeWeek].days[day];
+  }
+
+  function renderWorkout(t) {
+    const logs = t.logs.filter(l => l.sessionId === t.activeSession.id);
+    $("#workoutCount").textContent = setCount(logs.length);
+    const rows = sessionPlan(t).map(ex => ({ ex, planned: true, sets: [] }));
+    for (const log of logs) {
+      const row = rows.find(r => r.ex.name.toLowerCase() === log.name.toLowerCase() &&
+        (!r.planned || !log.exId || log.exId === r.ex.id));
+      if (row) row.sets.push(log);
+      else rows.push({ ex: log, planned: false, sets: [log] });
+    }
+    $("#workoutExercises").innerHTML = rows.map(({ex, planned, sets}) => {
+      const last = sets.at(-1);
+      const count = planned ? `${sets.length}/${ex.sets} sets` : setCount(sets.length);
+      const label = `${count} · ${last ? "Last" : "Target"} ${setText(last || ex)}`;
+      return `<div class="workout-row">
+        <div><strong>${esc(ex.name)}</strong><small>${esc(label)}</small></div>
+        <button class="btn btn-ghost btn-sm" data-train="${planned ? "session-log" : "repeat-log"}"
+          data-id="${esc(planned ? ex.id : last.id)}" aria-label="Log ${esc(ex.name)}">+ Log</button>
+      </div>`;
+    }).join("");
+    $("#workoutSets").hidden = !logs.length;
+    const last = logs.at(-1);
+    if (last) {
+      const planned = rows.find(row => row.planned && row.ex.id === last.exId)?.ex;
+      const rest = planned?.rest ?? 90;
+      const button = $("#workoutSets [data-rest]");
+      button.dataset.rest = rest;
+      button.textContent = `Rest ${rest} s`;
+    }
+    $("#workoutLog").innerHTML = logs.reverse().map(l => `<div class="workout-row">
+      <div><strong>${esc(l.name)}</strong><small>${esc(setText(l))}</small></div>
+      <button class="icon-btn btn-mini" data-train="del-log" data-id="${esc(l.id)}"
+        title="Remove set" aria-label="Remove ${esc(l.name)} set">×</button>
+    </div>`).join("");
+  }
+
+  function finishWorkout(t) {
+    const session = t.activeSession;
+    if (!session) return;
+    const endedAt = Math.max(session.startedAt, Date.now());
+    const elapsed = duration(session, endedAt);
+    const count = t.logs.filter(l => l.sessionId === session.id).length;
+    const finish = save => {
+      const state = ctx.getState();
+      const current = ensure(state);
+      if (current.activeSession?.id !== session.id) return;
+      if (save) {
+        const effort = $("#sessionRPE");
+        if (!effort.reportValidity()) return true;
+        const rpe = effort.value === "" ? undefined : effort.valueAsNumber;
+        current.sessions.unshift(stamp(state, { ...session, endedAt, rpe, kind: $("#sessionKind").value }));
+      }
+      else tombstone(state, "trainingSessions", session.id);
+      current.activeSession = null;
+      if (!ctx.commit("training")) return true;
+      stopRest();
+      openSection("today");
+      if (save) {
+        UI.toast("success", "Workout complete", `${elapsed} · ${setCount(count)} saved in History.`);
+        UI.haptic("success");
+        ctx.sfx();
+      }
+    };
+    UI.openModal({
+      title: "Finish workout?",
+      body: `<p><strong>${elapsed}</strong> · ${setCount(count)} logged. Save this workout to History?</p>
+        ${field("Session type", `<select id="sessionKind" data-initial-focus><option value="strength">Strength</option><option value="cardio">Cardio</option><option value="other">Other</option></select>`)}
+        ${field("Perceived effort · 0–10", `<input id="sessionRPE" type="number" inputmode="decimal" min="0" max="10" step="any" placeholder="Optional · 10 is maximal">`)}
+        <p>Training load needs an effort rating. You can add it later under Strain.</p>`,
+      actions: [
+        { label: "Keep training" },
+        ...(!count ? [{ label: "Discard timer", kind: "danger", onClick: () => finish(false) }] : []),
+        { label: "Save workout", kind: "primary", onClick: () => finish(true) }
+      ]
+    });
+  }
+
+  let sessionLimit = 5;
+  function renderSessions(t) {
+    $("#sessionHistory").hidden = !t.sessions.length;
+    $("#sessionCount").textContent = t.sessions.length;
+    $("#sessionMore").hidden = sessionLimit >= t.sessions.length;
+    const grouped = new Map();
+    for (const log of t.logs) {
+      if (!log.sessionId) continue;
+      if (!grouped.has(log.sessionId)) grouped.set(log.sessionId, []);
+      grouped.get(log.sessionId).push(log);
+    }
+    $("#sessionList").innerHTML = t.sessions.slice(0, sessionLimit).map(s => {
+      const sets = grouped.get(s.id) || [];
+      const start = new Date(s.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return `<details class="session-entry">
+        <summary><strong>${duration(s)}</strong> · ${D.fmtFull(s.date)}<small>${start} · ${setCount(sets.length)}</small></summary>
+        ${sets.map(l => `<div class="workout-row"><span>${esc(l.name)}</span><small>${esc(setText(l))}</small></div>`).join("")}
+        <button class="link-btn" data-train="delete-session" data-id="${esc(s.id)}">Remove workout time</button>
+      </details>`;
+    }).join("");
+  }
+
+  let ledgerLimit = 20;
+  function renderLedger(state) {
+    const query = $("#ledgerSearch").value.trim().toLowerCase();
+    const order = $("#ledgerSort").value;
+    const logs = state.training.logs.filter(l => `${l.name} ${l.date}`.toLowerCase().includes(query));
+    logs.sort((a,b) => {
+      if (order === "heavy" && a.weight !== b.weight) return b.weight - a.weight;
+      const recent = (b.date + b.at).localeCompare(a.date + a.at);
+      return order === "old" ? -recent : recent;
+    });
+    $("#ledgerMore").hidden = ledgerLimit >= logs.length;
+    $("#ledgerCode").textContent = `${logs.length} ${logs.length === 1 ? "set" : "sets"}`;
+    if (!logs.length) {
+      $("#ledgerList").innerHTML = `<div class="empty-list">${query ? "No matching sets. Try a different exercise or date." : "Log your first set to see its weight, reps and volume here."}</div>`;
+      return;
+    }
+    $("#ledgerList").innerHTML = logs.slice(0, ledgerLimit).map((l) => {
       const timed = isTimed(l);
       return `<div class="ledger-row">
-        <span class="ledger-date">${D.fmtShort(l.date)}</span>
+        <span class="ledger-date">${D.fmtFull(l.date)}</span>
         <strong class="ledger-name">${esc(l.name)}</strong>
         <span class="ledger-load">${timed ? l.reps + " SEC HOLD" + (l.weight > 0 ? " @ " + l.weight + " KG" : "") : l.weight + " KG × " + l.reps}</span>
         <span class="ledger-vol">${timed ? "—" : fmt(volume(l)) + " KG"}</span>
-        <button class="icon-btn btn-mini" data-train="del-log" data-id="${esc(l.id)}" title="Remove set" aria-label="Remove set">×</button>
+        <button class="icon-btn btn-mini" data-train="del-log" data-id="${esc(l.id)}" title="Remove set" aria-label="Remove ${esc(l.name)} set from ${D.fmtFull(l.date)}">×</button>
       </div>`;
     }).join("");
+  }
+
+  let section = "today";
+  function openSection(next) {
+    section = next;
+    document.querySelectorAll("#trainingTabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.section === next)));
+    document.querySelectorAll("#view-training [data-pane]").forEach(pane => pane.hidden = pane.dataset.pane !== next);
+    render(ctx.getState());
+    window.scrollTo(0, 0);
+  }
+
+  // Use a wall-clock deadline so the timer catches up after the app is backgrounded.
+  let restEnd = 0, timer;
+  function stopRest() {
+    clearTimeout(timer);
+    restEnd = 0;
+    $("#restTimer").hidden = true;
+  }
+  function startRest(seconds) {
+    restEnd = Date.now() + seconds * 1000;
+    $("#restTimer").hidden = false;
+    tick();
+    UI.haptic();
+  }
+  function tick() {
+    clearTimeout(timer);
+    if (!restEnd || document.hidden) return;
+    const seconds = Math.ceil((restEnd - Date.now()) / 1000);
+    if (seconds <= 0) {
+      stopRest();
+      UI.toast("success", "Rest complete", "Ready for the next set?");
+      UI.haptic("success");
+      ctx.sfx();
+      return;
+    }
+    $("#restTime").textContent = `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
+    timer = setTimeout(tick, Math.max(50, restEnd - Date.now() - (seconds-1)*1000));
   }
 
   function render(state) {
     if (!$("#view-training") || !ctx) return;
     const t = ensure(state);
+    $("#workoutBar").hidden = $("#workoutFocus").hidden = !t.activeSession;
+    refreshWorkoutTime();
+    if (t.activeSession) return renderWorkout(t);
+    $("#trainingWeekChip").classList.toggle("is-live", t.logs.length > 0);
+    $("#trainingWeekLabel").textContent = `Week ${t.activeWeek + 1} · ${t.logs.length} ${t.logs.length === 1 ? "set" : "sets"}`;
+    if (section === "today") return renderToday(state);
+    if (section === "history") {
+      renderSessions(t);
+      return renderLedger(state);
+    }
     const info = analyse(t.logs);
     info.overload = buildOverload(t, info.sessions, info.prs);
+    if (section === "plan") {
+      renderPlan(state);
+      renderOverload(info);
+      return;
+    }
+    $$('[data-pane="progress"]').forEach(pane => {
+      pane.hidden = pane.id === "progressEmpty" ? !!t.logs.length : !t.logs.length;
+    });
+    if (!t.logs.length) return;
     renderTiles(state, info);
-    renderToday(state);
-    renderPlan(state);
-    renderOverload(info);
     renderOneRm(info);
     renderPRs(info);
     renderProgress(state, info);
     renderVolume(state);
-    renderLedger(state);
   }
 
   /* ---------------------------------------------------------
@@ -1101,111 +1315,171 @@
     return `<label class="train-field"><span${id ? ` id="${id}"` : ""}>${label}</span>${inner}</label>`;
   }
 
-  function library() {
-    const groups = TARGETS.map((target) => {
-      const opts = EXERCISES.filter((e) => e.target === target)
-        .map((e) => `<option value="${esc(e.name)}">${esc(e.name)}</option>`).join("");
-      return opts ? `<optgroup label="${esc(target)}">${opts}</optgroup>` : "";
-    }).join("");
-    return `<datalist id="exLibrary">${EXERCISES.map((e) => `<option value="${esc(e.name)}"></option>`).join("")}</datalist>
-      ${field("BROWSE LIBRARY · " + EXERCISES.length + " DRILLS", `<select class="modal-input ex-browse" id="exBrowse"><option value="">— SELECT MUSCLE GROUP —</option>${groups}</select>`)}`;
+  // Plans and logged sets also act as the user's custom exercise library.
+  function catalog() {
+    const t = ctx.getState().training;
+    const entries = new Map(EXERCISES.map(ex => [ex.name.toLowerCase(), ex]));
+    const add = ex => {
+      const key = ex.name.trim().toLowerCase();
+      if (!entries.has(key)) entries.set(key, { ...ex, custom: true,
+        target: TARGETS.includes(ex.target) ? ex.target : "OTHER" });
+    };
+    t.weeks.forEach(week => week.days.forEach(day => day.forEach(add)));
+    for (let i = t.logs.length - 1; i >= 0; i--) add(t.logs[i]);
+    return entries;
   }
 
-  function enterSubmit(nameId) {
-    setTimeout(() => {
-      const input = $("#modal input:not([type=date])");
-      if (!input) return;
-      input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          const btn = $("#modalActions .btn-primary");
-          if (btn) btn.click();
-        }
-      });
-      const browse = $("#modal #exBrowse");
-      const nameField = $("#modal #" + (nameId || "exName"));
-      if (!nameField) return;
+  function library(nameId, name) {
+    const groups = [...TARGETS, "OTHER"].map(target =>
+      `<option value="${target}">${target[0] + target.slice(1).toLowerCase()}</option>`).join("");
+    return `<div class="exercise-picker">
+      ${field("Muscle group", `<select id="exGroup" ${!name || nameId === "exName" ? "data-initial-focus" : ""}><option value="">Choose muscle group</option>${groups}</select>`)}
+      ${field("Exercise", `<select id="exBrowse" disabled><option>Choose group first</option></select>`)}
+      <div id="customExercise">
+        ${field("Custom name", `<input class="modal-input" id="${nameId}" maxlength="48" placeholder="Type name" value="${esc(name)}" />`)}
+        ${field("Track by", `<select id="exMetric"><option value="reps">Reps</option><option value="time">Seconds</option></select>`)}
+      </div>
+    </div>`;
+  }
 
-      let lastTimed = null;
-      const syncMetric = (adjust) => {
-        const timed = timedFor(nameField.value);
-        const changed = lastTimed !== null && lastTimed !== timed;
-        const label = $("#modal #exRepsLabel");
-        const range = $("#modal #exRangeLabel");
-        const logLabel = $("#modal #logRepsLabel");
-        const hint = $("#modal #exHint");
-        const repsEl = $("#modal #" + (nameId === "logName" ? "logReps" : "exReps"));
-        if (label) label.textContent = timed ? "HOLD (SEC)" : "REPS (CURRENT)";
-        if (range) range.textContent = timed ? "RANGE TOP (SEC)" : "RANGE TOP";
-        if (logLabel) logLabel.textContent = timed ? "SECONDS" : "REPS";
-        if (hint) hint.textContent = timed
-          ? "TIMED HOLD — log seconds, not reps. Add 5 sec per session until all sets reach the top, then extend the range."
-          : "REPS is your current target. RANGE TOP is the ceiling — you add one rep at the same weight until all sets reach it, then the weight increases.";
-        if (repsEl) {
-          repsEl.max = timed ? 600 : 100;
-          if (adjust && changed) repsEl.value = timed ? 30 : 8;
-        }
-        if (nameId !== "logName") {
-          const maxEl = $("#modal #exRepMax");
-          if (maxEl) {
-            maxEl.max = timed ? 600 : 100;
-            if (adjust && changed) maxEl.value = timed ? 60 : 12;
-          }
-        }
-        lastTimed = timed;
-        return timed;
-      };
+  function exerciseInfo(name) {
+    const target = $("#exGroup").value || "OTHER";
+    const muscle = EXERCISES.find(e => e.target === target)?.muscle || groupFor(name);
+    return { target, muscle, timed: $("#exMetric").value === "time" };
+  }
 
-      nameField.addEventListener("input", () => syncMetric(true));
-      syncMetric(false);
+  function enterSubmit() {
+    $("#modal input:not([type=date])")?.addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      $("#modalActions .btn-primary")?.click();
+    });
+  }
 
-      const superset = $("#modal #exSuperset");
-      const groupRestWrap = $("#modal #exGroupRestWrap");
-      const restLabel = $("#modal #exRestLabel");
-      if (superset) {
-        const syncSuperset = () => {
-          const grouped = !!superset.value;
-          if (groupRestWrap) groupRestWrap.style.display = grouped ? "" : "none";
-          if (restLabel) restLabel.textContent = grouped ? "REST BETWEEN SETS" : "REST (SEC)";
-        };
-        superset.addEventListener("change", syncSuperset);
-        syncSuperset();
+  function bindPicker(logging, initial) {
+    enterSubmit();
+    const entries = catalog();
+    const group = $("#exGroup"), browse = $("#exBrowse"), metric = $("#exMetric");
+    const name = $(logging ? "#logName" : "#exName");
+    const reps = $(logging ? "#logReps" : "#exReps");
+    const weight = $(logging ? "#logWeight" : "#exWeight");
+    const lookup = () => entries.get(name.value.trim().toLowerCase());
+    let manualMetric = false;
+    const syncMetric = (timed, reset) => {
+      metric.value = timed ? "time" : "reps";
+      reps.max = logging ? logCeiling(timed) : metricCeiling(timed);
+      if (reset) reps.value = timed ? 30 : 8;
+      if (logging) {
+        $("#logRepsLabel").textContent = timed ? "Seconds" : "Reps";
+        $("#holdButton").hidden = !timed;
+        if (reset) $("#holdButton").textContent = "Start timer";
+        $("#modalTitle").textContent = name.value.trim() || "Log sets";
+      } else {
+        $("#exRepsLabel").textContent = timed ? "Hold (sec)" : "Reps";
+        $("#exRangeLabel").textContent = timed ? "Range top (sec)" : "Range top";
+        $("#exRepMax").max = reps.max;
+        if (reset) $("#exRepMax").value = deriveMax(reps.value, timed);
+        $("#exHint").textContent = timed ? "Reach the target on every set to add 5 seconds next time."
+          : "Reach the target on every set to add a rep. At the top of the range, increase the load.";
       }
-      if (!browse) return;
-      browse.addEventListener("change", () => {
-        const picked = browse.value;
-        if (!picked) return;
-        nameField.value = picked;
-        const timed = syncMetric();
-        const lib = EXERCISES.find((e) => e.name === picked);
-        if (nameId !== "logName") {
-          const w = $("#modal #exWeight");
-          const rest = $("#modal #exRest");
-          const r = $("#modal #exReps");
-          const maxEl = $("#modal #exRepMax");
-          if (lib && w) w.value = lib.weight;
-          if (lib && rest) rest.value = lib.kind === "compound" ? 120 : 60;
-          if (lib && r) r.value = lib.reps || (timed ? 30 : 8);
-          if (lib && maxEl) maxEl.value = lib.timed ? lib.repMax || deriveMax(lib.reps || 30, true) : deriveMax(lib.reps || 8, false);
-          return;
-        }
-        const target = findPlanExercise(ensure(ctx.getState()), picked);
-        const weightEl = $("#modal #logWeight");
-        const repsEl = $("#modal #logReps");
-        const note = $("#modal .train-suggestion-tag");
-        const strong = $("#modal .train-suggestion strong");
-        const small = $("#modal .train-suggestion small");
-        if (weightEl) weightEl.value = target ? target.weight : (lib ? lib.weight : 0);
-        if (repsEl) repsEl.value = target ? target.reps : (lib && lib.reps) || (timed ? 30 : 8);
-        if (note) note.textContent = target ? suggestLoad(ctx.getState(), picked, { exId: target.id }).note : "BASELINE LOAD";
-        if (strong) strong.textContent = target
-          ? (target.weight > 0 ? round1(target.weight) + " KG × " + target.reps + (timed ? "S" : "") : "BW × " + target.reps + (timed ? "S" : ""))
-          : (timed ? "BW × 30S" : "BW × 8 REPS");
-        if (small) small.textContent = timed
-          ? "Log the full hold in seconds. Extend the time before anything else changes."
-          : "Log every prescribed set at this weight. Advance one rep at a time; the weight only rises once all sets hit the top of the range.";
-      });
-    }, 80);
+    };
+    const options = () => {
+      browse.disabled = !group.value;
+      const placeholder = new Option(group.value ? "Choose exercise" : "Choose group first", "");
+      placeholder.disabled = true;
+      browse.replaceChildren(placeholder);
+      if (!group.value) return;
+      for (const ex of entries.values()) {
+        if (ex.target === group.value) browse.add(new Option(ex.name, ex.name));
+      }
+      browse.add(new Option("+ Custom exercise", ""));
+      browse.selectedIndex = 0;
+    };
+    const change = () => {
+      manualMetric = false;
+      if ($(".train-suggestion")) $(".train-suggestion").hidden = true;
+      name.value = browse.value;
+      const entry = lookup();
+      $("#customExercise").hidden = !!entry && !entry.custom;
+      const planned = logging && entry && findPlanExercise(ctx.getState().training, entry.name);
+      const ex = planned || entry;
+      const timed = isTimed(ex);
+      syncMetric(timed, true);
+      weight.value = ex?.weight ?? 0;
+      if (ex?.reps) reps.value = Math.min(ex.reps, Number(reps.max));
+      if (!logging) {
+        $("#exRest").value = ex?.rest ?? (ex?.kind === "compound" ? 120 : 60);
+        $("#exRepMax").value = ex?.repMax || deriveMax(reps.value, timed);
+      }
+    };
+    group.onchange = () => {
+      options();
+      if (!name.value.trim() || lookup()) change();
+      else if (group.value) browse.selectedIndex = browse.options.length - 1;
+    };
+    browse.onchange = () => {
+      change();
+      if (!browse.value) name.focus();
+    };
+    name.oninput = () => {
+      const known = lookup();
+      if (known && group.value !== known.target) {
+        group.value = known.target;
+        options();
+      }
+      if (known) browse.value = known.name;
+      else browse.selectedIndex = name.value.trim() ? browse.options.length - 1 : 0;
+      const timed = known ? isTimed(known) : manualMetric ? metric.value === "time" : timedFor(name.value);
+      syncMetric(timed, timed !== (metric.value === "time"));
+      if ($(".train-suggestion")) $(".train-suggestion").hidden = true;
+    };
+    metric.onchange = () => {
+      manualMetric = true;
+      syncMetric(metric.value === "time", true);
+    };
+    group.value = TARGETS.includes(initial.target) ? initial.target : lookup()?.target || "";
+    options();
+    browse.value = lookup()?.name || "";
+    $("#customExercise").hidden = !!lookup() && !lookup().custom;
+    syncMetric(isTimed(initial), false);
+    if (logging) return bindHoldTimer();
+    const superset = $("#exSuperset");
+    superset.onchange = () => {
+      $("#exGroupRestWrap").style.display = superset.value ? "" : "none";
+      $("#exRestLabel").textContent = superset.value ? "Rest between sets" : "Rest (sec)";
+    };
+    superset.onchange();
+  }
+
+  function bindHoldTimer() {
+    const button = $("#holdButton");
+    const save = $("#modalActions .btn-primary");
+    let startedAt, timer;
+    const seconds = () => Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    const tick = () => {
+      if (!button.isConnected || !$("#modal.is-open")) return;
+      button.textContent = `■ Stop · ${clock(seconds())}`;
+      timer = setTimeout(tick, 1000 - (Date.now() - startedAt) % 1000);
+    };
+    button.onclick = () => {
+      if (!$("#logName").value.trim()) {
+        UI.toast("warn", "Choose an exercise", "Enter a name before starting the timer.");
+        return;
+      }
+      if (startedAt) {
+        clearTimeout(timer);
+        $("#logReps").value = Math.max(1, seconds());
+        startedAt = null;
+        button.textContent = "Restart timer";
+      } else {
+        startedAt = Date.now();
+        tick();
+      }
+      save.disabled = !!startedAt;
+      $("#logPicker").hidden = $("#logFields").hidden = !!startedAt;
+      button.classList.toggle("is-running", !!startedAt);
+      UI.haptic();
+    };
   }
 
   function openExerciseModal(exercise) {
@@ -1213,13 +1487,9 @@
     const ex = exercise || { name: "", sets: 3, reps: 8, repMax: 12, weight: 0, rest: 60, timed: false, superset: "", superRest: 90 };
     const exTimed = isTimed(ex);
     UI.openModal({
-      title: editing ? "Edit Protocol Exercise" : "Add Exercise to Protocol",
-      body: `<p>${editing ? "Re-program this lift with a new prescription." : "Set the target load for this day. The System will measure you against it."}</p>
-        <p class="train-hint" id="exHint">${exTimed
-          ? "TIMED HOLD — log seconds, not reps. Add 5 sec per session until all sets reach the top, then extend the range."
-          : "REPS is your current target. RANGE TOP is the ceiling — you add one rep at the same weight until all sets reach it, then the weight increases."}</p>
-        ${library()}
-        ${field("EXERCISE", `<input class="modal-input" id="exName" list="exLibrary" maxlength="48" value="${esc(ex.name)}" />`)}
+      eyebrow: "Training plan",
+      title: editing ? "Edit exercise" : "Add exercise",
+      body: `${library("exName", ex.name)}
         <div class="train-form-grid">
           ${field("SETS", `<input class="modal-input" id="exSets" type="number" min="1" max="20" value="${ex.sets}" />`)}
           ${field(exTimed ? "HOLD (SEC)" : "REPS (CURRENT)", `<input class="modal-input" id="exReps" type="number" min="1" max="${metricCeiling(exTimed)}" value="${ex.reps}" />`, "exRepsLabel")}
@@ -1227,22 +1497,30 @@
           ${field("TARGET KG", `<input class="modal-input" id="exWeight" type="number" min="0" step="0.5" value="${ex.weight}" />`)}
           ${field("REST (SEC)", `<input class="modal-input" id="exRest" type="number" min="15" max="600" step="15" value="${ex.rest}" />`, "exRestLabel")}
         </div>
+        <p class="train-hint" id="exHint"></p>
+        <details ${ex.superset ? "open" : ""}><summary>Superset settings</summary>
         <div class="train-form-grid">
           ${field("SUPERSET GROUP", `<select class="modal-input" id="exSuperset"><option value="">NONE · STANDALONE</option>${SUPERSETS.map((k) => `<option value="${k}"${ex.superset === k ? " selected" : ""}>SUPERSET ${k}</option>`).join("")}</select>`)}
-          <div id="exGroupRestWrap"${ex.superset ? "" : ` style="display:none"`}>${field("GROUP REST (SEC)", `<input class="modal-input" id="exSuperRest" type="number" min="0" max="600" step="15" value="${ex.superRest || 90}" />`)}</div>
+          <div id="exGroupRestWrap"${ex.superset ? "" : ` style="display:none"`}>${field("GROUP REST (SEC)", `<input class="modal-input" id="exSuperRest" type="number" min="0" max="600" step="15" value="${ex.superRest ?? 90}" />`)}</div>
         </div>
-        <p class="train-hint">SUPERSET — give two or more drills the same group (A, B, C…) to perform them back-to-back. Group rest is taken after the last drill.</p>`,
+        <p class="train-hint">Use the same group for exercises performed back-to-back. Rest after the last exercise.</p></details>`,
       actions: [
-        { label: "CANCEL" },
+        { label: "Cancel" },
         {
-          label: editing ? "SAVE EXERCISE" : "ADD EXERCISE",
+          label: editing ? "Save exercise" : "Add exercise",
           kind: "primary",
           onClick: (overlay) => {
             const name = (overlay.querySelector("#exName").value || "").trim();
+            if (!UI.validFields(overlay)) return true;
+            if ($("#exRepMax").valueAsNumber < $("#exReps").valueAsNumber) {
+              UI.toast("warn", "Check the range", "The range top cannot be below the current target.");
+              $("#exRepMax").focus();
+              return true;
+            }
             if (!name) { UI.toast("warn", "INVALID EXERCISE", "Name the lift before programming it."); return true; }
             const state = ctx.getState();
             const t = ensure(state);
-            const timed = timedFor(name);
+            const { timed, target, muscle } = exerciseInfo(name);
             const ceiling = metricCeiling(timed);
             const fallback = timed ? 30 : 8;
             const reps = clamp(Math.round(num(overlay.querySelector("#exReps").value) || fallback), 1, ceiling);
@@ -1257,9 +1535,8 @@
               weight: Math.max(0, round1(num(overlay.querySelector("#exWeight").value))),
               rest: clamp(Math.round(num(overlay.querySelector("#exRest").value) || 60), 15, 600),
               superset: normalizeSuper(overlay.querySelector("#exSuperset").value),
-              superRest: clamp(Math.round(num(overlay.querySelector("#exSuperRest").value) || 90), 0, 600),
-              muscle: groupFor(name),
-              target: targetFor(name),
+              superRest: clamp(Math.round(num(overlay.querySelector("#exSuperRest").value)), 0, 600),
+              muscle, target,
               kind: kindFor(name)
             };
             const list = t.weeks[t.activeWeek].days[t.selectedDay];
@@ -1269,7 +1546,7 @@
             } else {
               list.push(stamp(state, Object.assign({ id: uid() }, values)));
             }
-            ctx.commit("training");
+            if (!ctx.commit("training")) return true;
             UI.toast("success", editing ? "PROTOCOL UPDATED" : "EXERCISE PROGRAMMED", values.name.toUpperCase() + " · " + values.sets + "×" + values.reps + (timed ? "S" : "") + " (" + values.repMin + "–" + repMax + ") @ " + values.weight + " KG" + (values.superset ? " · SS " + values.superset : ""));
             UI.addLog(state, "good", (editing ? "Protocol updated: " : "Exercise programmed: ") + values.name + " (" + values.sets + "×" + metricValue(values.reps, timed) + ").");
             ctx.sfx();
@@ -1277,57 +1554,63 @@
         }
       ]
     });
-    enterSubmit();
+    bindPicker(false, ex);
   }
 
   function openLogModal(prefill) {
     const p = prefill || {};
     const state = ctx.getState();
-    ensure(state);
-    const suggestion = p.name ? suggestLoad(state, p.name, p) : null;
+    const active = ensure(state).activeSession;
+    const suggestion = p.repeat ? { ...p.repeat, note: "Last set" } : p.name ? suggestLoad(state, p.name, p) : null;
     const initialName = p.name || "";
     const initialWeight = suggestion
       ? suggestion.weight
-      : (p.weight !== undefined ? p.weight : (weightFor(initialName) || 40));
+      : (p.weight ?? 0);
     const initialTimed = suggestion ? !!suggestion.timed : timedFor(initialName);
     const initialReps = suggestion ? suggestion.reps : (p.reps || (initialTimed ? 30 : 8));
 
     UI.openModal({
-      title: "Log Training Sets",
-      body: `<p>Each set is recorded to the ledger for 1RM, volume, overload and record calculations.</p>
-        ${suggestion ? `<div class="train-suggestion${suggestion.auto ? " is-auto" : ""}">
+      title: initialName || "Log sets",
+      eyebrow: active ? "Workout · Log set" : "Training · Log sets",
+      body: `<div id="logPicker">${suggestion ? `<div class="train-suggestion${suggestion.auto ? " is-auto" : ""}">
           <span class="train-suggestion-tag">${esc(suggestion.note)}</span>
           <strong>${suggestion.weight > 0 ? round1(suggestion.weight) + " KG × " + suggestion.reps + (suggestion.timed ? "S" : "") : "BW × " + suggestion.reps + (suggestion.timed ? "S" : " REPS")}</strong>
-          <small>${suggestion.timed
-            ? "Log the full hold in seconds. Extend the time before anything else changes."
-            : "Log every prescribed set at this weight. Advance one rep at a time; the weight only rises once all sets hit the top of the range."}</small>
         </div>` : ""}
-        ${library()}
-        ${field("EXERCISE", `<input class="modal-input" id="logName" list="exLibrary" maxlength="48" value="${esc(initialName)}" />`)}
-        <div class="train-form-grid">
+        ${initialName ? `<details><summary>Change exercise</summary>${library("logName", initialName)}</details>` : library("logName", "")}
+        </div>
+        <button id="holdButton" class="btn btn-primary" type="button" ${initialTimed ? "data-initial-focus" : "hidden"}>Start timer</button>
+        <div class="train-form-grid" id="logFields">
           ${field("WEIGHT (KG)", `<input class="modal-input" id="logWeight" type="number" min="0" step="0.5" value="${round1(initialWeight)}" />`)}
-          ${field(initialTimed ? "SECONDS" : "REPS", `<input class="modal-input" id="logReps" type="number" min="1" max="${metricCeiling(initialTimed)}" value="${initialReps}" />`, "logRepsLabel")}
+          ${field(initialTimed ? "SECONDS" : "REPS", `<input class="modal-input" id="logReps" type="number" min="1" max="${logCeiling(initialTimed)}" value="${initialReps}" />`, "logRepsLabel")}
           ${field("SETS", `<input class="modal-input" id="logSets" type="number" min="1" max="20" value="${p.sets || 1}" />`)}
-          ${field("DATE", `<input class="modal-input" id="logDate" type="date" value="${esc(p.date || D.todayKey())}" />`)}
+          ${active ? "" : field("DATE", `<input class="modal-input" id="logDate" type="date" max="${D.todayKey()}" value="${esc(p.date || D.todayKey())}" />`)}
         </div>`,
       actions: [
-        { label: "CANCEL" },
+        { label: "Cancel" },
         {
-          label: "RECORD SETS",
+          label: "Save sets",
           kind: "primary",
           onClick: (overlay) => {
             const name = (overlay.querySelector("#logName").value || "").trim();
+            if (!UI.validFields(overlay)) return true;
             const s = ctx.getState();
             const tr = ensure(s);
-            const planned = findPlanExercise(tr, name, p.exId);
-            const timed = planned ? isTimed(planned) : timedFor(name);
+            if (active?.id !== tr.activeSession?.id) {
+              UI.toast("warn", "Workout changed", "Reopen the set to log it in the current session.");
+              return true;
+            }
+            const exId = name.toLowerCase() === initialName.toLowerCase() ? p.exId : null;
+            const planned = findPlanExercise(tr, name, exId);
+            const { timed, target, muscle } = exerciseInfo(name);
             const weight = Math.max(0, round1(num(overlay.querySelector("#logWeight").value)));
-            const reps = clamp(Math.round(num(overlay.querySelector("#logReps").value)), 1, metricCeiling(timed));
+            const reps = clamp(Math.round(num(overlay.querySelector("#logReps").value)), 1, logCeiling(timed));
             const sets = clamp(Math.round(num(overlay.querySelector("#logSets").value) || 1), 1, 20);
-            const date = overlay.querySelector("#logDate").value || D.todayKey();
+            const date = active?.date || overlay.querySelector("#logDate").value || D.todayKey();
             if (!name || !reps) { UI.toast("warn", "INVALID SET", "Enter an exercise and a " + (timed ? "duration" : "rep count") + "."); return true; }
             const snapshot = {
-              exId: p.exId || (planned ? planned.id : ""),
+              sessionId: active?.id || "",
+              target, muscle,
+              exId: planned?.id || "",
               plannedWeight: planned ? planned.weight : weight,
               plannedReps: planned ? planned.reps : reps,
               plannedSets: planned ? planned.sets : sets
@@ -1338,9 +1621,9 @@
                 at: new Date().toISOString(), source: "manual"
               }, snapshot)));
             }
-            const progressed = autoProgress(s, name, date, p.exId);
+            const progressed = autoProgress(s, name, date, exId);
             syncStrengthLog();
-            ctx.commit("training");
+            if (!ctx.commit("training")) return true;
             const detail = timed ? reps + " SEC HOLD" + (weight > 0 ? " @ " + weight + " KG" : "") : weight + " KG × " + reps;
             if (progressed) {
               const pTitle = progressed.type === "weight" ? "WEIGHT INCREASE · "
@@ -1360,7 +1643,7 @@
         }
       ]
     });
-    enterSubmit("logName");
+    bindPicker(true, { name: initialName, timed: initialTimed });
   }
 
   function confirmModal(title, body, label, action) {
@@ -1408,7 +1691,7 @@
     t.logs = logs;
     t.progressExercise = used[used.length - 1] || "";
     syncStrengthLog();
-    ctx.commit("training");
+    if (!ctx.commit("training")) return;
     UI.toast("success", "SAMPLE DATA INSTALLED", logs.length + " sets across 8 weeks of progressive overload.");
     UI.addLog(state, "good", "Sample training ledger loaded — 8 weeks of set history.");
     ctx.sfx();
@@ -1423,6 +1706,39 @@
     const week = t.weeks[t.activeWeek];
 
     switch (action) {
+      case "start-workout":
+        if (t.activeSession) break;
+        t.activeSession = { id: uid(), date: D.todayKey(), startedAt: Date.now() };
+        if (!ctx.commit("training")) return;
+        window.scrollTo(0, 0);
+        $("#workoutAdd").focus({ preventScroll: true });
+        UI.haptic();
+        break;
+      case "finish-workout":
+        finishWorkout(t);
+        break;
+      case "session-history":
+        openSection("history");
+        break;
+      case "delete-session":
+        confirmModal("Remove workout time?", "Only this session timer will be removed. Your sets and water entries are kept.", "Remove time", () => {
+          const s = ctx.getState();
+          const current = ensure(s);
+          current.sessions = current.sessions.filter(item => item.id !== data.id);
+          tombstone(s, "trainingSessions", data.id);
+          if (!ctx.commit("training")) return true;
+        });
+        break;
+      case "session-log": {
+        const ex = sessionPlan(t).find(ex => ex.id === data.id);
+        if (ex) openLogModal({ name: ex.name, exId: ex.id });
+        break;
+      }
+      case "repeat-log": {
+        const last = t.logs.find(l => l.id === data.id);
+        if (last) openLogModal({ name: last.name, repeat: last });
+        break;
+      }
       case "prev-week":
         if (t.activeWeek > 0) { t.activeWeek--; ctx.commit("training"); }
         break;
@@ -1431,7 +1747,7 @@
         break;
       case "day":
         t.selectedDay = clamp(num(data.day), 0, 6);
-        ctx.commit("training");
+        if (ctx.commit("training")) $("#planDays .is-active").focus({preventScroll:true});
         break;
       case "add-ex":
         openExerciseModal(null);
@@ -1446,10 +1762,15 @@
         const index = list.findIndex((x) => x.id === data.id);
         if (index === -1) return;
         const name = list[index].name;
-        list.splice(index, 1);
-        ctx.commit("training");
-        UI.toast("warn", "EXERCISE REMOVED", name.toUpperCase() + " deleted from this day.");
-        UI.addLog(state, "warn", "Exercise removed from protocol: " + name + ".");
+        confirmModal("Remove exercise?", `Remove ${esc(name)} from this day? Logged sets are kept.`, "Remove exercise", () => {
+          const current = ensure(ctx.getState());
+          const day = current.weeks[current.activeWeek].days[current.selectedDay];
+          const position = day.findIndex(ex => ex.id === data.id);
+          if (position < 0) return;
+          day.splice(position, 1);
+          if (!ctx.commit("training")) return;
+          UI.toast("success", "Exercise removed", name);
+        });
         break;
       }
       case "log": {
@@ -1480,20 +1801,15 @@
         }
         if (source === -1) { UI.toast("warn", "NO SESSION TO BORROW", "Program at least one training day in this week first."); return; }
         days[today] = days[source].map((ex) => Object.assign({}, ex, { id: uid() }));
-        ctx.commit("training");
+        if (!ctx.commit("training")) return;
         UI.toast("success", "SESSION BORROWED", DAY_NAMES[source] + "'s drills copied to " + DAY_NAMES[today] + ".");
         UI.addLog(state, "good", "Borrowed " + DAY_NAMES[source] + " protocol for " + DAY_NAMES[today] + ".");
         break;
       }
       case "today-open-plan":
         t.selectedDay = todayIndex();
-        ctx.commit("training");
-        const plan = $(".plan-panel");
-        if (plan) plan.scrollIntoView({ behavior: "smooth", block: "start" });
-        break;
-      case "progress":
-        t.progressExercise = data.name || "";
-        ctx.commit("training");
+        if (!ctx.commit("training")) return;
+        openSection("plan");
         break;
       case "rename-week":
         UI.openModal({
@@ -1507,7 +1823,7 @@
                 const value = (overlay.querySelector("#weekName").value || "").trim();
                 if (!value) { UI.toast("warn", "INVALID NAME", "The week needs a designation."); return true; }
                 week.name = value.slice(0, 40);
-                ctx.commit("training");
+                if (!ctx.commit("training")) return;
                 UI.toast("success", "WEEK RENAMED", week.name.toUpperCase());
               }
             }
@@ -1520,7 +1836,7 @@
         week.days.forEach((list, i) => { copy.days[i] = list.map((ex) => Object.assign({}, ex, { id: uid() })); });
         t.weeks.push(copy);
         t.activeWeek = t.weeks.length - 1;
-        ctx.commit("training");
+        if (!ctx.commit("training")) return;
         UI.toast("success", "WEEK PROGRAMMED", "A new training week was cloned from the current block.");
         UI.addLog(state, "good", "New training week added to the protocol.");
         break;
@@ -1532,7 +1848,7 @@
           const tr = ensure(s);
           tr.weeks.splice(tr.activeWeek, 1);
           tr.activeWeek = clamp(tr.activeWeek, 0, tr.weeks.length - 1);
-          ctx.commit("training");
+          if (!ctx.commit("training")) return;
           UI.toast("warn", "WEEK DELETED", "The protocol has been shortened.");
           UI.addLog(s, "warn", "Training week deleted from protocol.");
         });
@@ -1546,16 +1862,21 @@
           UI.toast("warn", "NO SOURCE DAY", "Add exercises to the previous day or previous week first.");
           return;
         }
-        week.days[day] = source.map((ex) => Object.assign({}, ex, { id: uid() }));
-        ctx.commit("training");
-        UI.toast("success", "DAY COPIED", DAY_NAMES[day] + " now mirrors the previous protocol.");
+        const copy = () => {
+          week.days[day] = source.map(ex => ({ ...ex, id: uid() }));
+          if (!ctx.commit("training")) return;
+          UI.toast("success", "Day copied", DAY_NAMES[day] + " now mirrors the previous plan.");
+        };
+        if (week.days[day].length) confirmModal("Replace this day?", `Replace ${week.days[day].length} exercises on ${DAY_NAMES[day]}? Logged sets are kept.`, "Replace day", copy);
+        else copy();
         break;
       }
       case "clear-day":
         confirmModal("Clear Training Day?", "All exercises programmed for " + DAY_NAMES[t.selectedDay] + " will be removed. Logged sets are kept.", "CLEAR DAY", () => {
           const s = ctx.getState();
-          ensure(s).weeks[ensure(s).activeWeek].days[ensure(s).selectedDay] = [];
-          ctx.commit("training");
+          const tr = ensure(s);
+          tr.weeks[tr.activeWeek].days[tr.selectedDay] = [];
+          if (!ctx.commit("training")) return;
           UI.toast("warn", "DAY CLEARED", DAY_NAMES[t.selectedDay] + " is now a rest day.");
           UI.addLog(s, "warn", "Training day cleared: " + DAY_NAMES[ensure(s).selectedDay] + ".");
         });
@@ -1563,12 +1884,17 @@
       case "del-log": {
         const index = t.logs.findIndex((l) => l.id === data.id);
         if (index === -1) return;
-        const removed = t.logs.splice(index, 1)[0];
-        tombstone(t, "trainingLogs", removed.id);
-        syncStrengthLog();
-        ctx.commit("training");
-        UI.toast("warn", "SET REMOVED", removed.name + " · " + (isTimed(removed)
-          ? removed.reps + " SEC HOLD" : removed.weight + " KG × " + removed.reps));
+        const entry = t.logs[index];
+        confirmModal("Remove set?", `${esc(entry.name)} · ${entry.weight} kg × ${entry.reps} ${isTimed(entry) ? "s" : "reps"} on ${D.fmtFull(entry.date)}. Your records will be recalculated.`, "Remove set", () => {
+          const current = ensure(ctx.getState());
+          const position = current.logs.findIndex(log => log.id === data.id);
+          if (position < 0) return;
+          current.logs.splice(position, 1);
+          tombstone(ctx.getState(), "trainingLogs", entry.id);
+          syncStrengthLog();
+          if (!ctx.commit("training")) return;
+          UI.toast("success", "Set removed", entry.name);
+        });
         break;
       }
       case "clear-logs":
@@ -1576,10 +1902,10 @@
         confirmModal("Purge Set Ledger?", "This deletes all " + t.logs.length + " logged sets. Personal records, 1RM and volume will reset. Your weekly plan is kept.", "PURGE LEDGER", () => {
           const s = ctx.getState();
           const tr = ensure(s);
-          tr.logs.forEach((log) => tombstone(tr, "trainingLogs", log.id));
+          tr.logs.forEach((log) => tombstone(s, "trainingLogs", log.id));
           tr.logs = [];
           syncStrengthLog();
-          ctx.commit("training");
+          if (!ctx.commit("training")) return;
           UI.toast("warn", "LEDGER PURGED", "Training analytics have been reset.");
           UI.addLog(s, "warn", "Training set ledger purged by operator.");
         });
@@ -1593,10 +1919,44 @@
   }
 
   function bindStatic() {
+    window.addEventListener("arise:siri", ({detail}) => {
+      if (detail?.action !== "start") return;
+      if (document.querySelector(".overlay.is-open")) {
+        window.SystemUI.toast("warn", "Finish your current task", "Then ask Siri again.");
+        return;
+      }
+      window.SystemUI.setView("training");
+      if (!ctx.getState().training.activeSession) {
+        openSection("today");
+        $("#startWorkout").click();
+      }
+    });
+    $("#progressExercise").onchange = event => {
+      ctx.getState().training.progressExercise = event.target.value;
+      ctx.commit("training");
+    };
+    $("#trainingTabs").onclick = e => {
+      if (e.target.dataset.section) openSection(e.target.dataset.section);
+    };
+    $("#ledgerSearch").oninput = $("#ledgerSort").onchange = () => {
+      ledgerLimit = 20;
+      renderLedger(ctx.getState());
+    };
+    $("#ledgerMore").onclick = () => { ledgerLimit += 20; renderLedger(ctx.getState()); };
+    $("#sessionMore").onclick = () => { sessionLimit += 5; renderSessions(ctx.getState().training); };
+    $("#view-training").addEventListener("click", e => {
+      const rest = e.target.closest("[data-rest]");
+      if (!rest) return;
+      startRest(Number(rest.dataset.rest));
+    });
+    $("#stopRest").onclick = stopRest;
+    $("#extendRest").onclick = () => { restEnd += 15000; tick(); };
+    document.addEventListener("visibilitychange", tick);
+    document.addEventListener("visibilitychange", refreshWorkoutTime);
     const map = {
       "#planPrev": "prev-week", "#planNext": "next-week", "#planAddBtn": "add-ex",
       "#planRenameBtn": "rename-week", "#planCopyBtn": "copy-day", "#planAddWeekBtn": "add-week",
-      "#planDelWeekBtn": "del-week", "#planClearBtn": "clear-day", "#logSetBtn": "log-set",
+      "#planDelWeekBtn": "del-week", "#planClearBtn": "clear-day",
       "#clearLogsBtn": "clear-logs", "#seedTrainingBtn": "seed",
       "#todayLogBtn": "today-log-any", "#todayOpenPlanBtn": "today-open-plan"
     };
@@ -1635,7 +1995,7 @@
     const logs = ensure(state).logs.filter((l) =>
       l.name.trim().toLowerCase() === key && String(l.date).slice(0, 7) === month);
     if (!logs.length) return null;
-    const timed = logs.some((l) => isTimed(l)) || timedFor(name);
+    const timed = logs.some(isTimed);
     const best = logs.reduce((a, b) => {
       if (timed) return b.reps > a.reps ? b : a;
       if (Math.abs(b.weight - a.weight) > 0.01) return b.weight > a.weight ? b : a;
@@ -1645,7 +2005,8 @@
   }
 
   window.SystemTraining = {
-    mount, render, ensure,
+    openSection, startRest,
+    mount, render, ensure, logCeiling,
     exerciseNames,
     isExerciseTimed: timedFor,
     targetFor,

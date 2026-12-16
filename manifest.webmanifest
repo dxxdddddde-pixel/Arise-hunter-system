@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "ARISE // Hunter System",
-  "short_name": "ARISE",
-  "description": "Solo Leveling-inspired health dashboard for Google Health data, Training Grounds and Body Log.",
+  "name": "ALTAR // Star Stream",
+  "short_name": "ALTAR",
+  "description": "Star Stream health dashboard with Training Hall and Body Log.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

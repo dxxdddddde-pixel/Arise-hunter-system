@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // body log + monthly strength ledger
+   ALTAR // body log + monthly strength ledger
    Biometric checkpoints every 14 days and monthly peaks.
    ========================================================= */
 (function () {
@@ -107,7 +107,8 @@
           name: String(e.name).slice(0, 48),
           month: String(e.month),
           weight: Math.max(0, round1(e.weight)),
-          reps: clamp(Math.round(num(e.reps)), 1, 600),
+          reps: clamp(Math.round(num(e.reps)), 1, e.timed ? T.logCeiling(true) : 600),
+          target: String(e.target || ""),
           timed: !!e.timed,
           date: validDate(e.date) ? String(e.date) : String(e.month) + "-01",
           at: e.at || new Date().toISOString(),
@@ -123,7 +124,9 @@
       });
     state.strength.entries = Array.from(strengthMap.values())
       .sort((a, b) => b.month.localeCompare(a.month) || a.name.localeCompare(b.name));
-    state.strength.viewMonth = validMonth(state.strength.viewMonth) ? state.strength.viewMonth : currentMonthKey();
+    if (!validMonth(state.strength.viewMonth) || state.strength.viewMonth > currentMonthKey()) {
+      state.strength.viewMonth = currentMonthKey();
+    }
     state.strength.progressExercise = String(state.strength.progressExercise || "");
     return state;
   }
@@ -158,7 +161,7 @@
   }
 
   function bodyIsDue(t) {
-    return D.todayKey() >= nextCheckpoint(t);
+    return !!lastCheckpoint(t) && D.todayKey() >= nextCheckpoint(t);
   }
 
   function scheduleReminder(state) {
@@ -193,7 +196,7 @@
     }, entries[0]);
   }
 
-  /* The Training Grounds set ledger is the source of truth for monthly peaks. */
+  /* The Training Hall set ledger is the source of truth for monthly peaks. */
   function syncFromLogs(state) {
     const t = ensure(state);
     const logs = state.training && Array.isArray(state.training.logs) ? state.training.logs : [];
@@ -205,25 +208,28 @@
       const month = String(l.date).slice(0, 7);
       if (!name || !validMonth(month)) return;
       const key = month + "|" + name.toLowerCase();
-      if (!groups.has(key)) groups.set(key, { name, month });
+      if (!groups.has(key)) groups.set(key, { name, month, sets: [] });
+      groups.get(key).sets.push(l);
     });
 
     let changed = false;
+    const peaks = new Map(t.strength.entries.map(e => [e.month + "|" + e.name.toLowerCase(), e]));
     groups.forEach((group, key) => {
-      const peak = T && T.heaviestFromLedger ? T.heaviestFromLedger(state, group.name, group.month) : null;
+      const timed = group.sets.some(set => set.timed ?? T?.isExerciseTimed(group.name));
+      const peak = peakOf(group.sets, timed);
       if (!peak) return;
-      const existing = t.strength.entries.find((e) =>
-        e.month === group.month && e.name.toLowerCase() === group.name.toLowerCase());
+      const existing = peaks.get(key);
       const values = {
         name: group.name,
         month: group.month,
         weight: Math.max(0, round1(peak.weight)),
-        reps: clamp(Math.round(num(peak.reps)), 1, peak.timed ? 600 : 100),
-        timed: !!peak.timed,
+        reps: clamp(Math.round(num(peak.reps)), 1, T.logCeiling(timed)),
+        target: peak.target || "",
+        timed,
         date: validDate(peak.date) ? peak.date : group.month + "-01",
         source: "ledger"
       };
-      const unchanged = existing && ["weight", "reps", "timed", "date", "source"]
+      const unchanged = existing && ["weight", "reps", "timed", "date", "source", "target"]
         .every((field) => existing[field] === values[field]);
       if (unchanged) return;
       const at = new Date().toISOString();
@@ -246,7 +252,7 @@
      charts
      --------------------------------------------------------- */
   function dualLineChart(points) {
-    const W = 640, H = 220, L = 48, R = 48, T2 = 18, B = 34;
+    const W = 390, H = 196, L = 48, R = 48, T2 = 18, B = 34;
     const usable = points.filter((p) => p.weight > 0 && p.waist > 0);
     if (!usable.length) return `<div class="empty-list">NO BODY METRICS RECORDED.</div>`;
     const wVals = usable.map((p) => p.weight);
@@ -285,12 +291,12 @@
         <linearGradient id="bodyWeightArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57e6ff" stop-opacity=".22"/><stop offset="1" stop-color="#57e6ff" stop-opacity="0"/></linearGradient>
         <linearGradient id="bodyWaistArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6bff" stop-opacity=".18"/><stop offset="1" stop-color="#8a6bff" stop-opacity="0"/></linearGradient>
       </defs>
-      ${grid}${series("weight", yW, "#57e6ff", "bodyWeightArea")}${series("waist", yZ, "#8a6bff", "bodyWaistArea")}${labels}
+      ${grid}${series("weight", yW, "var(--cyan)", "bodyWeightArea")}${series("waist", yZ, "var(--violet)", "bodyWaistArea")}${labels}
     </svg>`;
   }
 
   function monthLineChart(points) {
-    const W = 640, H = 220, L = 48, R = 14, T2 = 18, B = 34;
+    const W = 390, H = 196, L = 48, R = 24, T2 = 18, B = 34;
     const vals = points.filter((p) => p.value !== null).map((p) => p.value);
     if (!vals.length) return `<div class="empty-list">NO MONTHLY PEAKS RECORDED.</div>`;
     let min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
@@ -345,8 +351,8 @@
     const until = daysBetween(D.todayKey(), due);
     const label = $("#bodyCheckpointLabel");
     if (label) {
-      label.textContent = until > 0 ? "NEXT CHECKPOINT IN " + until + "D" : "CHECKPOINT DUE";
-      $("#bodyCheckpointChip").classList.toggle("is-due", until <= 0);
+      label.textContent = !latest ? "FIRST CHECKPOINT" : until > 0 ? "NEXT CHECKPOINT IN " + until + "D" : "CHECKPOINT DUE";
+      $("#bodyCheckpointChip").classList.toggle("is-due", bodyIsDue(t));
     }
 
     const stepsNow = latest ? latest.avgSteps : stepsAverage(state, D.todayKey()).avg;
@@ -379,16 +385,18 @@
     if (next) {
       next.textContent = !reminder.enabled
         ? "REMINDERS PAUSED · LOG MANUALLY"
+        : !lastCheckpoint(t) ? "LOG YOUR FIRST CHECKPOINT TO START"
         : due
           ? "CHECKPOINT DUE · ALERT EVERY 2H"
           : "NEXT CHECKPOINT " + D.fmtShort(nextCheckpoint(t)).toUpperCase();
     }
     const toggle = $("#bodyReminderToggle");
     if (toggle) toggle.textContent = reminder.enabled ? "PAUSE" : "RESUME";
-    const enabled = t.notifications !== false;
+    const supported = typeof Notification !== "undefined" && !!Notification.requestPermission;
+    const enabled = supported && t.notifications !== false && Notification.permission === "granted";
     [$("#bodyNotifyBtn"), $("#linkNotifyBtn")].forEach((btn) => {
       if (!btn) return;
-      btn.hidden = false;
+      btn.hidden = !supported;
       btn.textContent = enabled ? "NOTIFICATIONS ON" : "NOTIFICATIONS OFF";
       btn.setAttribute("aria-pressed", enabled ? "true" : "false");
     });
@@ -399,12 +407,13 @@
     const code = $("#bodyLogCode");
     if (code) code.textContent = entries.length + " RECORD" + (entries.length === 1 ? "" : "S");
     if (!entries.length) {
-      $("#bodyChart").innerHTML = `<div class="empty-list">NO CHECKPOINTS LOGGED — RECORD WEIGHT AND WAIST EVERY 14 DAYS.</div>`;
+      $("#bodyChart").textContent = "";
       $("#bodyCaption").textContent = "";
       return;
     }
     const points = entries.map((e) => ({ label: D.fmtShort(e.date), weight: e.weight, waist: e.waist }));
-    $("#bodyChart").innerHTML = dualLineChart(points);
+    $("#bodyChart").innerHTML = entries.length > 1
+      ? `<div class="chart-key"><strong>Weight · kg</strong><strong>Waist · cm</strong></div>${dualLineChart(points)}` : "";
     const first = entries[0];
     const last = entries[entries.length - 1];
     const dW = last.weight - first.weight;
@@ -417,11 +426,11 @@
   function renderBodyList(t) {
     const entries = t.body.entries.slice().reverse();
     if (!entries.length) {
-      $("#bodyCheckpointList").innerHTML = `<div class="empty-list">CHECKPOINT LEDGER EMPTY.</div>`;
+      $("#bodyCheckpointList").textContent = "";
       return;
     }
     $("#bodyCheckpointList").innerHTML = entries.map((e) => `<div class="body-checkpoint-row">
-      <span class="body-cp-date">${esc(D.fmtShort(e.date))}</span>
+      <span class="body-cp-date">${esc(D.fmtFull(e.date))}</span>
       <span class="body-cp-metric"><small>WEIGHT</small><strong>${round1(e.weight)} <em>KG</em></strong></span>
       <span class="body-cp-metric"><small>WAIST</small><strong>${round1(e.waist)} <em>CM</em></strong></span>
       <span class="body-cp-metric"><small>AVG STEPS</small><strong>${fmt(e.avgSteps)} <em>/ ${e.days}D</em></strong></span>
@@ -443,6 +452,8 @@
       t.strength.progressExercise = names.length ? names[names.length - 1] : "";
     }
     select.value = t.strength.progressExercise;
+    select.hidden = !names.length;
+    $("#strengthNext").disabled = t.strength.viewMonth >= currentMonthKey();
     $("#strengthMonthLabel").textContent = monthLabel(t.strength.viewMonth);
   }
 
@@ -453,15 +464,16 @@
     const code = $("#strengthCode");
     if (code) code.textContent = rows.length + " RECORD" + (rows.length === 1 ? "" : "S");
     if (!rows.length) {
-      $("#strengthRecords").innerHTML = `<div class="empty-list">NO PEAKS LOGGED FOR ${esc(monthLabel(t.strength.viewMonth))}.</div>`;
+      $("#strengthRecords").innerHTML = `<p class="panel-note">No peaks recorded for ${esc(monthLabel(t.strength.viewMonth))}.</p>`;
       return;
     }
     $("#strengthRecords").innerHTML = rows.map((e) => {
-      const target = T && T.targetFor ? T.targetFor(e.name) : "";
+      const target = e.target || T?.targetFor(e.name);
       return `<div class="strength-row">
         <div class="strength-name"><strong>${esc(e.name)}</strong><small>${esc(target || "CUSTOM LIFT")} · ${e.source === "ledger" ? "SYNCED" : "MANUAL"}</small></div>
         <div class="strength-peak"><span>${e.timed ? "LONGEST HOLD" : "HEAVIEST SET"}</span><strong>${e.timed ? e.reps + " SEC" : round1(e.weight) + " KG"}${e.timed && e.weight > 0 ? " @" + round1(e.weight) + " KG" : ""}</strong></div>
         <div class="strength-meta"><span>${esc(D.fmtShort(e.date))}</span>${e.timed ? "" : `<span>${e.reps} REPS</span>`}</div>
+        ${e.source === "manual" ? `<button class="link-btn" data-body="del-peak" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.name)} peak">Remove</button>` : ""}
       </div>`;
     }).join("");
   }
@@ -481,7 +493,7 @@
     });
     const known = points.filter((p) => p.value !== null);
     if (!name || !known.length) {
-      $("#strengthChart").innerHTML = `<div class="empty-list">SELECT AN EXERCISE AND LOG A MONTHLY PEAK TO PLOT PROGRESS.</div>`;
+      $("#strengthChart").innerHTML = name ? `<p class="panel-note">No records for this exercise in the last eight months.</p>` : "";
       $("#strengthCaption").textContent = "";
       return;
     }
@@ -533,7 +545,7 @@
     UI.openModal({
       title: editing ? "Edit Body Checkpoint" : "Log Body Checkpoint",
       body: `<p>${editing ? "Correct this 14-day biometric record." : "Record your weight and waist at this checkpoint. Average steps are read from the archive."}</p>
-        ${field("CHECKPOINT DATE", `<input class="modal-input" id="bodyDate" type="date" value="${esc(initial.date)}"${min} />`)}
+        ${field("CHECKPOINT DATE", `<input class="modal-input" id="bodyDate" type="date" value="${esc(initial.date)}" max="${D.todayKey()}"${min} />`)}
         <div class="train-form-grid">
           ${field("BODY WEIGHT (KG)", `<input class="modal-input" id="bodyWeight" type="number" min="1" max="500" step="0.1" value="${round1(initial.weight) || ""}" />`)}
           ${field("WAIST (CM)", `<input class="modal-input" id="bodyWaist" type="number" min="1" max="300" step="0.1" value="${round1(initial.waist) || ""}" />`)}
@@ -541,7 +553,7 @@
         ${field("AVG STEPS / DAY · CALCULATED", `<input class="modal-input" id="bodyAvgSteps" type="number" readonly value="${avg.avg}" />`, "bodyAvgLabel")}
         <p class="train-hint" id="bodyHint">${avg.days
           ? "AVERAGE OF " + fmt(avg.avg) + " STEPS FROM " + avg.days + " DAILY RECORDS · " + D.fmtShort(avg.from) + " – " + D.fmtShort(avg.to) + "."
-          : "NO STEP RECORDS IN THIS 14-DAY WINDOW. TURN ON GOOGLE HEALTH LIVE SYNC TO CALCULATE THIS FIELD."}</p>`,
+          : "NO STEP RECORDS IN THIS 14-DAY WINDOW. SYNC APPLE HEALTH ON YOUR IPHONE."}</p>`,
       actions: [
         { label: "CANCEL" },
         {
@@ -550,6 +562,7 @@
           onClick: (overlay) => {
             const s = ctx.getState();
             const t2 = ensure(s);
+            if (!UI.validFields(overlay)) return true;
             const date = overlay.querySelector("#bodyDate").value;
             const weight = round1(overlay.querySelector("#bodyWeight").value);
             const waist = round1(overlay.querySelector("#bodyWaist").value);
@@ -585,7 +598,7 @@
               t2.body.entries.sort((a, b) => a.date.localeCompare(b.date));
             }
             scheduleReminder(t2);
-            ctx.commit("body");
+            if (!ctx.commit("body")) return true;
             UI.toast("success", editing ? "CHECKPOINT UPDATED" : "CHECKPOINT LOGGED",
               D.fmtFull(date) + " · " + weight + " KG · " + waist + " CM · " + fmt(calculated.avg) + " STEPS");
             UI.addLog(s, "good", "Body checkpoint " + (editing ? "updated" : "logged") + ": " + D.fmtShort(date) + " · " + weight + " KG · " + waist + " CM.");
@@ -606,7 +619,7 @@
         if (hint) {
           hint.textContent = result.days
             ? "AVERAGE OF " + fmt(result.avg) + " STEPS FROM " + result.days + " DAILY RECORDS · " + D.fmtShort(result.from) + " – " + D.fmtShort(result.to) + "."
-            : "NO STEP RECORDS IN THIS 14-DAY WINDOW. TURN ON GOOGLE HEALTH LIVE SYNC TO CALCULATE THIS FIELD.";
+            : "NO STEP RECORDS IN THIS 14-DAY WINDOW. SYNC APPLE HEALTH ON YOUR IPHONE.";
         }
       });
     }, 80);
@@ -618,12 +631,13 @@
     const names = doneExerciseNames(state, t);
     const initialName = t.strength.progressExercise || names[names.length - 1] || "";
     const initialMonth = t.strength.viewMonth;
-    const initialTimed = !!(T && T.isExerciseTimed(initialName));
+    const timedFor = name => t.strength.entries.find(e => e.name.toLowerCase() === name.toLowerCase())?.timed ?? T.isExerciseTimed(name);
+    const initialTimed = timedFor(initialName);
     const datalist = `<datalist id="strLibrary">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
     const syncMessage = (peak) => peak
       ? `<strong>ALREADY SYNCED</strong><span>${peak.timed
           ? peak.reps + " SEC · " + peak.weight + " KG"
-          : round1(peak.weight) + " KG × " + peak.reps + " REPS"} · ${esc(D.fmtShort(peak.date))}. Change it by logging or deleting sets in Training Grounds.</span>`
+          : round1(peak.weight) + " KG × " + peak.reps + " REPS"} · ${esc(D.fmtShort(peak.date))}. Change it by logging or deleting sets in Training Hall.</span>`
       : `<strong>MANUAL PEAK</strong><span>Enter the heaviest set for this exercise and month.</span>`;
 
     UI.openModal({
@@ -633,10 +647,10 @@
         ${field("BROWSE EXERCISES", `<select class="modal-input ex-browse" id="strBrowse"><option value="">— SELECT DRILL —</option>${names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select>`)}
         ${field("EXERCISE", `<input class="modal-input" id="strName" list="strLibrary" maxlength="48" value="${esc(initialName)}" />`)}
         <div class="train-form-grid">
-          ${field("MONTH", `<input class="modal-input" id="strMonth" type="month" value="${esc(initialMonth)}" />`)}
-          ${field("DATE", `<input class="modal-input" id="strDate" type="date" value="${esc(D.todayKey())}" />`)}
+          ${field("MONTH", `<input class="modal-input" id="strMonth" type="month" max="${currentMonthKey()}" value="${esc(initialMonth)}" />`)}
+          ${field("DATE", `<input class="modal-input" id="strDate" type="date" max="${D.todayKey()}" value="${initialMonth === currentMonthKey() ? D.todayKey() : esc(initialMonth) + "-01"}" />`)}
           ${field("WEIGHT (KG)", `<input class="modal-input" id="strWeight" type="number" min="0" max="1000" step="0.5" value="0" />`)}
-          ${field(initialTimed ? "HOLD (SEC)" : "REPS", `<input class="modal-input" id="strReps" type="number" min="1" max="${initialTimed ? 600 : 100}" value="${initialTimed ? 30 : 8}" />`, "strRepsLabel")}
+          ${field(initialTimed ? "HOLD (SEC)" : "REPS", `<input class="modal-input" id="strReps" type="number" min="1" max="${T.logCeiling(initialTimed)}" value="${initialTimed ? 30 : 8}" />`, "strRepsLabel")}
         </div>
         <div class="train-suggestion" id="strSuggestion">${syncMessage(T ? T.heaviestFromLedger(state, initialName, initialMonth) : null)}</div>
         <input type="hidden" id="strTimedFlag" value="${initialTimed ? "1" : "0"}" />`,
@@ -648,20 +662,25 @@
           onClick: (overlay) => {
             const s = ctx.getState();
             const t2 = ensure(s);
+            if (!UI.validFields(overlay)) return true;
             const name = (overlay.querySelector("#strName").value || "").trim().slice(0, 48);
             const month = overlay.querySelector("#strMonth").value;
             const date = overlay.querySelector("#strDate").value;
+            if (date.slice(0, 7) !== month) {
+              UI.toast("warn", "Check the date", "Choose a date in the selected month.");
+              return true;
+            }
             if (!name || !validMonth(month)) {
               UI.toast("warn", "INVALID PEAK", "Name the exercise and choose a month.");
               return true;
             }
             if (T && T.heaviestFromLedger(s, name, month)) {
-              UI.toast("warn", "ALREADY SYNCED", name + " already has logged sets for " + monthLabel(month) + ". Update them in Training Grounds.");
+              UI.toast("warn", "ALREADY SYNCED", name + " already has logged sets for " + monthLabel(month) + ". Update them in Training Hall.");
               return true;
             }
             const isTimed = overlay.querySelector("#strTimedFlag").value === "1";
             const weight = Math.max(0, round1(overlay.querySelector("#strWeight").value));
-            const reps = clamp(Math.round(num(overlay.querySelector("#strReps").value)), 1, isTimed ? 600 : 100);
+            const reps = clamp(Math.round(num(overlay.querySelector("#strReps").value)), 1, T.logCeiling(isTimed));
             const at = new Date().toISOString();
             const record = stamp(s, {
               id: uid(),
@@ -681,7 +700,7 @@
             t2.strength.entries.sort((a, b) => b.month.localeCompare(a.month) || a.name.localeCompare(b.name));
             t2.strength.viewMonth = month;
             t2.strength.progressExercise = name;
-            ctx.commit("strength");
+            if (!ctx.commit("strength")) return true;
             UI.toast("success", existing ? "MANUAL PEAK UPDATED" : "MANUAL PEAK ADDED",
               monthLabel(month) + " · " + name + " · " + (isTimed ? reps + " SEC" : round1(weight) + " KG × " + reps));
             UI.addLog(s, "good", "Strength peak " + (existing ? "updated" : "added") + ": " + name + " · " + monthLabel(month) + ".");
@@ -704,14 +723,27 @@
         const name = (nameEl.value || "").trim();
         const month = monthEl.value || currentMonthKey();
         const peak = T ? T.heaviestFromLedger(ctx.getState(), name, month) : null;
-        const isTimed = !!(T && T.isExerciseTimed(name)) || !!(peak && peak.timed);
+        const isTimed = peak?.timed ?? timedFor(name);
         if (label) label.textContent = isTimed ? "HOLD (SEC)" : "REPS";
-        if (repsEl) repsEl.max = isTimed ? 600 : 100;
+        if (repsEl) repsEl.max = T.logCeiling(isTimed);
         if (timedFlag) timedFlag.value = isTimed ? "1" : "0";
         if (suggestionBox) suggestionBox.innerHTML = syncMessage(peak);
+        const existing = t.strength.entries.find(e => e.month === month && e.name.toLowerCase() === name.toLowerCase());
+        const button = $("#modalActions .btn-primary");
+        button.disabled = !!peak;
+        button.textContent = existing && !peak ? "Update peak" : "Add peak";
+        if (existing && !peak) suggestionBox.textContent = `Replacing ${existing.weight} kg × ${existing.reps} ${existing.timed ? "s" : "reps"} from ${D.fmtShort(existing.date)}.`;
       };
       nameEl.addEventListener("input", refresh);
-      monthEl.addEventListener("change", refresh);
+      const dateEl = $("#modal #strDate");
+      monthEl.addEventListener("change", () => {
+        if (monthEl.value) dateEl.value = monthEl.value === currentMonthKey() ? D.todayKey() : monthEl.value + "-01";
+        refresh();
+      });
+      dateEl.addEventListener("change", () => {
+        if (dateEl.value) monthEl.value = dateEl.value.slice(0, 7);
+        refresh();
+      });
       if (browse) browse.addEventListener("change", () => {
         if (!browse.value) return;
         nameEl.value = browse.value;
@@ -725,9 +757,6 @@
      checkpoint reminders
      --------------------------------------------------------- */
   function showReminder(test) {
-    const state = ctx.getState();
-    const t = ensure(state);
-    const due = bodyIsDue(t);
     UI.openModal({
       title: test ? "Body Log Alert Test" : "Body Log Checkpoint Due",
       body: `<p>${test
@@ -736,24 +765,26 @@
         <div class="train-suggestion"><strong>WHAT TO LOG</strong><span>Body weight, waist (cm) and calculated average steps for the trailing 14 days.</span></div>`,
       actions: [
         {
-          label: "REMIND IN 2H",
-          onClick: () => UI.toast("info", "REMINDER SNOOZED", "Next alert in 2 hours.")
+          label: test ? "CLOSE" : "REMIND IN 2H",
+          onClick: () => { if (!test) UI.toast("info", "REMINDER SNOOZED", "Next alert in 2 hours."); }
         },
         {
           label: "LOG CHECKPOINT",
           kind: "primary",
           onClick: () => {
             UI.setView("body");
-            openBodyModal(null);
+            if (!test || nextCheckpoint(ctx.getState()) <= D.todayKey()) {
+              openBodyModal(null);
+              return true;
+            }
           }
         }
       ]
     });
-    const title = test ? "ARISE // ALERT TEST" : "ARISE // BODY LOG DUE";
+    const title = test ? "ALTAR // ALERT TEST" : "ALTAR // BODY LOG DUE";
     const message = test
       ? "Reminder system active. Real alerts start at the 14-day checkpoint."
       : "Weight + waist checkpoint due. Log it to stop the 2-hour alerts.";
-    UI.toast(test ? "info" : "warn", title, message);
     const s = ctx ? ctx.getState() : null;
     if (s && s.notifications !== false && typeof Notification !== "undefined" && Notification.permission === "granted") {
       try { new Notification(title, { body: message, tag: "arise-body-log", renotify: true }); } catch (err) { /* alerts are optional */ }
@@ -761,12 +792,12 @@
   }
 
   function checkReminder(force) {
-    if (!ctx) return;
+    if (!ctx || document.hidden) return;
     const s = ctx.getState();
     const t = ensure(s);
     const reminder = t.body.reminder;
     if (!reminder.enabled) return;
-    const busy = $("#modal").classList.contains("is-open") || $("#levelup").classList.contains("is-open");
+    const busy = $(".overlay.is-open, .mobile-sheet.is-open");
     if (busy && !force) return;
     const due = bodyIsDue(t);
     if (!due && !force) return;
@@ -796,6 +827,10 @@
 
     switch (action) {
       case "body-log":
+        if (lastCheckpoint(t) && nextCheckpoint(t) > D.todayKey()) {
+          UI.toast("info", "Next checkpoint", `Available ${D.fmtFull(nextCheckpoint(t))}. Use Edit to correct an existing record.`);
+          return;
+        }
         openBodyModal(null);
         break;
       case "strength-log":
@@ -814,7 +849,7 @@
       case "body-reminder-toggle": {
         t.body.reminder.enabled = !t.body.reminder.enabled;
         if (t.body.reminder.enabled && bodyIsDue(t)) t.body.reminder.nextAt = Date.now();
-        ctx.commit("body");
+        if (!ctx.commit("body")) return;
         UI.toast("success", t.body.reminder.enabled ? "REMINDERS RESUMED" : "REMINDERS PAUSED",
           t.body.reminder.enabled ? "Alerts will repeat every 2 hours until the checkpoint is logged." : "Log your checkpoint manually whenever you are ready.");
         break;
@@ -822,15 +857,13 @@
       case "body-notify-toggle": {
         const s2 = ctx.getState();
         const current = ensure(s2);
-        if (current.notifications !== false) {
+        if (current.notifications !== false && typeof Notification !== "undefined" && Notification.permission === "granted") {
           current.notifications = false;
-          ctx.commit("settings");
+          if (!ctx.commit("settings")) return;
           UI.toast("warn", "NOTIFICATIONS OFF", "System alerts are muted. In-app popups remain active.");
           break;
         }
         if (typeof Notification === "undefined") {
-          current.notifications = true;
-          ctx.commit("settings");
           UI.toast("warn", "SYSTEM ALERTS UNSUPPORTED", "In-app popups remain active on this browser.");
           break;
         }
@@ -838,7 +871,7 @@
           const s3 = ctx.getState();
           const updated = ensure(s3);
           updated.notifications = permission === "granted";
-          ctx.commit("settings");
+          if (!ctx.commit("settings")) return;
           UI.toast(updated.notifications ? "success" : "warn",
             updated.notifications ? "NOTIFICATIONS ON" : "NOTIFICATIONS BLOCKED",
             updated.notifications ? "System notifications will appear alongside the popups." : "Allow notifications in browser settings to enable system alerts.");
@@ -855,6 +888,17 @@
       case "body-test-reminder":
         showReminder(true);
         break;
+      case "del-peak": {
+        const peak = t.strength.entries.find(e => e.id === data.id && e.source === "manual");
+        if (!peak) return;
+        confirmModal("Remove manual peak?", `${esc(peak.name)} · ${D.fmtFull(peak.date)}`, "Remove peak", () => {
+          const current = ctx.getState();
+          current.strength.entries = current.strength.entries.filter(e => e.id !== peak.id || e.source !== "manual");
+          current.deleted.strengthEntries[peak.id] = Date.now();
+          if (ctx.commit("strength")) UI.toast("success", "Peak removed", peak.name);
+        });
+        break;
+      }
       case "edit-body": {
         const entry = t.body.entries.find((e) => e.id === data.id);
         if (entry) openBodyModal(entry);
@@ -871,7 +915,7 @@
           if (!tr.deleted.bodyEntries || typeof tr.deleted.bodyEntries !== "object") tr.deleted.bodyEntries = {};
           tr.deleted.bodyEntries[entry.id] = Date.now();
           scheduleReminder(tr);
-          ctx.commit("body");
+          if (!ctx.commit("body")) return;
           UI.toast("warn", "CHECKPOINT REMOVED", D.fmtFull(entry.date) + " was deleted.");
           UI.addLog(s, "warn", "Body checkpoint removed: " + D.fmtShort(entry.date) + ".");
         });

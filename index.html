@@ -2,52 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#04060d" />
-  <meta name="description" content="ARISE — a Solo Leveling inspired health system for your Google Health data." />
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c19" />
+  <meta name="description" content="ALTAR — a Star Stream health system with Apple Health on iPhone." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="ARISE" />
+  <meta name="apple-mobile-web-app-title" content="ALTAR" />
   <meta name="format-detection" content="telephone=no" />
-  <title>ARISE // Hunter System</title>
+  <title>ALTAR // Star Stream</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" href="assets/icons/apple-touch-icon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/fonts.css" />
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="assets/fonts.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=43" />
 </head>
 <body data-rank="E">
-  <canvas id="fx" aria-hidden="true"></canvas>
-  <div class="scanlines" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
-
-  <!-- BOOT SEQUENCE -->
-  <div class="boot" id="boot" aria-hidden="true">
-    <div class="boot-inner">
-      <div class="boot-sigil">
-        <span></span><span></span><span></span>
-      </div>
-      <p class="boot-title">S Y S T E M</p>
-      <div class="boot-log" id="bootLog"></div>
-      <div class="boot-bar"><i id="bootBar"></i></div>
-    </div>
-  </div>
-
   <div class="app-shell" id="app">
     <header class="topbar">
-      <button class="brand" data-view="status" aria-label="Open status window">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 40 40" fill="none">
-            <path d="M20 3 36 20 20 37 4 20 20 3Z" stroke="currentColor" stroke-width="1.4"/>
-            <path d="M20 10 29 20 20 30 11 20 20 10Z" fill="currentColor" opacity=".18"/>
-            <path d="M20 15 24.5 20 20 25 15.5 20 20 15Z" fill="currentColor"/>
-          </svg>
-        </span>
-        <span class="brand-text">
-          <strong>ARISE</strong>
-          <small>HUNTER INTERFACE</small>
-        </span>
+      <button class="brand" data-view="status" aria-label="ALTAR · Open status">
+        <img src="assets/icons/altar-star-stream.png" width="123" height="41" alt="ALTAR">
       </button>
 
       <div class="topbar-mid">
@@ -60,6 +34,12 @@
       </div>
 
       <div class="topbar-actions">
+        <button class="icon-btn" id="appearance" aria-label="Light mode" aria-pressed="false" title="Switch to light mode">
+          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+          </svg>
+          <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2 9 9 0 1 0 20.8 14.1Z"/></svg>
+        </button>
         <button class="icon-btn" id="soundToggle" title="Toggle system audio" aria-label="Toggle system audio">
           <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
             <path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/>
@@ -72,7 +52,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path d="M12 3v10m0 0 4-4m-4 4-4-4"/><path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/>
           </svg>
-          SYNC
+          <span>Sync</span>
         </button>
       </div>
     </header>
@@ -80,19 +60,26 @@
     <div class="layout">
       <aside class="sidebar">
         <div class="hunter-card">
+          <div class="gate-sky" aria-hidden="true"></div>
           <div class="rank-seal" id="rankSeal">
             <span id="rankLetter">E</span>
-            <i></i>
+            <svg viewBox="0 0 60 68" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M30 2 57 17v31L30 66 3 48V17Z" fill="currentColor" fill-opacity=".1"/>
+              <path d="M30 8 52 20v25L30 60 8 45V20Z" stroke-opacity=".45"/>
+              <path d="m15 11 15-9 15 9M3 37v11l14 9m40-20v11l-14 9" stroke-width="2.5"/>
+            </svg>
           </div>
           <div class="hunter-id">
-            <p class="eyebrow">DESIGNATED HUNTER</p>
-            <h2 id="hunterName">SUNG JIN-WOO</h2>
-            <button class="link-btn" id="editName">EDIT IDENTIFIER</button>
+            <p class="eyebrow">Reader profile</p>
+            <h2 id="hunterName">READER 01</h2>
+            <button class="link-btn" id="editName" aria-label="Edit hunter name" title="Edit hunter name">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 15 12-12 5 5L9 20l-6 1zm9-9 5 5"/></svg>
+            </button>
           </div>
           <div class="level-row">
             <span>LV.</span>
             <strong id="levelNum">1</strong>
-            <span class="rank-label" id="rankName">E-RANK</span>
+            <span class="rank-label" id="rankName">FIRST READER</span>
           </div>
           <div class="xp-bar" aria-hidden="true"><span id="xpFill"></span></div>
           <div class="xp-meta">
@@ -109,7 +96,7 @@
                 <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Status</strong><small>Hunter vitals</small></span>
+            <span class="nav-text"><strong>Status</strong><small>Reader vitals</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="gates">
@@ -118,7 +105,7 @@
                 <path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-7h6v7"/><path d="M12 3v3"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Gates</strong><small>Cleared dungeons</small></span>
+            <span class="nav-text"><strong>Stories</strong><small>Workout history</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="quests">
@@ -127,7 +114,7 @@
                 <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/><path d="m9 9 2 2 4-4"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Quests</strong><small>Daily directives</small></span>
+            <span class="nav-text"><strong>Scenarios</strong><small>Daily directives</small></span>
             <span class="nav-badge quest-badge" id="questBadge">0</span>
             <span class="nav-glow"></span>
           </button>
@@ -138,7 +125,7 @@
                 <path d="M3 10h2M19 10h2M3 14h2M19 14h2"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Training Grounds</strong><small>100× time chamber</small></span>
+            <span class="nav-text"><strong>Training Hall</strong><small>100× time chamber</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="body">
@@ -158,7 +145,7 @@
                 <path d="M16 5.5a3 3 0 0 1 0 5.8"/><path d="M17.5 14.5c2 .8 3.5 2.8 3.5 5.5"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Shadow Army</strong><small>Summoned allies</small></span>
+            <span class="nav-text"><strong>Constellations</strong><small>Star Stream sponsors</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="link">
@@ -168,7 +155,7 @@
                 <path d="M9 18.5h.01"/><path d="M12 9v3l2 1.5"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Link</strong><small>Google Health sync</small></span>
+            <span class="nav-text"><strong>Link</strong><small>Apple Health</small></span>
             <span class="nav-glow"></span>
           </button>
         </nav>
@@ -184,8 +171,8 @@
         <section class="view is-active" id="view-status" aria-labelledby="statusTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">STATUS WINDOW <span class="eyebrow-dot"></span> <span id="statusDate">--</span></p>
-              <h1 id="statusTitle">Hunter Status</h1>
+              <p class="eyebrow" id="statusDate">--</p>
+              <h1 id="statusTitle">Daily overview</h1>
             </div>
             <button class="sync-chip" id="syncChip" data-view="link">
               <span class="sync-chip-dot"></span>
@@ -196,78 +183,46 @@
 
           <div class="empty-banner" id="emptyBanner">
             <div class="empty-copy">
-              <p class="eyebrow">NO SIGNAL DETECTED</p>
-              <h3>The System awaits your first sync.</h3>
-              <p>Turn on Google Health live sync to awaken your status window, or load a simulated hunter archive to preview the interface.</p>
+              <h3>Start your first day</h3>
+              <p id="welcomeCopy">Restore a backup or explore a sample archive. You can also plan and log workouts without connecting a device.</p>
             </div>
             <div class="empty-actions">
-              <button class="btn btn-primary" id="emptySync">ENABLE LIVE SYNC</button>
-              <button class="btn btn-ghost" id="emptyDemo">LOAD DEMO</button>
+              <button class="btn btn-primary" id="emptySync">Restore backup</button>
+              <button class="btn btn-ghost" data-view="training">Start training</button>
+              <button class="link-btn" id="emptyDemo">Try sample data</button>
             </div>
           </div>
 
-          <div class="score-grid score-bevel" role="group" aria-label="Hunter readiness scores">
-            <article class="score-card" data-tone="vitality" id="cardRecovery">
-              <div class="score-top">
-                <span class="eyebrow">RECOVERY</span>
-                <span class="score-tag" id="recoveryTag">NO DATA</span>
-              </div>
-              <div class="score-main">
-                <div class="bevel-gauge" id="recoveryBevel" role="img" aria-label="Recovery: no data">
-                  <i class="bevel-fill" aria-hidden="true"></i>
-                  <div class="bevel-value">
-                    <strong id="recoveryVal">--</strong><span>%</span>
-                    <em id="recoveryRaw">RAW -- / 100</em>
-                  </div>
-                </div>
-                <p class="score-desc" id="recoveryDesc">Sync Google Health data to calculate recovery from resting heart rate, body temperature and sleep.</p>
-              </div>
-              <div class="spark" id="recoverySpark"></div>
-            </article>
-
-            <article class="score-card" data-tone="strain" id="cardStrain">
-              <div class="score-top">
-                <span class="eyebrow">STRAIN</span>
-                <span class="score-tag" id="strainTag">NO DATA</span>
-              </div>
-              <div class="score-main">
-                <div class="bevel-gauge" id="strainBevel" role="img" aria-label="Strain: no data">
-                  <i class="bevel-fill" aria-hidden="true"></i>
-                  <div class="bevel-value">
-                    <strong id="strainVal">--</strong><span>%</span>
-                    <em id="strainRaw">RAW -- / 21</em>
-                  </div>
-                </div>
-                <p class="score-desc" id="strainDesc">Daily cardiovascular load from active energy, exercise minutes and gate activity.</p>
-              </div>
-              <div class="spark" id="strainSpark"></div>
-            </article>
-
-            <article class="score-card" data-tone="sleep" id="cardSleep">
-              <div class="score-top">
-                <span class="eyebrow">SLEEP</span>
-                <span class="score-tag" id="sleepTag">NO DATA</span>
-              </div>
-              <div class="score-main">
-                <div class="bevel-gauge" id="sleepBevel" role="img" aria-label="Sleep: no data">
-                  <i class="bevel-fill" aria-hidden="true"></i>
-                  <div class="bevel-value">
-                    <strong id="sleepVal">--</strong><span>%</span>
-                    <em id="sleepRaw">RAW -- / 100</em>
-                  </div>
-                </div>
-                <p class="score-desc" id="sleepDesc">Sleep debt, duration and stage balance from your watch's overnight readings.</p>
-              </div>
-              <div class="spark" id="sleepSpark"></div>
-            </article>
+          <div class="score-grid" role="group" aria-label="Reader readiness scores">
+            <button class="score-card" data-score="strain" id="cardStrain" aria-haspopup="dialog">Strain</button>
+            <button class="score-card" data-score="recovery" id="cardRecovery" aria-haspopup="dialog">Recovery</button>
+            <button class="score-card" data-score="sleep" id="cardSleep" aria-haspopup="dialog">Sleep</button>
           </div>
+          <p class="score-hint">Tap a score to see its readings and seven-day trend.</p>
+          <article class="panel" id="fitnessPanel">
+            <div class="panel-head">
+              <div><p class="eyebrow">Personal estimates</p><h3>Daily balance</h3></div>
+              <button id="scoreSettings" class="link-btn" aria-haspopup="dialog">Calibration</button>
+            </div>
+            <div id="fitnessMetrics"></div>
+            <p class="panel-note" id="fitnessNote"></p>
+          </article>
+          <div id="dayFocus" class="focus-line" hidden></div>
+          <button class="quest-brief" data-view="quests" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M5 3h14v18l-7-4-7 4Z"/><path d="m8 9 3 3 5-5"/>
+            </svg>
+            <span><strong>Daily scenarios</strong><span id="briefProgress"></span></span>
+            <span id="briefReward"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
 
-          <div class="grid-2">
+          <div class="grid-2" id="statusMetrics">
             <article class="panel">
               <div class="panel-head">
                 <div>
                   <p class="eyebrow">ATTRIBUTES</p>
-                  <h3>Hunter Stats</h3>
+                  <h3>Attributes</h3>
                 </div>
                 <span class="panel-code" id="statCode">SYS-01</span>
               </div>
@@ -281,12 +236,12 @@
               <div class="panel-head">
                 <div>
                   <p class="eyebrow">VITALS</p>
-                  <h3>Body Telemetry</h3>
+                  <h3>Body telemetry</h3>
                 </div>
                 <span class="panel-code" id="vitalsDate">--</span>
               </div>
               <div class="vitals" id="vitals">
-                <div class="vital" data-metric="hrv"><span class="vital-name">HRV</span><div class="vital-bar"><i></i></div><strong>--</strong></div>
+                <div class="vital" data-metric="hrv"><span class="vital-name">HRV · SDNN</span><div class="vital-bar"><i></i></div><strong>--</strong></div>
                 <div class="vital" data-metric="rhr"><span class="vital-name">RESTING HR</span><div class="vital-bar"><i></i></div><strong>--</strong></div>
                 <div class="vital" data-metric="sleep"><span class="vital-name">SLEEP</span><div class="vital-bar"><i></i></div><strong>--</strong></div>
                 <div class="vital" data-metric="energy"><span class="vital-name">ACTIVE ENERGY</span><div class="vital-bar"><i></i></div><strong>--</strong></div>
@@ -298,25 +253,25 @@
             </article>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-2" id="statusHistory">
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <p class="eyebrow">ACTIVITY MATRIX</p>
-                  <h3>35-Day Movement Log</h3>
+                  <p class="eyebrow">Last 35 days</p>
+                  <h3>Movement</h3>
                 </div>
                 <div class="heat-legend"><span>LOW</span><i></i><i></i><i></i><i></i><i></i><span>HIGH</span></div>
               </div>
-              <div class="heatmap" id="heatmap"></div>
+              <div class="heatmap" id="heatmap" role="group" aria-label="Select a day to inspect movement"></div>
+              <div id="heatDetail" aria-live="polite"></div>
             </article>
 
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <p class="eyebrow">SYSTEM ANALYSIS</p>
+                  <p class="eyebrow">STAR STREAM</p>
                   <h3>Directives</h3>
                 </div>
-                <span class="panel-code">AI-02</span>
               </div>
               <div class="insights" id="insights"></div>
               <div class="recent-gates" id="recentGates"></div>
@@ -328,10 +283,10 @@
         <section class="view" id="view-gates" aria-labelledby="gatesTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">DUNGEON RECORDS</p>
-              <h1 id="gatesTitle">Gate Log</h1>
+              <p class="eyebrow">STORY FRAGMENTS</p>
+              <h1 id="gatesTitle">Story Archive</h1>
             </div>
-            <div class="segmented" id="gateFilters">
+            <div class="segmented" id="gateFilters" role="group" aria-label="Workout period">
               <button class="is-active" data-filter="week">7 DAYS</button>
               <button data-filter="month">30 DAYS</button>
               <button data-filter="all">ALL</button>
@@ -340,22 +295,22 @@
 
           <div class="tile-grid">
             <article class="tile">
-              <p class="eyebrow">GATES CLEARED</p>
+              <p class="eyebrow">CHAPTERS COMPLETE</p>
               <strong id="gatesCleared">0</strong>
               <span>in selected window</span>
             </article>
             <article class="tile">
               <p class="eyebrow">TOTAL LOAD</p>
               <strong id="gatesLoad">0</strong>
-              <span>strain accumulated</span>
+              <span>rated workout load · AU</span>
             </article>
             <article class="tile">
               <p class="eyebrow">HIGHEST RANK</p>
               <strong id="gatesRank">--</strong>
-              <span>gate classification</span>
+              <span>workout grade</span>
             </article>
             <article class="tile">
-              <p class="eyebrow">TIME IN GATES</p>
+              <p class="eyebrow">TIME IN TRAINING</p>
               <strong id="gatesTime">0h</strong>
               <span>combat duration</span>
             </article>
@@ -365,9 +320,16 @@
             <div class="panel-head">
               <div>
                 <p class="eyebrow">CLEARANCE LOG</p>
-                <h3>Workouts as Gates</h3>
+                <h3>Workouts</h3>
               </div>
               <span class="panel-code" id="gateCount">0 RECORDS</span>
+            </div>
+            <div class="list-controls">
+              <input id="gateSearch" type="search" aria-label="Search workouts" placeholder="Search workouts or chapters">
+              <select id="gateSort" aria-label="Sort workouts">
+                <option value="new">Newest</option><option value="duration">Longest</option>
+                <option value="xp">Most XP</option><option value="energy">Most kcal</option>
+              </select>
             </div>
             <div class="gate-list" id="gateList"></div>
           </article>
@@ -378,7 +340,7 @@
           <div class="view-head">
             <div>
               <p class="eyebrow">SYSTEM DIRECTIVES</p>
-              <h1 id="questsTitle">Quests</h1>
+              <h1 id="questsTitle">Scenarios</h1>
             </div>
             <div class="streak-chip">
               <span class="streak-flame">▲</span>
@@ -386,12 +348,16 @@
             </div>
           </div>
 
+          <div class="action-line" id="questActions" hidden>
+            <span id="claimSummary" role="status"></span>
+            <button class="btn btn-primary" id="claimAll">Claim all</button>
+          </div>
           <div class="quest-layout">
             <article class="panel">
               <div class="panel-head">
                 <div>
                   <p class="eyebrow">RESETS AT MIDNIGHT</p>
-                  <h3>Daily Quests</h3>
+                  <h3>Daily Scenarios</h3>
                 </div>
                 <span class="panel-code" id="dailyProgress">0 / 0</span>
               </div>
@@ -412,9 +378,8 @@
 
           <article class="panel reward-panel">
             <div class="reward-copy">
-              <p class="eyebrow">PENALTY ZONE</p>
-              <h3>Failure to complete daily quests incurs no penalty here — only stagnation.</h3>
-              <p>Completed directives can be claimed for bonus experience. Quest rewards are added on top of the XP generated by your watch data.</p>
+              <h3>Scenario rewards</h3>
+              <p>Claim bonus XP for completed scenarios. Missed scenarios carry no penalty.</p>
             </div>
             <div class="reward-total">
               <span>CLAIMED</span>
@@ -428,19 +393,51 @@
         <section class="view" id="view-training" aria-labelledby="trainingTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">DEMON CASTLE <span class="eyebrow-dot"></span> 100× TIME CHAMBER</p>
-              <h1 id="trainingTitle">Training Grounds</h1>
+              <p class="eyebrow">Training hall</p>
+              <h1 id="trainingTitle">Training</h1>
             </div>
             <div class="training-head-actions">
               <span class="sync-chip is-static" id="trainingWeekChip">
                 <span class="sync-chip-dot"></span>
                 <span id="trainingWeekLabel">WEEK 01 // PLAN IDLE</span>
               </span>
-              <button class="btn btn-ghost btn-sm" id="seedTrainingBtn">LOAD SAMPLE DATA</button>
+              <button class="btn btn-primary" id="todayLogBtn">+ Log set</button>
             </div>
           </div>
 
-          <div class="tile-grid training-tiles">
+          <div class="segmented" id="trainingTabs" role="group" aria-label="Training sections">
+            <button data-section="today" aria-pressed="true">Today</button>
+            <button data-section="plan" aria-pressed="false">Plan</button>
+            <button data-section="progress" aria-pressed="false">Progress</button>
+            <button data-section="history" aria-pressed="false">History</button>
+          </div>
+          <div id="workoutBar" hidden>
+            <div>
+              <h1 class="eyebrow">Workout in progress</h1>
+              <strong role="timer" aria-label="Workout duration" id="workoutTime">00:00</strong>
+            </div>
+            <button class="btn btn-ghost" data-train="finish-workout">Finish</button>
+          </div>
+          <div id="restTimer" hidden class="action-line">
+            <div><p class="eyebrow">Rest timer</p><strong role="timer" id="restTime"></strong></div>
+            <button class="btn btn-ghost" id="extendRest" aria-label="Add 15 seconds">+15 s</button>
+            <button class="btn btn-ghost" id="stopRest">End rest</button>
+          </div>
+          <div id="workoutFocus" hidden>
+            <article class="panel">
+              <div class="panel-head"><h3>Exercises</h3><span class="panel-code" id="workoutCount"></span></div>
+              <div id="workoutExercises"></div>
+              <button class="btn btn-primary" id="workoutAdd" data-train="today-log-any">+ Log a set</button>
+            </article>
+            <article class="panel" id="workoutWater" hidden>
+              <div class="panel-head"><h3>Water</h3><span class="panel-code" id="workoutWaterTotal"></span></div>
+            </article>
+            <article class="panel" id="workoutSets" hidden>
+              <div class="panel-head"><h3>Set log</h3><button class="rest-btn" data-rest="90">Rest 90 s</button></div>
+              <div id="workoutLog"></div>
+            </article>
+          </div>
+          <div class="tile-grid training-tiles" data-pane="progress" hidden>
             <article class="tile tile-accent">
               <p class="eyebrow">WEEKLY VOLUME</p>
               <strong id="trainVolume">0</strong>
@@ -463,11 +460,11 @@
             </article>
           </div>
 
-          <article class="panel today-panel">
+          <article class="panel today-panel" data-pane="today">
             <div class="panel-head">
               <div>
-                <p class="eyebrow">DAILY DIRECTIVE <span class="eyebrow-dot"></span> <span id="todayDateLabel">--</span></p>
-                <h3>Today's Workout</h3>
+                <p class="eyebrow" id="todayDateLabel">--</p>
+                <h3>Today's workout</h3>
               </div>
               <span class="panel-code" id="todayCode">--</span>
             </div>
@@ -478,18 +475,22 @@
               <div class="today-stat"><span>STATUS</span><strong id="todayStatus">AWAITING</strong></div>
             </div>
             <div class="today-progress"><i id="todayProgressFill"></i></div>
+            <button class="btn btn-primary" id="startWorkout" data-train="start-workout">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4.6a1.4 1.4 0 0 1 2.1-1.2l12 7.4a1.4 1.4 0 0 1 0 2.4l-12 7.4A1.4 1.4 0 0 1 6 19.4Z"/></svg>
+              Start workout
+            </button>
+            <button class="link-btn" id="lastWorkout" data-train="session-history" hidden></button>
             <div class="today-auto" id="todayAuto"></div>
             <div class="today-list" id="todayList"></div>
             <div class="today-log-title">TODAY'S SET LOG <span id="todayLogCount">0 SETS</span></div>
             <div class="today-log" id="todayLog"></div>
             <div class="today-actions">
-              <button class="btn btn-ghost btn-sm" id="todayOpenPlanBtn">OPEN THIS DAY IN PLAN</button>
-              <button class="btn btn-primary btn-sm" id="todayLogBtn">+ LOG A SET</button>
+              <button class="btn btn-ghost btn-sm" id="todayOpenPlanBtn">Edit today's plan</button>
+              <button class="btn btn-ghost btn-sm" data-rest="90">Rest 90 s</button>
             </div>
-            <p class="panel-note">The System reads your local weekday and serves the matching day from the active plan week. Logged sets are stamped with today's date automatically.</p>
           </article>
 
-          <div class="training-layout">
+          <div class="training-layout" data-pane="plan" hidden>
             <article class="panel plan-panel">
               <div class="panel-head">
                 <div>
@@ -511,7 +512,7 @@
                   <button class="btn btn-primary btn-sm" id="planAddBtn">+ EXERCISE</button>
                 </div>
               </div>
-              <div class="day-tabs" id="planDays" role="tablist" aria-label="Training day"></div>
+              <div class="day-tabs" id="planDays" role="group" aria-label="Training day"></div>
               <div class="plan-day" id="planDay"></div>
               <div class="plan-foot">
                 <button class="link-btn" id="planClearBtn">CLEAR THIS DAY</button>
@@ -522,7 +523,7 @@
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <p class="eyebrow">THE SYSTEM DEMANDS MORE</p>
+                  <p class="eyebrow">Next targets</p>
                   <h3>Progressive Overload</h3>
                 </div>
                 <span class="panel-code" id="overloadCode">0 SIGNALS</span>
@@ -532,7 +533,12 @@
             </article>
           </div>
 
-          <div class="grid-2">
+          <article class="panel" id="progressEmpty" data-pane="progress" hidden>
+            <h3>Start your training history</h3>
+            <p class="panel-note">Log a set to see personal records, weekly volume and how each exercise changes over time.</p>
+            <button class="link-btn" data-train="log-set">+ Log your first set</button>
+          </article>
+          <div class="grid-2" data-pane="progress" hidden>
             <article class="panel">
               <div class="panel-head">
                 <div>
@@ -556,7 +562,7 @@
             </article>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-2" data-pane="progress" hidden>
             <article class="panel">
               <div class="panel-head">
                 <div>
@@ -565,7 +571,7 @@
                 </div>
                 <span class="panel-code" id="progressCode">NO DATA</span>
               </div>
-              <div class="segmented chart-tabs" id="progressTabs"></div>
+              <select id="progressExercise" aria-label="Exercise progress"></select>
               <div class="line-chart" id="progressChart"></div>
               <div class="chart-caption" id="progressCaption"></div>
             </article>
@@ -589,7 +595,12 @@
             </article>
           </div>
 
-          <article class="panel">
+          <article class="panel" data-pane="history" hidden>
+            <div id="sessionHistory" hidden>
+              <div class="panel-head"><h3>Workout sessions</h3><span class="panel-code" id="sessionCount"></span></div>
+              <div id="sessionList"></div>
+              <button class="link-btn" id="sessionMore">Show more workouts</button>
+            </div>
             <div class="panel-head">
               <div>
                 <p class="eyebrow">SET LEDGER</p>
@@ -597,12 +608,20 @@
               </div>
               <div class="panel-head-actions">
                 <span class="panel-code" id="ledgerCode">0 SETS</span>
-                <button class="btn btn-primary btn-sm" id="logSetBtn">+ LOG A SET</button>
-                <button class="btn btn-ghost btn-sm" id="clearLogsBtn">CLEAR LEDGER</button>
               </div>
             </div>
+            <div class="list-controls">
+              <input id="ledgerSearch" type="search" placeholder="Exercise or date" aria-label="Search sets by exercise or date">
+              <select id="ledgerSort" aria-label="Sort sets">
+                <option value="new">Newest</option><option value="old">Oldest</option><option value="heavy">Heaviest</option>
+              </select>
+            </div>
             <div class="ledger-list" id="ledgerList"></div>
-            <p class="panel-note">Apple Health records gate duration and energy — not individual sets. Log sets here to unlock 1RM, volume, overload and personal records.</p>
+            <button class="btn btn-ghost" id="ledgerMore" hidden>Show more sets</button>
+            <details><summary>History tools</summary>
+              <button class="btn btn-ghost" id="seedTrainingBtn">Load sample data</button>
+              <button class="btn btn-danger" id="clearLogsBtn">Clear ledger</button>
+            </details>
           </article>
         </section>
 
@@ -619,6 +638,14 @@
             </span>
           </div>
 
+          <article class="panel reader-profile">
+            <div class="panel-head"><div><p class="eyebrow">Reader archive</p><h3>Health profile</h3></div>
+            <button class="link-btn" id="profileEdit">Edit profile</button></div>
+            <dl id="profileDetails"></dl>
+            <label class="train-field"><span>Gender · optional</span><select id="profileGender"></select></label>
+            <p class="panel-note" id="profileOrigin"></p>
+            <button class="btn btn-ghost" id="profileSync" hidden>Connect Apple Health</button>
+          </article>
           <div class="tile-grid body-tiles">
             <article class="tile tile-accent">
               <p class="eyebrow">BODY WEIGHT</p>
@@ -667,7 +694,7 @@
             <div class="body-chart" id="bodyChart"></div>
             <div class="chart-caption" id="bodyCaption"></div>
             <div class="body-checkpoint-list" id="bodyCheckpointList"></div>
-            <p class="panel-note">Log weight and waist once every 14 days. Average steps are read from your synced Google Health archive for the 14 days ending on the checkpoint date.</p>
+            <p class="panel-note">Log weight and waist once every 14 days. Average steps are read from your synced archive for the 14 days ending on the checkpoint date.</p>
           </article>
 
           <article class="panel strength-panel">
@@ -694,7 +721,7 @@
               <div class="strength-records" id="strengthRecords"></div>
             </div>
             <div class="chart-caption" id="strengthCaption"></div>
-            <p class="panel-note">Monthly peaks are calculated automatically from the Training Grounds set ledger — the heaviest set, or longest hold, for each exercise and month. Add a manual peak only for lifts that are not in the ledger.</p>
+            <p class="panel-note">Monthly peaks are calculated automatically from the Training Hall set ledger — the heaviest set, or longest hold, for each exercise and month. Add a manual peak only for lifts that are not in the ledger.</p>
           </article>
         </section>
 
@@ -702,23 +729,28 @@
         <section class="view" id="view-army" aria-labelledby="armyTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">THE MONARCH'S LEGION</p>
-              <h1 id="armyTitle">Shadow Army</h1>
+              <p class="eyebrow">STAR STREAM · SPONSORS</p>
+              <h1 id="armyTitle">Constellations</h1>
             </div>
             <span class="sync-chip is-static">
               <span class="sync-chip-dot"></span>
-              <span id="armyCount">0 / 18 SUMMONED</span>
+              <span id="armyCount">0 / 18 CONNECTED</span>
             </span>
           </div>
+          <div class="segmented" id="armyFilters" role="group" aria-label="Filter constellations">
+            <button data-army="all" aria-pressed="true">All</button>
+            <button data-army="unlocked" aria-pressed="false">Connected</button>
+            <button data-army="locked" aria-pressed="false">Locked</button>
+          </div>
           <div class="army-grid" id="armyGrid"></div>
-          <p class="footnote">Eighteen shadows are bound across eighteen level milestones, from LV. 5 to LV. 96. Each ally answers a harder trial than the last.</p>
+          <p class="footnote">Each milestone from level 5 to 96 connects a new constellation to your story.</p>
         </section>
 
         <!-- LINK -->
         <section class="view" id="view-link" aria-labelledby="linkTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">GOOGLE HEALTH UPLINK</p>
+              <p class="eyebrow">APPLE HEALTH UPLINK</p>
               <h1 id="linkTitle">Data Link</h1>
             </div>
             <span class="sync-chip is-static" id="linkChip">
@@ -729,11 +761,11 @@
 
           <div class="link-grid">
             <div class="link-main">
-              <article class="panel health-panel">
+              <article class="panel health-panel" hidden>
                 <div class="panel-head">
                   <div>
-                    <p class="eyebrow">GOOGLE HEALTH UPLINK</p>
-                    <h3>Live Biometrics</h3>
+                    <p class="eyebrow">IPHONE · HEALTHKIT</p>
+                    <h3>Apple Health</h3>
                   </div>
                   <span class="sync-chip is-static" id="healthChip">
                     <span class="sync-chip-dot"></span>
@@ -746,31 +778,30 @@
                   <strong id="healthStatusText">READY</strong>
                 </div>
                 <div class="link-detail">
-                  <span>ACCOUNT</span>
-                  <strong id="healthAccountText">NOT LINKED</strong>
+                  <span>SOURCE</span>
+                  <strong>HEALTHKIT</strong>
                 </div>
                 <div class="link-detail">
                   <span>LAST SYNC</span>
                   <strong id="healthLastSyncText">NEVER</strong>
                 </div>
                 <div class="link-detail">
-                  <span>LIVE SYNC</span>
-                  <strong id="healthAutoSyncText">OFF</strong>
-                </div>
-                <div class="link-detail">
-                  <span>NEXT SYNC</span>
-                  <strong id="healthNextSyncText">—</strong>
+                  <label for="healthAuto">AUTO SYNC</label>
+                  <input id="healthAuto" type="checkbox" role="switch">
                 </div>
 
-                <p class="cloud-note" id="healthNote">Turn on live sync to refresh the last 40 days every minute while this app is open.</p>
+                <p class="cloud-note" id="healthNote" aria-live="polite"></p>
                 <div class="link-actions health-actions">
-                  <button class="btn btn-primary btn-sm" id="healthLiveBtn" type="button" aria-pressed="false">TURN ON GOOGLE HEALTH SYNC</button>
-                  <button class="btn btn-ghost btn-sm" id="healthLiveOffBtn" type="button" hidden>TURN OFF</button>
-                  <button class="btn btn-danger btn-sm" id="healthDisconnectBtn" type="button" hidden>DISCONNECT</button>
+                  <button class="btn btn-primary btn-sm" id="healthLiveBtn" type="button">CONNECT APPLE HEALTH</button>
                 </div>
               </article>
 
 
+              <details class="panel" id="appleHealthGuide" open>
+                <summary style="cursor:pointer;color:var(--cyan)">Apple Health</summary>
+                <p class="cloud-note">Direct access requires the native ALTAR iPhone app. Safari and Home Screen web apps cannot read HealthKit.</p>
+                <p class="cloud-note">On your iPhone, open ALTAR, tap Sync, and choose which Apple Health categories to share.</p>
+              </details>
             </div>
 
             <div class="link-side">
@@ -806,6 +837,10 @@
                   <button class="btn btn-ghost btn-sm" id="cloudUpload">UPLOAD TO CLOUD</button>
                   <button class="btn btn-danger btn-sm" id="cloudSignOut" hidden>SIGN OUT</button>
                 </div>
+                <div class="link-actions">
+                  <button class="btn btn-ghost btn-sm" id="exportData">EXPORT BACKUP</button>
+                  <button class="btn btn-ghost btn-sm" id="importBackup">IMPORT BACKUP</button>
+                </div>
               </article>
 
               <article class="panel">
@@ -835,20 +870,15 @@
                 <div class="signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
               </article>
 
-              <article class="panel test-panel">
-                <div class="panel-head">
-                  <div>
-                    <p class="eyebrow">DIAGNOSTICS</p>
-                    <h3>Test Window</h3>
-                  </div>
-                  <span class="panel-code">TEST</span>
-                </div>
+              <details class="panel test-panel">
+                <summary>Diagnostics &amp; data controls</summary>
                 <div class="test-actions">
                   <button class="btn btn-ghost btn-sm" id="demoBtn" type="button">LOAD DEMO ARCHIVE</button>
                   <button class="btn btn-ghost btn-sm" id="bodyTestReminderBtn" type="button">TEST ALERT</button>
                   <button class="btn btn-ghost btn-sm" id="linkNotifyBtn" type="button" aria-pressed="true">NOTIFICATIONS ON</button>
+                  <button class="btn btn-danger btn-sm" id="clearData">PURGE DATA</button>
                 </div>
-              </article>
+              </details>
 
               <article class="panel">
                 <div class="panel-head">
@@ -860,24 +890,9 @@
                 <div class="metric-chips" id="detectedMetrics"></div>
               </article>
 
-              <article class="panel">
-                <div class="panel-head">
-                  <div>
-                    <p class="eyebrow">ARCHIVE HISTORY</p>
-                    <h3>Sync History</h3>
-                  </div>
-                </div>
-                <div class="import-history" id="importHistory"></div>
-                <div class="link-actions">
-                  <button class="btn btn-ghost btn-sm" id="exportData">EXPORT BACKUP</button>
-                  <button class="btn btn-ghost btn-sm" id="importBackup">IMPORT BACKUP</button>
-                  <button class="btn btn-danger btn-sm" id="clearData">PURGE DATA</button>
-                </div>
-              </article>
-
               <article class="panel note-panel">
                 <p class="eyebrow">TECHNICAL NOTE</p>
-                <p>Google Health is the only live source. Health data must already exist in your Google Health / Fitbit profile; ARISE does not read Apple Health files. Grant any subset of the three read scopes — ungranted metrics stay blank.</p>
+                <p>Apple Health sync is available in the native iPhone app. In a browser, load the demo or import an ALTAR backup.</p>
               </article>
             </div>
           </div>
@@ -908,7 +923,7 @@
           <div class="next-rank">
             <div class="next-rank-head"><span>NEXT EVOLUTION</span><strong id="nextRankName">D</strong></div>
             <div class="meter"><i id="rankFill"></i></div>
-            <p id="nextRankText">Reach the next rank to expand your shadow army.</p>
+            <p id="nextRankText">Reach the next rank to expand your constellation archive.</p>
           </div>
         </article>
       </aside>
@@ -918,104 +933,47 @@
   <!-- MOBILE COMMAND DECK -->
   <nav class="mobile-dock" id="mobileDock" aria-label="Mobile command deck">
     <div class="dock-inner">
-      <button class="dock-btn is-active" data-view="status" aria-label="Status">
-        <span class="dock-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
-            <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
-          </svg>
-        </span>
-        <span class="dock-label">STATUS</span>
-      </button>
-
-      <button class="dock-btn" data-view="gates" aria-label="Gates">
-        <span class="dock-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-7h6v7"/><path d="M12 3v3"/>
-          </svg>
-        </span>
-        <span class="dock-label">GATES</span>
-      </button>
-
-      <button class="dock-btn dock-core" data-view="training" aria-label="Training Grounds">
-        <span class="dock-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-            <path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>
-            <path d="M3 10h2M19 10h2M3 14h2M19 14h2"/>
-          </svg>
-        </span>
-        <span class="dock-label">TRAIN</span>
-      </button>
-
-      <button class="dock-btn" data-view="body" aria-label="Body Log">
-        <span class="dock-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M3 8h18M3 16h18M7 5v14M17 5v14"/><path d="M9.5 12h5"/>
-          </svg>
-        </span>
-        <span class="dock-label">BODY</span>
-      </button>
-
       <button class="dock-btn dock-more" id="mobileMore" aria-label="More sections" aria-controls="mobileSheet" aria-expanded="false">
         <span class="dock-icon">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/>
           </svg>
         </span>
-        <span class="dock-label">MORE</span>
-        <span class="dock-badge quest-badge">0</span>
+        <span class="dock-label">More</span>
       </button>
     </div>
   </nav>
 
   <div class="sheet-scrim" id="mobileSheetScrim" hidden></div>
 
-  <aside class="mobile-sheet" id="mobileSheet" aria-hidden="true" aria-label="More sections">
+  <aside class="mobile-sheet" id="mobileSheet" role="dialog" aria-modal="true" aria-hidden="true" aria-label="More sections">
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-head">
       <div>
-        <p class="eyebrow">SYSTEM MODULES</p>
-        <h3>Additional Gates</h3>
+        <p class="eyebrow">STAR STREAM</p>
+        <h3>More</h3>
       </div>
       <button class="sheet-close" id="mobileSheetClose" aria-label="Close additional sections">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 6 12 12M18 6 6 18"/></svg>
       </button>
     </div>
-    <div class="sheet-links">
-      <button class="sheet-link" data-view="quests">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/><path d="m9 9 2 2 4-4"/>
-        </svg>
-        <strong>QUESTS</strong>
-        <small>daily directives</small>
-      </button>
-      <button class="sheet-link" data-view="army">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/>
-          <path d="M16 5.5a3 3 0 0 1 0 5.8"/><path d="M17.5 14.5c2 .8 3.5 2.8 3.5 5.5"/>
-        </svg>
-        <strong>SHADOWS</strong>
-        <small>summoned allies</small>
-      </button>
-      <button class="sheet-link" data-view="link">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M10.5 5.5h3"/>
-          <path d="M9 18.5h.01"/><path d="M12 9v3l2 1.5"/>
-        </svg>
-        <strong>DATA LINK</strong>
-        <small>sync & backup</small>
-      </button>
-    </div>
+    <div class="sheet-links"></div>
+    <button id="editDock" class="btn btn-ghost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M3 7h8m6 0h4M3 17h3m6 0h9"/><circle cx="14" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>
+      </svg>
+      Customize tabs
+    </button>
   </aside>
 
   <!-- LEVEL UP -->
   <div class="overlay levelup-overlay" id="levelup" aria-hidden="true">
-    <div class="levelup-card">
+    <div class="levelup-card" role="dialog" aria-modal="true" aria-label="Level up">
       <div class="levelup-rings" aria-hidden="true"><i></i><i></i><i></i></div>
       <p class="eyebrow">SYSTEM NOTIFICATION</p>
       <h2>LEVEL UP</h2>
       <div class="levelup-level"><span>LV.</span><strong id="luLevel">2</strong></div>
-      <p class="levelup-rank" id="luRank">E-RANK HUNTER</p>
+      <p class="levelup-rank" id="luRank">FIRST READER</p>
       <p class="levelup-copy" id="luCopy">Your body has adapted. New strength is available to you.</p>
       <button class="btn btn-primary" id="luClose">CONTINUE</button>
     </div>
@@ -1032,6 +990,7 @@
       </div>
       <h2 id="modalTitle">Confirm</h2>
       <div class="modal-body" id="modalBody"></div>
+      <p id="modalAlert" role="alert" hidden></p>
       <div class="modal-actions" id="modalActions"></div>
     </div>
   </div>
@@ -1041,7 +1000,6 @@
     <div class="working-inner">
       <div class="working-rune"><i></i><i></i><i></i></div>
       <p id="workingText">READING HEALTH DATA</p>
-      <span class="working-sub">DO NOT DISCONNECT</span>
     </div>
   </div>
 
@@ -1050,14 +1008,17 @@
   <input type="file" id="backupInput" accept=".json,application/json" hidden />
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="firebase-config.js?v=18"></script>
-  <script src="js/data.js?v=18"></script>
-  <script src="js/ui.js?v=18"></script>
-  <script src="js/training.js?v=18"></script>
-  <script src="js/body.js?v=18"></script>
-  <script src="js/merge.js?v=18"></script>
-  <script src="js/cloud.js?v=18"></script>
-  <script src="js/health.js?v=18"></script>
-  <script src="js/app.js?v=18"></script>
+  <script src="firebase-config.js?v=43"></script>
+  <script src="js/scoring.js?v=43"></script>
+  <script src="js/health-model.js?v=43"></script>
+  <script src="js/data.js?v=43"></script>
+  <script src="js/ui.js?v=43"></script>
+  <script src="js/profile.js?v=43"></script>
+  <script src="js/score-details.js?v=43"></script>
+  <script src="js/training.js?v=43"></script>
+  <script src="js/body.js?v=43"></script>
+  <script src="js/merge.js?v=43"></script>
+  <script src="js/cloud.js?v=43"></script>
+  <script src="js/app.js?v=43"></script>
 </body>
 </html>

@@ -336,6 +336,13 @@
     }
   }
 
+  // The revision is chunked, but Firestore metadata is a single document.
+  // Keep the full training history in the revision, not a second copy in metadata.
+  async function signatureDigest(signature) {
+    const digest = await hashBytes(new TextEncoder().encode(signature));
+    return digest ? "sha256:" + digest : signature;
+  }
+
   async function pack(text) {
     if (typeof TextEncoder === "undefined") throw new Error("TextEncoder unavailable");
     const bytes = new TextEncoder().encode(text);
@@ -485,7 +492,7 @@
 
       pendingId = await createRevision(packed, state.version || 1);
       const mergeSignature = (options && options.mergeSignature) ||
-        (window.SystemMerge ? window.SystemMerge.signature(snapshotState) : "");
+        (window.SystemMerge ? await signatureDigest(window.SystemMerge.signature(snapshotState)) : "");
       await setRemoteMeta({
         uid: user.uid,
         email: user.email || null,
@@ -586,8 +593,12 @@
     c.dirty = false;
     c.syncing = false;
     c.lastError = null;
+    const original = ctx.getState();
     ctx.setState(restored);
-    ctx.persist("cloud");
+    if (!ctx.persist("cloud")) {
+      ctx.setState(original);
+      return;
+    }
     UI.render(restored);
     UI.setView("status");
     UI.toast("success", "CLOUD ARCHIVE RESTORED", "This device now matches your latest Firestore snapshot.");
@@ -615,7 +626,10 @@
         mergedCloud.syncing = false;
         mergedCloud.lastError = null;
         ctx.setState(result.state);
-        ctx.persist("cloud-merge");
+        if (!ctx.persist("cloud-merge")) {
+          ctx.setState(localState);
+          return;
+        }
         UI.render(result.state);
         UI.addLog(result.state, "good", "Cloud changes merged from another device.", "cloud-merge");
       } else {
@@ -627,8 +641,10 @@
       }
 
       if (remoteSig && mergedSig === remoteSig) return;
+      const digest = await signatureDigest(mergedSig);
+      if (digest === remoteSig) return;
       if (result.changed || !remoteSig || localSig !== mergedSig) {
-        await uploadToCloud(false, true, { mergeSignature: mergedSig });
+        await uploadToCloud(false, true, { mergeSignature: digest });
       }
     } catch (err) {
       handleCloudError("CLOUD MERGE FAILED", err, false);
