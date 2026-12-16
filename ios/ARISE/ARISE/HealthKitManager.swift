@@ -15,6 +15,7 @@ final class HealthKitManager {
     private weak var webView: WKWebView?
     private var ready = false
     private var pendingRoute: String?
+    private var pendingCoach: [String: String]?
     private var savingWater = false
     private var isSyncing = false
     private var lastWidgetReload = Date.distantPast
@@ -43,6 +44,21 @@ final class HealthKitManager {
     func dashboardReady() {
         ready = true
         if let pendingRoute { openWidget(pendingRoute) }
+        deliverCoachRequest()
+    }
+
+    func requestCoach(question: String?) {
+        pendingCoach = question.map { ["question": String($0.prefix(600))] } ?? ["action": "start"]
+        deliverCoachRequest()
+    }
+
+    private func deliverCoachRequest() {
+        // Siri can launch the app before the dashboard has mounted its listeners.
+        guard ready, UIApplication.shared.applicationState == .active,
+              let webView, let request = pendingCoach else { return }
+        pendingCoach = nil
+        webView.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('arise:siri', {detail: request}))",
+                                    arguments: ["request": request], in: nil, in: .page, completionHandler: nil)
     }
 
     func openWidget(_ route: String) {
@@ -88,6 +104,7 @@ final class HealthKitManager {
 
     func didBecomeActive() {
         if ready { evaluate(event: "arise:active", detail: [:]) }
+        deliverCoachRequest()
     }
 
     private func configureDelivery() {

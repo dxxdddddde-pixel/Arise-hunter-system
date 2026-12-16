@@ -1,7 +1,7 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "arise-hunter-v39";
+const CACHE = "arise-hunter-v40";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
@@ -23,7 +23,7 @@ const PRECACHE = [
   "./js/health-model.js?v=32",
   "./js/data.js?v=33",
   "./js/ui.js?v=38",
-  "./js/coach.js?v=39",
+  "./js/coach.js?v=40",
   "./js/score-details.js?v=38",
   "./js/training.js?v=38",
   "./js/body.js?v=31",

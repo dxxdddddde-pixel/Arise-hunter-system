@@ -297,7 +297,7 @@
       try { bridge.postMessage({type:"coach",id:request,prompt}); }
       catch { finish({id:request,status:"failed"}); }
     }
-    function open() {
+    function open(voice=false) {
       dismiss();
       window.SystemUI.openModal({eyebrow:"On-device AI · Private session",title:"Ask ARISE",
         body:`<form id="askForm">
@@ -310,7 +310,8 @@
           <label class="train-field"><span>Ask about today or your workout</span>
           <input type="text" id="askInput" maxlength="600" autocomplete="off" placeholder="Type your question…" required></label>
           <button class="btn btn-primary" type="submit" id="askSend">Send question</button>
-          <small>Check AI suggestions against how you feel. Only tapping an action runs it.</small></form>`,
+          <small>Check AI suggestions against how you feel. Only tapping an action runs it.</small>
+          <small>With Siri, say “Ask ARISE” and wait for the question prompt. Answers appear here.</small></form>`,
         actions:[{label:"Close"}]});
       showHistory();
       $("askClear").onclick=()=>{ turns.length=0; open(); };
@@ -326,9 +327,26 @@
         $("askChoices").append(button);
       }
       $("askForm").onsubmit=e=>{e.preventDefault();ask($("askInput").value);};
-      $("askInput").focus();
+      if (voice) $("askInput").blur();
+      else $("askInput").focus();
     }
-    document.querySelectorAll(".ask-coach").forEach(b=>{b.hidden=false;b.onclick=open;});
+    window.addEventListener("arise:siri", ({detail})=>{
+      const question = typeof detail?.question === "string" ? detail.question.trim().slice(0,600) : "";
+      if (!question && detail?.action !== "start") return;
+      const busy = document.querySelector(".overlay.is-open") &&
+        (!$("askForm") || pending || $("askInput").value.trim());
+      if (busy) {
+        window.SystemUI.toast("warn","Finish your current task","Then ask Siri again.");
+        return;
+      }
+      open(true);
+      if (question) return ask(question);
+      const active = !!ctx.getState().training.activeSession;
+      $("answerSource").textContent="Siri shortcut";
+      $("askReply").textContent=active ? "You already have a workout in progress." : "Ready to start your workout timer?";
+      showAction(active ? "today" : "start");
+    });
+    document.querySelectorAll(".ask-coach").forEach(b=>{b.hidden=false;b.onclick=()=>open();});
   }
   window.DailyCoach = { plan, render, checkIn, mountAssistant, assistantContext, coachPrompt };
 })();
