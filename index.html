@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" href="assets/icons/apple-touch-icon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="assets/fonts.css?v=29" />
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=38" />
 </head>
 <body data-rank="E">
   <div class="app-shell" id="app">
@@ -210,6 +210,7 @@
               <button class="link-btn" id="coachLog" aria-haspopup="dialog">Check in</button></div>
             <h3 id="coachTitle"></h3>
             <p id="coachReason"></p>
+            <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask ARISE</button>
             <div id="coachPlan"></div>
             <details id="coachHistory"><summary>Weekly trends &amp; habit insights</summary>
               <div id="coachInsights"></div>
@@ -434,6 +435,7 @@
             </div>
             <button class="btn btn-ghost" data-train="finish-workout">Finish</button>
           </div>
+          <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask ARISE about this workout</button>
           <div id="restTimer" hidden class="action-line">
             <div><p class="eyebrow">Rest timer</p><strong role="timer" id="restTime"></strong></div>
             <button class="btn btn-ghost" id="extendRest" aria-label="Add 15 seconds">+15 s</button>
@@ -1020,10 +1022,10 @@
   <script src="js/scoring.js?v=37"></script>
   <script src="js/health-model.js?v=32"></script>
   <script src="js/data.js?v=33"></script>
-  <script src="js/ui.js?v=33"></script>
-  <script src="js/coach.js?v=37"></script>
-  <script src="js/score-details.js?v=37"></script>
-  <script src="js/training.js?v=32"></script>
+  <script src="js/ui.js?v=38"></script>
+  <script src="js/coach.js?v=38"></script>
+  <script src="js/score-details.js?v=38"></script>
+  <script src="js/training.js?v=38"></script>
   <script src="js/body.js?v=31"></script>
   <script src="js/merge.js?v=32"></script>
   <script src="js/cloud.js?v=29"></script>

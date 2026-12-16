@@ -295,6 +295,7 @@
   function mount(context) {
     ctx = context;
     $("#coachLog").onclick = () => window.DailyCoach.checkIn(ctx);
+    window.DailyCoach.mountAssistant(ctx);
     $("#scoreSettings").onclick = settings;
     $("#fitnessMetrics").onclick = e => {
       const b = e.target.closest("[data-metric-detail]");

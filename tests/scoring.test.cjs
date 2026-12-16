@@ -273,3 +273,19 @@ test("journal compares next mornings only with five matched yes and no observati
   assert.equal(insight()[0].delta,null);
   assert.deepEqual(D.normalizeState(JSON.parse(JSON.stringify(s))).scoring.journal,s.scoring.journal);
 });
+
+test("AI gets current goals and activity without accounts, credentials, notes or archive data",()=>{
+  const s = D.normalizeState({days:{[coachDate]:{steps:4500,exerciseMinutes:16}},
+    goals:{steps:8000},cloud:{email:"private@example.com",token:"secret"},
+    hunter:{name:"private"},body:{entries:[{date:coachDate,weight:70,notes:"secret"}]}});
+  const saved = global.SystemTraining;
+  try {
+    global.SystemTraining = {coachSummary:()=>({completedSets:3})};
+    const summary = DailyCoach.assistantContext(s,coachDate,{date:D.keyAdd(coachDate,-1),ml:900});
+    assert.equal(summary.steps,4500);
+    assert.equal(summary.stepGoal,8000);
+    assert.equal(summary.waterML,null);
+    assert.equal(summary.training.completedSets,3);
+    assert.doesNotMatch(JSON.stringify(summary),/secret|private|email|token|notes|credentials/);
+  } finally { global.SystemTraining=saved; }
+});

@@ -1109,8 +1109,22 @@
   }
 
   function sessionPlan(t) {
-    const day = (D.parseKey(t.activeSession.date).getDay() + 6) % 7;
+    const day = t.activeSession ? (D.parseKey(t.activeSession.date).getDay() + 6) % 7 : todayIndex();
     return t.weeks[t.activeWeek].days[day];
+  }
+
+  function coachSummary(t) {
+    const today = D.todayKey();
+    const logs = t.logs.filter(l => t.activeSession ? l.sessionId === t.activeSession.id : l.date === today);
+    const planned = sessionPlan(t);
+    return {
+      active: !!t.activeSession, plannedCount: planned.length, completedSets: logs.length,
+      plan: planned.slice(0, 10).map(ex => ({
+        exercise: ex.name.slice(0, 45), sets: ex.sets, target: setText(ex), restSeconds: ex.rest,
+        logged: logs.filter(l => l.exId ? l.exId === ex.id : l.name === ex.name).length
+      })),
+      recentSets: logs.slice(-4).map(l => [l.name.slice(0, 45), setText(l)])
+    };
   }
 
   function renderWorkout(t) {
@@ -1255,6 +1269,12 @@
     clearTimeout(timer);
     restEnd = 0;
     $("#restTimer").hidden = true;
+  }
+  function startRest(seconds) {
+    restEnd = Date.now() + seconds * 1000;
+    $("#restTimer").hidden = false;
+    tick();
+    UI.haptic();
   }
   function tick() {
     clearTimeout(timer);
@@ -1929,10 +1949,7 @@
     $("#view-training").addEventListener("click", e => {
       const rest = e.target.closest("[data-rest]");
       if (!rest) return;
-      restEnd = Date.now() + Number(rest.dataset.rest) * 1000;
-      $("#restTimer").hidden = false;
-      tick();
-      UI.haptic();
+      startRest(Number(rest.dataset.rest));
     });
     $("#stopRest").onclick = stopRest;
     $("#extendRest").onclick = () => { restEnd += 15000; tick(); };
@@ -1990,6 +2007,7 @@
   }
 
   window.SystemTraining = {
+    coachSummary, openSection, startRest,
     mount, render, ensure, logCeiling,
     exerciseNames,
     isExerciseTimed: timedFor,

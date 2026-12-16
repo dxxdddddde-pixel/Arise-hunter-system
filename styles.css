@@ -799,3 +799,13 @@ strong em,.vital em { color:var(--muted); font-size:.73rem; font-weight:500; }
 #coachInsights p,.coach h4 { margin-top:14px; }
 .coach-habit { display:grid; gap:3px; font-size:.86rem; padding:12px 0; border-bottom:1px solid var(--line); }
 @media(max-width:350px) { :is(#coachPlan,.coach-week) :is(span,small) { font-size:.68rem; } }
+
+.ask-coach { background:var(--tint); color:var(--cyan); border:1px solid var(--border); width:100%; min-height:44px; }
+.coach .ask-coach { margin-top:14px; }
+#askChoices { display:flex; flex-wrap:wrap; gap:7px; margin:14px 0; }
+#askChoices button { background:var(--raised); color:var(--primary); padding:10px 12px; border-radius:18px; font-size:.83rem; }
+#asked,#askReply { display:block; overflow-wrap:anywhere; white-space:pre-wrap; }
+#askReply { line-height:1.55; }
+#askForm .btn { width:100%; margin-top:12px; }
+#askForm small { display:block; margin-top:12px; line-height:1.4; color:var(--muted); }
+#askForm input { font-size:16px; }

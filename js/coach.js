@@ -146,5 +146,171 @@
     };
     load();
   }
-  window.DailyCoach = { plan, render, checkIn };
+  const actions = {
+    today:"Open training", plan:"Review workout plan", progress:"View progress", history:"View set history",
+    start:"Start workout", logSet:"Open set form", rest:"Start 90-second rest", checkIn:"Open check-in",
+    recovery:"Review recovery", sleep:"Review sleep", strain:"Review strain", hydration:"Open water log",
+    quests:"Review quests", body:"Open body log", gates:"View workouts", status:"View daily activity",
+    sync:"Sync Apple Health", logBody:"Open checkpoint form"
+  };
+  function assistantContext(state, today, water) {
+    window.HealthModel.update(state);
+    const p = plan(state,today), d = state.days[today] || {}, goals = state.goals;
+    const score = key => {
+      const value = window.HealthModel.value(state,today,key);
+      return Number.isFinite(value) ? Math.round(value) : null;
+    };
+    const entry = state.body?.entries?.at(-1);
+    const week = Array.from({length:7},(_,i) => state.days[D.keyAdd(today,-i-1)]);
+    const average = key => {
+      const values = week.map(day => day?.[key]).filter(Number.isFinite);
+      return values.length ? {mean:Math.round(mean(values)),days:values.length} : null;
+    };
+    return {
+      today, hour:new Date().getHours(), sampleData:state.lastImport?.filename === "demo-archive.json",
+      guidance:[p.title,p.reason], energyCheckIn:feelings[state.scoring?.journal?.[today]?.feel-1] || null,
+      recovery:score("recovery"), strain:score("strain"), sleep:score("sleep"), stress:score("stress"),
+      usualStrain:p.usual, steps:d.steps ?? null, stepGoal:goals.steps,
+      exerciseMin:d.exerciseMinutes ?? null, exerciseGoalMin:goals.exercise,
+      activeKcal:d.activeEnergy ?? null, last7Steps:average("steps"), last7ExerciseMin:average("exerciseMinutes"),
+      sleepMin:state.fitnessHistory.inputs[today]?.sleep_min ?? null,
+      sleepPlanMin:p.minutes, asleepBy:p.bedtime, waterML:water?.date === today ? water.ml : null,
+      waterGoalML:goals.water, body:entry ? {date:entry.date,kg:entry.weight || null,waistCM:entry.waist || null} : null,
+      trends:p.trends.map((t,i) => [["recovery","sleep","strain"][i],t.average,t.delta == null ? null : Math.round(t.delta)]),
+      training:window.SystemTraining.coachSummary(state.training)
+    };
+  }
+  function perform(ctx, action) {
+    if (!Object.hasOwn(actions,action)) return;
+    const ui = window.SystemUI, training = window.SystemTraining;
+    ui.closeModal();
+    if (action === "checkIn") return checkIn(ctx);
+    if (action === "sync") return $("syncBtn").click();
+    if (action === "logBody") { ui.setView("body"); return $("bodyLogBtn").click(); }
+    if (["recovery","sleep","strain"].includes(action)) return window.ScoreDetails.open(action);
+    if (["status","body","gates","quests","hydration"].includes(action)) return ui.setView(action);
+    ui.setView("training");
+    const active = !!ctx.getState().training.activeSession;
+    if (!active) training.openSection(["plan","progress","history"].includes(action) ? action : "today");
+    if (action === "start" && !active) $("startWorkout").click();
+    if (action === "logSet") $(active ? "workoutAdd" : "todayLogBtn").click();
+    if (action === "rest") training.startRest(90);
+  }
+  function mountAssistant(ctx) {
+    const bridge = window.webkit?.messageHandlers?.ariseBridge;
+    if (!bridge) return;
+    let water, id=0, pending=false, timer;
+    const turns = [];
+    window.addEventListener("arise:water", ({detail}) => {
+      water = detail.entries?.length ? {date:D.todayKey(), ml:Math.round(detail.entries.reduce((n,e)=>n+e.ml,0))} : null;
+    });
+    const prompts = {
+      "Daily plan":"Plan the rest of my day using my activity, sleep, energy and training. Give one doable next action.",
+      "Next set":"Based on my planned exercises and sets already logged, what is next? Respect a rest day.",
+      "Short workout":"Adapt my training to 20 minutes. Include an easy alternative.",
+      "Recovery":"Explain my recovery and what to prioritize tonight."
+    };
+    const messages = {
+      disabled:"Turn on Apple Intelligence in Settings to ask the coach.",
+      loading:"Apple’s on-device model is still preparing. Try again later.",
+      unavailable:"Apple Intelligence is unavailable for this device or language.",
+      upgrade:"The AI coach requires iOS 26 or newer.",
+      failed:"Couldn’t answer that request. Try a shorter training or activity question."
+    };
+    function dismiss() {
+      if (pending) bridge.postMessage({type:"cancelCoach"});
+      clearTimeout(timer);
+      id++; pending=false;
+      if ($("askForm")) $("modalBody").replaceChildren();
+    }
+    window.addEventListener("arise:coachClosed",dismiss);
+    window.addEventListener("pagehide",()=>{ dismiss(); turns.length=0; });
+    function showHistory() {
+      const list = $("askHistory");
+      list.hidden = !turns.length;
+      $("askClear").hidden = !turns.length;
+      $("askTurns").replaceChildren();
+      for (const turn of turns) {
+        const q=document.createElement("strong"), a=document.createElement("p");
+        q.textContent=turn.question;
+        a.textContent=turn.answer;
+        $("askTurns").append(q,a);
+      }
+    }
+    function showAction(action) {
+      const button = $("coachAction");
+      button.hidden = !Object.hasOwn(actions,action);
+      if (button.hidden) return;
+      if (ctx.getState().training.activeSession && ["start","plan","history","progress"].includes(action)) action="today";
+      button.textContent=actions[action];
+      button.onclick=()=>perform(ctx,action);
+    }
+    function finish(result) {
+      if (!pending || result.id !== id || !$("askForm")) return;
+      clearTimeout(timer); pending=false;
+      $("askSend").disabled=false;
+      const ok = result.status==="ready" && typeof result.answer==="string" && result.answer.trim();
+      $("askReply").textContent = ok ? result.answer : messages[result.status] || messages.failed;
+      if (ok) {
+        turns.push({question:$("asked").textContent,answer:result.answer.slice(0,900)});
+        if (turns.length > 3) turns.shift();
+        showHistory();
+      }
+      showAction(ok ? result.action : "today");
+    }
+    window.addEventListener("arise:coach", e=>finish(e.detail));
+    function ask(question) {
+      if (pending || !question.trim()) return;
+      const state = ctx.getState();
+      const summary = assistantContext(state,D.todayKey(),water);
+      const prior = turns.map(t=>({question:t.question.slice(0,200),answer:t.answer.slice(0,400)}));
+      const prompt = JSON.stringify({summary,prior,question:question.trim().slice(0,350)});
+      $("asked").textContent=question;
+      $("askInput").value="";
+      $("askInput").blur();
+      $("askReply").textContent="Thinking on your iPhone…";
+      $("coachAction").hidden=true;
+      $("askSend").disabled=true;
+      const request=++id;
+      pending=true;
+      timer=setTimeout(()=>{
+        if (pending && request===id) {
+          bridge.postMessage({type:"cancelCoach"});
+          finish({id:request,status:"failed"});
+        }
+      },45000);
+      try { bridge.postMessage({type:"coach",id:request,prompt}); }
+      catch { finish({id:request,status:"failed"}); }
+    }
+    function open() {
+      dismiss();
+      window.SystemUI.openModal({eyebrow:"On-device AI · Private session",title:"Ask ARISE",
+        body:`<form id="askForm">
+          <p>Uses your activity, sleep, body log, goals and training. Keeps up to three exchanges in memory until ARISE restarts. Never added to backups.</p>
+          <details id="askHistory" hidden><summary>Recent conversation</summary><div id="askTurns"></div></details>
+          <button type="button" class="link-btn" id="askClear" hidden>Clear chat</button>
+          <div id="askChoices"></div>
+          <strong id="asked"></strong><p id="askReply" role="status" aria-live="polite"></p>
+          <button type="button" class="btn btn-ghost" id="coachAction" hidden></button>
+          <label class="train-field"><span>Ask about today or your workout</span>
+          <input type="text" id="askInput" maxlength="350" autocomplete="off" placeholder="I have 20 minutes. What fits?" required></label>
+          <button class="btn btn-primary" type="submit" id="askSend">Ask ARISE</button>
+          <small>Check AI suggestions against how you feel. Only tapping an action runs it.</small></form>`,
+        actions:[{label:"Close"}]});
+      showHistory();
+      $("askClear").onclick=()=>{ turns.length=0; open(); };
+      for (const [name,question] of Object.entries(prompts)) {
+        const button=document.createElement("button");
+        button.type="button"; button.textContent=name;
+        if (name==="Daily plan") button.dataset.initialFocus="";
+        button.onclick=()=>ask(question);
+        $("askChoices").append(button);
+      }
+      $("askForm").onsubmit=e=>{e.preventDefault();ask($("askInput").value);};
+      $("askInput").blur();
+      $("askChoices").firstChild.focus();
+    }
+    document.querySelectorAll(".ask-coach").forEach(b=>{b.hidden=false;b.onclick=open;});
+  }
+  window.DailyCoach = { plan, render, checkIn, mountAssistant, assistantContext };
 })();
