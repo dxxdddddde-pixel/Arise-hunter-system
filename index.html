@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" href="assets/icons/apple-touch-icon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="assets/fonts.css?v=29" />
-  <link rel="stylesheet" href="styles.css?v=34" />
+  <link rel="stylesheet" href="styles.css?v=37" />
 </head>
 <body data-rank="E">
   <div class="app-shell" id="app">
@@ -205,6 +205,16 @@
             <button class="score-card" data-score="sleep" id="cardSleep" aria-haspopup="dialog">Sleep</button>
           </div>
           <p class="score-hint">Tap a score to see its readings and seven-day trend.</p>
+          <article class="panel coach" aria-labelledby="coachTitle">
+            <div class="panel-head"><p class="eyebrow" id="coachDate">Daily coach</p>
+              <button class="link-btn" id="coachLog" aria-haspopup="dialog">Check in</button></div>
+            <h3 id="coachTitle"></h3>
+            <p id="coachReason"></p>
+            <div id="coachPlan"></div>
+            <details id="coachHistory"><summary>Weekly trends &amp; habit insights</summary>
+              <div id="coachInsights"></div>
+            </details>
+          </article>
           <article class="panel" id="fitnessPanel">
             <div class="panel-head">
               <div><p class="eyebrow">Personal estimates</p><h3>Daily balance</h3></div>
@@ -1007,11 +1017,12 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="firebase-config.js?v=24"></script>
-  <script src="js/scoring.js?v=32"></script>
+  <script src="js/scoring.js?v=37"></script>
   <script src="js/health-model.js?v=32"></script>
   <script src="js/data.js?v=33"></script>
   <script src="js/ui.js?v=33"></script>
-  <script src="js/score-details.js?v=32"></script>
+  <script src="js/coach.js?v=37"></script>
+  <script src="js/score-details.js?v=37"></script>
   <script src="js/training.js?v=32"></script>
   <script src="js/body.js?v=31"></script>
   <script src="js/merge.js?v=32"></script>

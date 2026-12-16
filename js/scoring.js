@@ -146,11 +146,15 @@
     return { score: mass && gate ? sum(keys.map(k => components[k] * weights[k])) / mass : null,
       components, weight_coverage: mass, missing: Object.keys(weights).filter(k => !own(components, k)).sort(), requires };
   }
-  function sleepScore(row, prior, goal) {
+  function sleepPlan(prior, goal) {
     const nights = prior.filter(p => p.age <= 7 && own(p.row, "sleep_min"));
     const weights = nights.map(p => .8 ** (p.age - 1));
     const bank = nights.length === 7 ? 7 * sum(nights.map((p, i) => weights[i] * (p.row.sleep_min - goal))) / sum(weights) : null;
     const target = goal + (bank == null ? 0 : Math.min(90, Math.max(0, -bank) / 4));
+    return { bank, target, nights };
+  }
+  function sleepScore(row, prior, goal) {
+    const { bank, target, nights } = sleepPlan(prior, goal);
     const deep = row.age_years >= 30 && row.biological_sex ?
       (row.biological_sex === "male" ? .13 : .14) - .001 * (Math.min(row.age_years, 70) - 30) : .125;
     const c = {};
@@ -321,5 +325,5 @@
     return report;
   }
   root.FitnessScores = { VERSION, METRICS, EXTRA, WEIGHTS, TARGETS, rules, median, ordinal, workouts,
-    scoreDays, readScores, calibrate, value, scoreWithExtras: (days, goal = 480) => calculate(days, goal, true) };
+    sleepPlan, scoreDays, readScores, calibrate, value, scoreWithExtras: (days, goal = 480) => calculate(days, goal, true) };
 })(typeof window === "undefined" ? globalThis : window);

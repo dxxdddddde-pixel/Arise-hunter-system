@@ -40,6 +40,7 @@
     return num(value, units[key] || " AU");
   }
   function render(dash) {
+    window.DailyCoach.render(ctx.getState(), dash.today);
     const data = dash.modelData, date = dash.activeKey, result = data.history.results[date];
     $("#fitnessMetrics").innerHTML = tiles.map(key => {
       const v = reading(data, key, date);
@@ -293,6 +294,7 @@
   }
   function mount(context) {
     ctx = context;
+    $("#coachLog").onclick = () => window.DailyCoach.checkIn(ctx);
     $("#scoreSettings").onclick = settings;
     $("#fitnessMetrics").onclick = e => {
       const b = e.target.closest("[data-metric-detail]");

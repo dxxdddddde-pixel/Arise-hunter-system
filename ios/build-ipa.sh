@@ -41,6 +41,7 @@ for script in scoring health-model data; do
   cmp "$WIDGETS/$script.js" "$APP/Web/js/$script.js"
 done
 test -s "$APP/Web/js/score-details.js"
+test -s "$APP/Web/js/coach.js"
 test -s "$WIDGETS/night-gate.png"
 test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$WIDGETS/Info.plist")" = "com.apple.widgetkit-extension"
 for target in "$WIDGETS" "$APP"; do

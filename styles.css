@@ -783,3 +783,19 @@ strong em,.vital em { color:var(--muted); font-size:.73rem; font-weight:500; }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }
+
+/* Daily coach */
+.coach { background:linear-gradient(130deg,color-mix(in srgb,var(--cyan) 8%,var(--panel)),var(--panel) 65%); }
+.coach .eyebrow { color:var(--cyan); margin:0; }
+.coach h3 { margin:10px 0 6px; font-size:1.16rem; }
+.coach p:not(.eyebrow),.coach-habit span { color:var(--sub); font-size:.84rem; line-height:1.55; }
+#coachPlan,.coach-week { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:16px 0; }
+:is(#coachPlan,.coach-week)>div { display:grid; align-content:start; gap:5px; min-width:0; padding:10px 4px; background:var(--raised); border-radius:12px; text-align:center; }
+:is(#coachPlan,.coach-week) :is(span,small) { color:var(--sub); font-size:.73rem; }
+:is(#coachPlan,.coach-week) strong { font-variant-numeric:tabular-nums; font-size:clamp(.87rem,3.9vw,1.1rem); }
+#coachPlan>div:nth-child(2) strong { color:var(--violet); }
+#coachPlan>div:last-child strong { color:var(--cyan); }
+.coach summary { padding:13px 0 3px; border-top:1px solid var(--line); color:var(--primary); cursor:pointer; font-size:.85rem; font-weight:600; }
+#coachInsights p,.coach h4 { margin-top:14px; }
+.coach-habit { display:grid; gap:3px; font-size:.86rem; padding:12px 0; border-bottom:1px solid var(--line); }
+@media(max-width:350px) { :is(#coachPlan,.coach-week) :is(span,small) { font-size:.68rem; } }
