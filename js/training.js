@@ -6,6 +6,7 @@
   "use strict";
 
   const D = window.SystemData;
+  const lean = window.LeanPlan;
   const UI = window.SystemUI;
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
@@ -161,7 +162,7 @@
   }
 
   const metricStep = (timed) => (timed ? 5 : 1);
-  const metricCeiling = (timed) => (timed ? 600 : 100);
+  const metricCeiling = (timed) => (timed ? 3600 : 100);
   const logCeiling = (timed) => (timed ? 86400 : 100);
   const metricWord = (timed) => (timed ? "SEC" : "REPS");
   const metricValue = (n, timed) => (timed ? Math.round(num(n)) + "S" : Math.round(num(n)) + " REPS");
@@ -278,7 +279,8 @@
             repMin: repMin,
             repMax: repMax,
             weight: Math.max(0, num(ex.weight)),
-            rest: clamp(Math.round(num(ex.rest) || 60), 15, 600),
+            rest: ex.guide && ex.rest === 0 ? 0 : clamp(Math.round(num(ex.rest) || 60), 15, 600),
+            ...(typeof ex.guide === "string" && ex.guide ? {guide:ex.guide, cue:String(ex.cue || ""), meters:!!ex.meters} : {}),
             superset: normalizeSuper(ex.superset),
             superRest: clamp(Math.round(num(ex.superRest ?? 90)), 0, 600),
             updatedAt: Number(ex.updatedAt) || 0,
@@ -299,6 +301,8 @@
       name: String(l.name),
       weight: Math.max(0, round1(num(l.weight))),
       timed: isTimed(l),
+      ...(Number.isInteger(l.rir) && l.rir >= 0 && l.rir <= 10 ? {rir:l.rir} : {}),
+      ...(l.meters ? {meters:true} : {}),
       reps: clamp(Math.round(num(l.reps)), 1, isTimed(l) ? logCeiling(true) : 600),
       sessionId: String(l.sessionId || ""),
       target: l.target || targetFor(l.name),
@@ -424,7 +428,7 @@
   function autoProgress(state, name, date, exId) {
     const t = ensure(state);
     const target = findPlanExercise(t, name, exId);
-    if (!target || !sessionCleared(t, target, name, date)) return null;
+    if (!target || target.guide || !sessionCleared(t, target, name, date)) return null;
 
     const timed = isTimed(target);
     const step = metricStep(timed);
@@ -518,11 +522,11 @@
   }
 
   function oneRm(log) {
-    return isTimed(log) ? 0 : epley(log.weight, log.reps);
+    return isTimed(log) || log.meters ? 0 : epley(log.weight, log.reps);
   }
 
   function volume(log) {
-    return isTimed(log) ? 0 : log.weight * log.reps;
+    return isTimed(log) || log.meters ? 0 : log.weight * log.reps;
   }
 
   function todayIndex() {
@@ -787,7 +791,7 @@
     const last = t.sessions[0];
     $("#lastWorkout").hidden = !last;
     if (last) $("#lastWorkout").textContent = `Last workout · ${D.fmtShort(last.date)} · ${duration(last)} ›`;
-    $("#todayCode").textContent = DAY_NAMES[idx].toUpperCase() + " · WEEK " + String(t.activeWeek + 1).padStart(2, "0");
+    $("#todayCode").textContent = DAY_NAMES[idx].toUpperCase() + " · WEEK " + String(lean.number(t.weeks[t.activeWeek]) || t.activeWeek + 1).padStart(2, "0");
     $("#todayExCount").textContent = String(planned.length);
     $("#todaySetsDone").textContent = targetSets ? doneSets + " / " + targetSets : String(doneSets);
     $("#todayVolume").textContent = fmt(todayVol) + " KG";
@@ -849,15 +853,15 @@
           <span class="today-row-num">${String(i + 1).padStart(2, "0")}</span>
           <div class="today-ex">
             <strong>${ssTag}${esc(ex.name)}</strong>
-            <small>${esc(ex.target)} · ${ex.repMin}–${ex.repMax} ${word}</small>
+            <small>${ex.guide ? esc(ex.guide) : esc(ex.target)+" · "+ex.repMin+"–"+ex.repMax+" "+word}</small>
           </div>
           <div class="today-target">
-            <span>${timed ? "HOLD" : "TARGET"}<strong>${ex.sets} × ${ex.reps}<em>/${ex.repMax}</em></strong></span>
+            <span>${ex.meters ? "M" : timed ? "SEC" : "TARGET"}<strong>${ex.sets} × ${ex.guide?.includes("AMRAP") ? "AMRAP" : `${ex.reps}<em>/${ex.repMax}</em>`}</strong></span>
             <span>LOAD<strong>${ex.weight > 0 ? round1(ex.weight) + " KG" : "BW"}${lp && lp.name.toLowerCase() === key ? " <i class='auto-tag'>AUTO</i>" : ""}</strong></span>
           </div>
           <div class="today-actual">
             <span class="today-chip${done ? " is-done" : clearedSets ? " is-partial" : ""}">${done ? "CLEARED" : clearedSets ? clearedSets + "/" + ex.sets + " AT TARGET" : "PENDING"}</span>
-            ${ex.superset ? "" : `<button class="rest-btn" data-rest="${ex.rest}" aria-label="Rest ${ex.rest}s after ${esc(ex.name)}">Rest ${ex.rest}s</button>`}
+            ${ex.superset || !ex.rest ? "" : `<button class="rest-btn" data-rest="${ex.rest}" aria-label="Rest ${ex.rest}s after ${esc(ex.name)}">Rest ${ex.rest}s</button>`}
             ${best ? `<small>${timed ? "Best " + bestHold + "s" : "Best " + best.weight + " kg × " + best.reps}</small>` : ""}
           </div>
           ${logButton}
@@ -888,7 +892,7 @@
         const d = new Date(l.at);
         const time = isNaN(d.getTime()) ? "--:--" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
         const timed = isTimed(l);
-        const detail = timed ? l.reps + " SEC HOLD" + (l.weight > 0 ? " @ " + l.weight + " KG" : "") : l.weight + " KG × " + l.reps;
+        const detail = esc(setText(l));
         return `<div class="today-log-row"><span>${time}</span><strong>${esc(l.name)}</strong><span>${detail}</span><em>${timed ? "—" : fmt(volume(l)) + " KG"}</em></div>`;
       }).join("");
     }
@@ -900,7 +904,7 @@
     const day = week.days[t.selectedDay];
     const totalEx = week.days.reduce((s, list) => s + list.length, 0);
     $("#planWeekLabel").textContent = t.weeks.length > 1 ? `${week.name} · ${t.activeWeek + 1}/${t.weeks.length}` : week.name;
-    $("#planCode").textContent = "W" + (t.activeWeek + 1) + " · " + totalEx + " EX";
+    $("#planCode").textContent = "W" + (lean.number(week) || t.activeWeek + 1) + " · " + totalEx + " EX";
     $("#planPrev").disabled = t.activeWeek === 0;
     $("#planNext").disabled = t.activeWeek === t.weeks.length - 1;
     $("#planDelWeekBtn").disabled = t.weeks.length < 2;
@@ -926,10 +930,10 @@
       const word = metricWord(timed);
       return `<div class="plan-row"${ex.superset ? ` data-superset="${esc(ex.superset)}"` : ""}>
         <span class="plan-row-num">${String(i + 1).padStart(2, "0")}</span>
-        <div class="plan-ex"><strong>${ex.superset ? `<i class="ss-tag">SS ${esc(ex.superset)}</i>` : ""}${esc(ex.name)}</strong><small>${esc(ex.target)} · ${esc(ex.muscle)} · ${esc(ex.kind)} · ${ex.repMin}–${ex.repMax} ${word}${ex.superset ? ` · ${ex.superRest}S AFTER GROUP` : ` · ${ex.rest}S REST`}</small></div>
+        <div class="plan-ex"><strong>${ex.superset ? `<i class="ss-tag">SS ${esc(ex.superset)}</i>` : ""}${esc(ex.name)}</strong>${ex.guide ? `<small>${esc(ex.guide)}</small><small>${esc(ex.cue)}</small>` : `<small>${esc(ex.target)} · ${esc(ex.muscle)} · ${esc(ex.kind)} · ${ex.repMin}–${ex.repMax} ${word}${ex.superset ? ` · ${ex.superRest}S AFTER GROUP` : ` · ${ex.rest}S REST`}</small>`}</div>
         <div class="plan-target">
           <span>SETS<strong>${ex.sets}</strong></span>
-          <span>${timed ? "HOLD" : "REPS"}<strong>${ex.reps}<em>/${ex.repMax}</em></strong></span>
+          <span>${ex.meters ? "M" : timed ? "SEC" : "REPS"}<strong>${ex.guide?.includes("AMRAP") ? "AMRAP" : `${ex.reps}<em>/${ex.repMax}</em>`}</strong></span>
           <span>LOAD<strong>${ex.weight > 0 ? round1(ex.weight) + " KG" : "BW"}${t.lastProgress && t.lastProgress.name.toLowerCase() === ex.name.trim().toLowerCase() ? " <i class='auto-tag'>AUTO</i>" : ""}</strong></span>
         </div>
         <div class="plan-row-actions">
@@ -1104,8 +1108,9 @@
   }
 
   function setText(ex) {
+    if (ex.guide?.includes("AMRAP")) return "AMRAP · leave 2 reps";
     const load = ex.weight ? `${ex.weight} kg` : "BW";
-    return `${load} × ${ex.reps}${isTimed(ex) ? " s" : " reps"}`;
+    return `${load} × ${ex.reps}${ex.meters ? " m" : isTimed(ex) ? " s" : " reps"}` + (ex.rir != null ? " · RIR "+ex.rir : "");
   }
 
   function sessionPlan(t) {
@@ -1123,12 +1128,13 @@
       if (row) row.sets.push(log);
       else rows.push({ ex: log, planned: false, sets: [log] });
     }
-    $("#workoutExercises").innerHTML = rows.map(({ex, planned, sets}) => {
+    const dayIndex = (D.parseKey(t.activeSession.date).getDay()+6)%7;
+    $("#workoutExercises").innerHTML = lean.guide(lean.number(t.weeks[t.activeWeek]),dayIndex) + rows.map(({ex, planned, sets}) => {
       const last = sets.at(-1);
       const count = planned ? `${sets.length}/${ex.sets} sets` : setCount(sets.length);
-      const label = `${count} · ${last ? "Last" : "Target"} ${setText(last || ex)}`;
+      const label = planned && ex.guide && !last ? count : `${count} · ${last ? "Last" : "Target"} ${setText(last || ex)}`;
       return `<div class="workout-row">
-        <div><strong>${esc(ex.name)}</strong><small>${esc(label)}</small></div>
+        <div><strong>${esc(ex.name)}</strong><small>${esc(label)}</small>${ex.guide ? `<small>${esc(ex.guide)}</small><small>${esc(ex.cue)}</small>` : ""}</div>
         <button class="btn btn-ghost btn-sm" data-train="${planned ? "session-log" : "repeat-log"}"
           data-id="${esc(planned ? ex.id : last.id)}" aria-label="Log ${esc(ex.name)}">+ Log</button>
       </div>`;
@@ -1139,6 +1145,7 @@
       const planned = rows.find(row => row.planned && row.ex.id === last.exId)?.ex;
       const rest = planned?.rest ?? 90;
       const button = $("#workoutSets [data-rest]");
+      button.hidden = !rest;
       button.dataset.rest = rest;
       button.textContent = `Rest ${rest} s`;
     }
@@ -1233,7 +1240,7 @@
       return `<div class="ledger-row">
         <span class="ledger-date">${D.fmtFull(l.date)}</span>
         <strong class="ledger-name">${esc(l.name)}</strong>
-        <span class="ledger-load">${timed ? l.reps + " SEC HOLD" + (l.weight > 0 ? " @ " + l.weight + " KG" : "") : l.weight + " KG × " + l.reps}</span>
+        <span class="ledger-load">${esc(setText(l))}</span>
         <span class="ledger-vol">${timed ? "—" : fmt(volume(l)) + " KG"}</span>
         <button class="icon-btn btn-mini" data-train="del-log" data-id="${esc(l.id)}" title="Remove set" aria-label="Remove ${esc(l.name)} set from ${D.fmtFull(l.date)}">×</button>
       </div>`;
@@ -1280,12 +1287,20 @@
   function render(state) {
     if (!$("#view-training") || !ctx) return;
     const t = ensure(state);
+    const n = lean.number(t.weeks[t.activeWeek]);
+    $("#leanProgram").hidden = !!t.activeSession || !["today","plan"].includes(section);
+    $("#leanProgram summary").textContent = "Lean & Strong · " + (n ? "Week "+n+" of 26" : "26-week plan");
+    if (!$("#leanProgram").open) $("#leanSelect").value = n || 1;
     $("#workoutBar").hidden = $("#workoutFocus").hidden = !t.activeSession;
     refreshWorkoutTime();
     if (t.activeSession) return renderWorkout(t);
     $("#trainingWeekChip").classList.toggle("is-live", t.logs.length > 0);
-    $("#trainingWeekLabel").textContent = `Week ${t.activeWeek + 1} · ${t.logs.length} ${t.logs.length === 1 ? "set" : "sets"}`;
-    if (section === "today") return renderToday(state);
+    $("#trainingWeekLabel").textContent = `Week ${n || t.activeWeek + 1} · ${t.logs.length} ${t.logs.length === 1 ? "set" : "sets"}`;
+    if (section === "today") {
+      renderToday(state);
+      $("#todayList").insertAdjacentHTML("afterbegin", lean.guide(n, todayIndex()));
+      return;
+    }
     if (section === "history") {
       renderSessions(t);
       return renderLedger(state);
@@ -1294,6 +1309,7 @@
     info.overload = buildOverload(t, info.sessions, info.prs);
     if (section === "plan") {
       renderPlan(state);
+      $("#planDay").insertAdjacentHTML("afterbegin", lean.guide(n, t.selectedDay));
       renderOverload(info);
       return;
     }
@@ -1542,7 +1558,14 @@
             const list = t.weeks[t.activeWeek].days[t.selectedDay];
             if (editing) {
               const found = list.find((item) => item.id === exercise.id);
-              if (found) Object.assign(found, values, stamp(state, { id: found.id }));
+              if (found) {
+                if (found.name !== values.name) {
+                  delete found.guide;
+                  delete found.cue;
+                  delete found.meters;
+                }
+                Object.assign(found, values, stamp(state, { id: found.id }));
+              }
             } else {
               list.push(stamp(state, Object.assign({ id: uid() }, values)));
             }
@@ -1561,20 +1584,22 @@
     const p = prefill || {};
     const state = ctx.getState();
     const active = ensure(state).activeSession;
-    const suggestion = p.repeat ? { ...p.repeat, note: "Last set" } : p.name ? suggestLoad(state, p.name, p) : null;
+    const prescribed = p.exId && findPlanExercise(state.training, p.name, p.exId);
+    const previous = prescribed?.guide && state.training.logs.slice().reverse().find(l => l.name === p.name);
+    const suggestion = prescribed?.guide ? {...prescribed, weight:prescribed.weight || previous?.weight || 0, note:prescribed.guide} : p.repeat ? { ...p.repeat, note: "Last set" } : p.name ? suggestLoad(state, p.name, p) : null;
     const initialName = p.name || "";
     const initialWeight = suggestion
       ? suggestion.weight
       : (p.weight ?? 0);
     const initialTimed = suggestion ? !!suggestion.timed : timedFor(initialName);
-    const initialReps = suggestion ? suggestion.reps : (p.reps || (initialTimed ? 30 : 8));
+    const initialReps = prescribed?.guide?.includes("AMRAP") ? "" : suggestion ? suggestion.reps : (p.reps || (initialTimed ? 30 : 8));
 
     UI.openModal({
       title: initialName || "Log sets",
       eyebrow: active ? "Workout · Log set" : "Training · Log sets",
-      body: `<div id="logPicker">${suggestion ? `<div class="train-suggestion${suggestion.auto ? " is-auto" : ""}">
+      body: `${prescribed?.guide ? `<p>${esc(prescribed.cue)}</p>` : ""}<div id="logPicker">${suggestion ? `<div class="train-suggestion${suggestion.auto ? " is-auto" : ""}">
           <span class="train-suggestion-tag">${esc(suggestion.note)}</span>
-          <strong>${suggestion.weight > 0 ? round1(suggestion.weight) + " KG × " + suggestion.reps + (suggestion.timed ? "S" : "") : "BW × " + suggestion.reps + (suggestion.timed ? "S" : " REPS")}</strong>
+          <strong>${esc(setText(suggestion))}</strong>
         </div>` : ""}
         ${initialName ? `<details><summary>Change exercise</summary>${library("logName", initialName)}</details>` : library("logName", "")}
         </div>
@@ -1582,6 +1607,7 @@
         <div class="train-form-grid" id="logFields">
           ${field("WEIGHT (KG)", `<input class="modal-input" id="logWeight" type="number" min="0" step="0.5" value="${round1(initialWeight)}" />`)}
           ${field(initialTimed ? "SECONDS" : "REPS", `<input class="modal-input" id="logReps" type="number" min="1" max="${logCeiling(initialTimed)}" value="${initialReps}" />`, "logRepsLabel")}
+          ${field("RIR · reps left (optional)", `<input class="modal-input" id="logRir" type="number" min="0" max="10" step="1" placeholder="0–10" />`)}
           ${field("SETS", `<input class="modal-input" id="logSets" type="number" min="1" max="20" value="${p.sets || 1}" />`)}
           ${active ? "" : field("DATE", `<input class="modal-input" id="logDate" type="date" max="${D.todayKey()}" value="${esc(p.date || D.todayKey())}" />`)}
         </div>`,
@@ -1607,7 +1633,12 @@
             const sets = clamp(Math.round(num(overlay.querySelector("#logSets").value) || 1), 1, 20);
             const date = active?.date || overlay.querySelector("#logDate").value || D.todayKey();
             if (!name || !reps) { UI.toast("warn", "INVALID SET", "Enter an exercise and a " + (timed ? "duration" : "rep count") + "."); return true; }
+            if (!$("#logReps").value || !$("#logReps").reportValidity()) { $("#logReps").focus(); return true; }
+            const effort = $("#logRir");
+            if (!effort.reportValidity()) return true;
             const snapshot = {
+              ...(effort.value !== "" ? {rir:effort.valueAsNumber} : {}),
+              ...(planned?.meters ? {meters:true} : {}),
               sessionId: active?.id || "",
               target, muscle,
               exId: planned?.id || "",
@@ -1624,7 +1655,7 @@
             const progressed = autoProgress(s, name, date, exId);
             syncStrengthLog();
             if (!ctx.commit("training")) return true;
-            const detail = timed ? reps + " SEC HOLD" + (weight > 0 ? " @ " + weight + " KG" : "") : weight + " KG × " + reps;
+            const detail = setText({weight, reps, timed, ...snapshot});
             if (progressed) {
               const pTitle = progressed.type === "weight" ? "WEIGHT INCREASE · "
                 : progressed.type === "range" ? "RANGE EXTENDED · "
@@ -1644,6 +1675,7 @@
       ]
     });
     bindPicker(true, { name: initialName, timed: initialTimed });
+    if (prescribed?.meters) $("#logRepsLabel").textContent = "Meters";
   }
 
   function confirmModal(title, body, label, action) {
@@ -1934,6 +1966,27 @@
     $("#progressExercise").onchange = event => {
       ctx.getState().training.progressExercise = event.target.value;
       ctx.commit("training");
+    };
+    const select = $("#leanSelect");
+    lean.weeks.forEach(([month, focus], i) => select.add(new Option("Week "+(i+1)+" · "+focus,i+1)));
+    select.onchange = () => { $("#leanPreview").innerHTML = lean.summary(+select.value); };
+    $("#leanProgram").ontoggle = select.onchange;
+    $("#leanUse").onclick = () => {
+      const t = ensure(ctx.getState());
+      if (t.activeSession) return;
+      const n = +select.value;
+      let index = t.weeks.findIndex(w => lean.number(w) === n);
+      if (index < 0) {
+        const week = defaultWeek(n-1);
+        week.name = "Lean & Strong · W"+n;
+        week.leanWeek = n;
+        week.days = lean.build(n,makeExercise);
+        index = t.weeks.push(week)-1;
+      }
+      t.activeWeek = index;
+      t.selectedDay = todayIndex();
+      $("#leanProgram").open = false;
+      if (ctx.commit("training")) openSection("plan");
     };
     $("#trainingTabs").onclick = e => {
       if (e.target.dataset.section) openSection(e.target.dataset.section);
