@@ -289,3 +289,22 @@ test("AI gets current goals and activity without accounts, credentials, notes or
     assert.doesNotMatch(JSON.stringify(summary),/secret|private|email|token|notes|credentials/);
   } finally { global.SystemTraining=saved; }
 });
+
+test("typed questions reach the coach without the dashboard's fixed advice",()=>{
+  const s=D.normalizeState({scoring:{journal:{[coachDate]:{feel:1}}}});
+  const original=global.SystemTraining;
+  try {
+    global.SystemTraining={coachSummary:()=>({active:false})};
+    const summary=DailyCoach.assistantContext(s,coachDate,null);
+    const daily=DailyCoach.plan(s,coachDate);
+    const first="How do I do a split squat with a chair?";
+    const second="What if I only have five minutes?";
+    const prompt=DailyCoach.coachPrompt(first,summary,[]);
+    assert.ok(prompt.endsWith(first));
+    assert.ok(!prompt.includes(daily.title) && !prompt.includes(daily.reason));
+    assert.equal(summary.energyCheckIn,"Drained");
+    const follow=DailyCoach.coachPrompt(second,summary,[{question:first,answer:"Use the chair for balance."}]);
+    assert.ok(follow.includes(first) && follow.endsWith(second));
+    assert.ok(!DailyCoach.coachPrompt(second,summary,[]).includes(first));
+  } finally { global.SystemTraining=original; }
+});

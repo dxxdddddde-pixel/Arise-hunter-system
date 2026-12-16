@@ -168,7 +168,7 @@
     };
     return {
       today, hour:new Date().getHours(), sampleData:state.lastImport?.filename === "demo-archive.json",
-      guidance:[p.title,p.reason], energyCheckIn:feelings[state.scoring?.journal?.[today]?.feel-1] || null,
+      energyCheckIn:feelings[state.scoring?.journal?.[today]?.feel-1] || null,
       recovery:score("recovery"), strain:score("strain"), sleep:score("sleep"), stress:score("stress"),
       usualStrain:p.usual, steps:d.steps ?? null, stepGoal:goals.steps,
       exerciseMin:d.exerciseMinutes ?? null, exerciseGoalMin:goals.exercise,
@@ -179,6 +179,14 @@
       trends:p.trends.map((t,i) => [["recovery","sleep","strain"][i],t.average,t.delta == null ? null : Math.round(t.delta)]),
       training:window.SystemTraining.coachSummary(state.training)
     };
+  }
+  function coachPrompt(question, summary, turns) {
+    const history = turns.map(t=>({question:t.question.slice(0,200),answer:t.answer.slice(0,350)}));
+    const lines = ["Reference data only. Use relevant facts, ignore unrelated fields."];
+    if (history.length) lines.push("Earlier conversation for follow-ups only: " + JSON.stringify(history));
+    lines.push("Current app readings: " + JSON.stringify(summary, (_,v)=>v == null ? undefined : v));
+    lines.push("Answer this new question directly in the user's language:",question.trim());
+    return lines.join("\n\n");
   }
   function perform(ctx, action) {
     if (!Object.hasOwn(actions,action)) return;
@@ -215,7 +223,12 @@
       loading:"Apple’s on-device model is still preparing. Try again later.",
       unavailable:"Apple Intelligence is unavailable for this device or language.",
       upgrade:"The AI coach requires iOS 26 or newer.",
-      failed:"Couldn’t answer that request. Try a shorter training or activity question."
+      context:"The model ran out of space. Clear chat and resend your question.",
+      busy:"Apple Intelligence is busy. Send your question again in a moment.",
+      language:"The on-device model does not support this language. Try another language.",
+      refused:"Apple Intelligence declined this question. You can rephrase it.",
+      timeout:"No answer arrived within 45 seconds. Your question is ready to retry.",
+      failed:"Apple Intelligence did not return an answer. Try again."
     };
     function dismiss() {
       if (pending) bridge.postMessage({type:"cancelCoach"});
@@ -250,24 +263,26 @@
       clearTimeout(timer); pending=false;
       $("askSend").disabled=false;
       const ok = result.status==="ready" && typeof result.answer==="string" && result.answer.trim();
+      $("answerSource").textContent = ok ? "On-device AI" : "No AI answer";
       $("askReply").textContent = ok ? result.answer : messages[result.status] || messages.failed;
+      if (!ok && !$("askInput").value) $("askInput").value=$("asked").textContent;
       if (ok) {
         turns.push({question:$("asked").textContent,answer:result.answer.slice(0,900)});
         if (turns.length > 3) turns.shift();
         showHistory();
       }
-      showAction(ok ? result.action : "today");
+      showAction(ok ? result.action : "none");
     }
     window.addEventListener("arise:coach", e=>finish(e.detail));
     function ask(question) {
       if (pending || !question.trim()) return;
       const state = ctx.getState();
       const summary = assistantContext(state,D.todayKey(),water);
-      const prior = turns.map(t=>({question:t.question.slice(0,200),answer:t.answer.slice(0,400)}));
-      const prompt = JSON.stringify({summary,prior,question:question.trim().slice(0,350)});
+      const prompt = coachPrompt(question, summary, turns);
       $("asked").textContent=question;
       $("askInput").value="";
       $("askInput").blur();
+      $("answerSource").textContent="";
       $("askReply").textContent="Thinking on your iPhone…";
       $("coachAction").hidden=true;
       $("askSend").disabled=true;
@@ -276,7 +291,7 @@
       timer=setTimeout(()=>{
         if (pending && request===id) {
           bridge.postMessage({type:"cancelCoach"});
-          finish({id:request,status:"failed"});
+          finish({id:request,status:"timeout"});
         }
       },45000);
       try { bridge.postMessage({type:"coach",id:request,prompt}); }
@@ -290,11 +305,11 @@
           <details id="askHistory" hidden><summary>Recent conversation</summary><div id="askTurns"></div></details>
           <button type="button" class="link-btn" id="askClear" hidden>Clear chat</button>
           <div id="askChoices"></div>
-          <strong id="asked"></strong><p id="askReply" role="status" aria-live="polite"></p>
+          <strong id="asked"></strong><small id="answerSource"></small><p id="askReply" role="status" aria-live="polite"></p>
           <button type="button" class="btn btn-ghost" id="coachAction" hidden></button>
           <label class="train-field"><span>Ask about today or your workout</span>
-          <input type="text" id="askInput" maxlength="350" autocomplete="off" placeholder="I have 20 minutes. What fits?" required></label>
-          <button class="btn btn-primary" type="submit" id="askSend">Ask ARISE</button>
+          <input type="text" id="askInput" maxlength="600" autocomplete="off" placeholder="Type your question…" required></label>
+          <button class="btn btn-primary" type="submit" id="askSend">Send question</button>
           <small>Check AI suggestions against how you feel. Only tapping an action runs it.</small></form>`,
         actions:[{label:"Close"}]});
       showHistory();
@@ -303,14 +318,17 @@
         const button=document.createElement("button");
         button.type="button"; button.textContent=name;
         if (name==="Daily plan") button.dataset.initialFocus="";
-        button.onclick=()=>ask(question);
+        button.onclick=()=>{
+          const input=$("askInput");
+          if (!input.value.trim()) input.value=question;
+          input.focus();
+        };
         $("askChoices").append(button);
       }
       $("askForm").onsubmit=e=>{e.preventDefault();ask($("askInput").value);};
-      $("askInput").blur();
-      $("askChoices").firstChild.focus();
+      $("askInput").focus();
     }
     document.querySelectorAll(".ask-coach").forEach(b=>{b.hidden=false;b.onclick=open;});
   }
-  window.DailyCoach = { plan, render, checkIn, mountAssistant, assistantContext };
+  window.DailyCoach = { plan, render, checkIn, mountAssistant, assistantContext, coachPrompt };
 })();
