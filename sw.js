@@ -1,7 +1,7 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "altar-reader-v43";
+const CACHE = "altar-reader-v44";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
@@ -29,7 +29,7 @@ const PRECACHE = [
   "./js/training.js?v=43",
   "./js/body.js?v=43",
   "./js/merge.js?v=43",
-  "./js/cloud.js?v=43",
+  "./js/cloud.js?v=44",
   "./js/app.js?v=43"
 ].map(abs);
 
