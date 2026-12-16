@@ -24,8 +24,15 @@ enum ScoreSnapshot {
         let quests: QuestSummary?
     }
 
-    static func today() -> Today? {
-        guard let data = read(), let payload = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
+    static func latest() -> Today? {
+        var q = query
+        q[kSecReturnData as String] = true
+        q[kSecReturnAttributes as String] = true
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess,
+              let attributes = item as? [String: Any],
+              let data = attributes[kSecValueData as String] as? Data,
+              let payload = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
@@ -34,8 +41,9 @@ enum ScoreSnapshot {
         // Accept today's snapshot, or the most recent one if today's isn't available yet.
         // The app's snapshot includes manual entries and merged history that raw HealthKit lacks.
         guard payload.date <= todayStr else { return nil }
-        let snapshotDate = formatter.date(from: payload.date) ?? now
-        return Today(date: snapshotDate, percentages: payload.values, bands: payload.bands, quests: payload.quests)
+        guard let snapshotDate = formatter.date(from: payload.date) else { return nil }
+        return Today(recordedOn: snapshotDate, sharedAt: attributes[kSecAttrModificationDate as String] as? Date,
+                     percentages: payload.values, bands: payload.bands, quests: payload.quests)
     }
     #else
     static func share(_ snapshot: [String: Any], prefix: String) {

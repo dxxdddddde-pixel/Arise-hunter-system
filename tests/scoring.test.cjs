@@ -213,3 +213,15 @@ print(json.dumps(calibrate.calibrate(d,{datetime.date.fromisoformat(k):v for k,v
   const rounded = x => JSON.parse(JSON.stringify(x, (_,v) => typeof v === "number" ? +v.toFixed(8) : v));
   assert.deepEqual(rounded(S.calibrate(days,refs,goal)),rounded(expected));
 });
+
+test("iOS effort import uses a single snapshot and widget refresh starts from now", () => {
+  const ios = file => fs.readFileSync(path.join(__dirname, "../ios/ARISE", file), "utf8");
+  const reader = ios("ARISE/FitnessReadings.swift");
+  const effort = reader.slice(reader.indexOf("private func efforts("), reader.indexOf("func enrich("));
+  assert.match(effort, /HKWorkoutEffortRelationshipQueryDescriptor/);
+  assert.match(effort, /await query\.result\(for: store\)/);
+  assert.doesNotMatch(effort, /continuation\.resume/);
+  const widget = ios("Glances/Widgets.swift");
+  assert.match(widget, /min\(midnight, now\.addingTimeInterval\(900\)\)/);
+  assert.doesNotMatch(widget, /day\.date\.addingTimeInterval/);
+});

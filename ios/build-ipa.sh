@@ -46,15 +46,19 @@ test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$WIDGETS/Inf
 for target in "$WIDGETS" "$APP"; do
   # The sideload signer replaces this temporary prefix with the selected team.
   identifier=$(plutil -extract CFBundleIdentifier raw "$target/Info.plist")
+  template=ios/ARISE/Glances/Hydration.entitlements
+  if [ "$target" = "$APP" ]; then template=ios/ARISE/ARISE/ARISE.entitlements; fi
   rights="$BUILD/$identifier.entitlements"
   sed -e 's/$(AppIdentifierPrefix)/AAAAAAAAAA./g' -e 's/$(PRODUCT_BUNDLE_IDENTIFIER)/'"$identifier"'/g' \
-    ios/ARISE/Glances/Hydration.entitlements > "$rights"
+    "$template" > "$rights"
   codesign --force --sign - --entitlements "$rights" "$target"
   codesign --verify --strict "$target"
 done
 # codesign display output varies by Xcode version. Check its entitlement
 # listing for the key and ship the original plist for re-signing.
 codesign -d --entitlements - "$APP" 2>&1 | grep -aF 'com.apple.developer.healthkit'
+test "$(plutil -extract CFBundleVersion raw "$APP/Info.plist")" = "$(plutil -extract CFBundleVersion raw "$WIDGETS/Info.plist")"
+grep -q 'com.apple.developer.healthkit.background-delivery' "$rights"
 cp "$rights" "$BUILD/ARISE.entitlements"
 test -f "$APP/Web/js/apple-health.js"
 test -f "$APP/AppIcon60x60@3x.png"

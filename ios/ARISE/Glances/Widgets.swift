@@ -37,24 +37,27 @@ struct DailyProvider: TimelineProvider {
     let glance: Glance
     private func read() async -> Today {
         // HealthKit alone cannot tell us whether a reward has already been collected.
-        if glance == .quests { return ScoreSnapshot.today() ?? Today() }
+        if glance == .quests { return ScoreSnapshot.latest() ?? Today() }
         guard glance == .overview else {
             var day = await Today.read(glance.metrics, store: HKHealthStore())
             if glance == .hydration { day.waterTarget = Water.sharedTarget() }
             return day
         }
-        guard HKHealthStore.isHealthDataAvailable() else { return Today() }
+        let shared = ScoreSnapshot.latest()
+        guard HKHealthStore.isHealthDataAvailable() else { return shared ?? Today() }
         // The phone also knows about manually rated workouts, custom goals and reference labels.
-        if let shared = ScoreSnapshot.today() { return shared }
+        if let shared, let date = shared.recordedOn, Calendar.current.isDateInToday(date),
+           let saved = shared.sharedAt, saved.timeIntervalSinceNow > -900,
+           !shared.percentages.isEmpty { return shared }
         let snapshot: [String: Any] = await withCheckedContinuation { continuation in
             HealthKitManager.shared.snapshot { data, _ in continuation.resume(returning: data) }
         }
         // Use the same local scoring engine as the phone. Only show today's results.
-        guard let context = JSContext() else { return Today() }
+        guard let context = JSContext() else { return shared ?? Today() }
         context.evaluateScript("var window = {};")
         for name in ["scoring", "health-model", "data"] {
             guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
-                  let source = try? String(contentsOf: url, encoding: .utf8) else { return Today() }
+                  let source = try? String(contentsOf: url, encoding: .utf8) else { return shared ?? Today() }
             context.evaluateScript(source)
         }
         let calculate = context.evaluateScript("""
@@ -82,6 +85,11 @@ struct DailyProvider: TimelineProvider {
                 day.bands[score.rawValue] = record.forProperty("band")?.toString()
             }
         }
+        if let shared, let date = shared.recordedOn, Calendar.current.isDateInToday(date) {
+            // HealthKit alone may lack a calibrated recovery or a manually scored workout.
+            day.percentages.merge(shared.percentages) { live, _ in live }
+            day.bands.merge(shared.bands) { live, _ in live }
+        } else if day.percentages.isEmpty, let shared { return shared }
         return day
     }
 
@@ -104,9 +112,20 @@ struct DailyProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Today>) -> Void) {
         Task {
             let day = await read()
-            let midnight = Calendar.current.dateInterval(of: .day, for: day.date)!.end
-            let refresh = min(midnight, day.date.addingTimeInterval(900))
-            let entries = refresh == midnight || glance == .quests ? [day, Today(date: midnight)] : [day]
+            let now = Date()
+            let midnight = Calendar.current.dateInterval(of: .day, for: now)!.end
+            let refresh = min(midnight, now.addingTimeInterval(900))
+            assert(refresh > now)
+            var entries = [day]
+            if glance == .overview || glance == .quests {
+                // Keep the last reading dated while WidgetKit defers the next refresh.
+                var previous = day
+                previous.recordedOn = day.recordedOn ?? day.date
+                previous.date = midnight
+                entries.append(previous)
+            } else if refresh == midnight {
+                entries.append(Today(date: midnight))
+            }
             completion(Timeline(entries: entries, policy: .after(refresh)))
         }
     }
@@ -396,6 +415,13 @@ struct QuestProgress: View {
 }
 
 struct GlanceView: View {
+    private var header: String {
+        if let date = day.recordedOn, !Calendar.current.isDate(date, inSameDayAs: day.date) {
+            return date.formatted(.dateTime.month(.abbreviated).day())
+        }
+        return glance == .overview ? "TODAY" : glance.rawValue.uppercased()
+    }
+
     @Environment(\.widgetFamily) var family
     let glance: Glance
     let day: Today
@@ -406,7 +432,7 @@ struct GlanceView: View {
             HStack(spacing: 5) {
                 Image(systemName: "diamond.inset.filled").foregroundStyle(HunterTheme.cyan)
                 Text("ARISE").tracking(1).foregroundStyle(.white)
-                Text(glance == .overview ? "TODAY" : glance.rawValue.uppercased())
+                Text(header)
                     .foregroundStyle(HunterTheme.cyan)
                 Spacer(minLength: 0)
             }.font(.system(size: medium ? 12 : 10, weight: .bold, design: .monospaced))
@@ -428,7 +454,6 @@ struct GlanceView: View {
                     Text("Scores unavailable").font(.caption.bold())
                     Text("Open ARISE and sync Apple Health.").font(.caption2).foregroundStyle(HunterTheme.ice)
                 } else {
-                    let isStale = Calendar.current.isDateInToday(day.date) == false
                     if medium {
                         HStack(spacing: 10) {
                             ForEach(Score.allCases, id: \.self) { score in
@@ -437,15 +462,9 @@ struct GlanceView: View {
                                 }
                             }
                         }
-                        if isStale {
-                            Text("From \(day.date.formatted(.dateTime.month().day()))").font(.caption2).foregroundStyle(HunterTheme.ice)
-                        }
                     } else {
                         VStack(spacing: 5) {
                             ForEach(Score.allCases, id: \.self) { score in scoreView(score, compact: true) }
-                        }
-                        if isStale {
-                            Text("From \(day.date.formatted(.dateTime.month().day()))").font(.caption2).foregroundStyle(HunterTheme.ice)
                         }
                     }
                 }

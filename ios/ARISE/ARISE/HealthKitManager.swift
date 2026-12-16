@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 #if !ARISE_WIDGET
+import UIKit
 import WebKit
 import WidgetKit
 #endif
@@ -16,6 +17,7 @@ final class HealthKitManager {
     private var pendingRoute: String?
     private var savingWater = false
     private var isSyncing = false
+    private var lastWidgetReload = Date.distantPast
     private var observers = [HKObserverQuery]()
 #endif
 
@@ -40,7 +42,6 @@ final class HealthKitManager {
 
     func dashboardReady() {
         ready = true
-        observeChanges()
         if let pendingRoute { openWidget(pendingRoute) }
     }
 
@@ -79,27 +80,53 @@ final class HealthKitManager {
 
     var autoEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "healthAutoSync") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "healthAutoSync") }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "healthAutoSync")
+            configureDelivery()
+        }
     }
 
     func didBecomeActive() {
         if ready { evaluate(event: "arise:active", detail: [:]) }
     }
 
-    private func observeChanges() {
+    private func configureDelivery() {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        if !autoEnabled {
+            store.disableAllBackgroundDelivery { _, error in
+                if error != nil { NSLog("ARISE could not disable HealthKit delivery") }
+            }
+            return
+        }
+        let types: [HKSampleType] = [HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
+            HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKQuantityType(.dietaryWater)]
+        for type in types {
+            store.enableBackgroundDelivery(for: type, frequency: .hourly) { success, _ in
+                if !success { NSLog("ARISE could not enable delivery for %@", type.identifier) }
+            }
+        }
+    }
+
+    func observeChanges() {
         guard observers.isEmpty, HKHealthStore.isHealthDataAvailable() else { return }
         for case let type as HKSampleType in readTypes {
             let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, done, error in
-                defer { done() }
-                guard error == nil else { return }
                 DispatchQueue.main.async {
-                    guard let self, self.ready, self.autoEnabled else { return }
+                    defer { done() }
+                    guard let self, error == nil, self.autoEnabled else { return }
+                    if !self.ready || UIApplication.shared.applicationState != .active {
+                        guard self.lastWidgetReload.timeIntervalSinceNow < -60 else { return }
+                        self.lastWidgetReload = Date()
+                        WidgetCenter.shared.reloadAllTimelines()
+                        return
+                    }
                     self.evaluate(event: "arise:measurementsChanged", detail: [:])
                 }
             }
             observers.append(query)
             store.execute(query)
         }
+        configureDelivery()
     }
 
     func autoSync(full: Bool, exclusions: [DateInterval]) {
@@ -192,6 +219,7 @@ final class HealthKitManager {
                     self.postStatus(message: error?.localizedDescription ?? "Could not request Apple Health access.", failed: true)
                     return
                 }
+                self.configureDelivery()
                 WidgetCenter.shared.reloadAllTimelines()
                 self.sync(exclusions: exclusions)
             }

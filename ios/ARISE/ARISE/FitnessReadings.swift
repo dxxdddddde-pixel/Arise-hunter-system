@@ -112,22 +112,19 @@ struct FitnessReadings {
 
     @available(iOS 18.0, *)
     private func efforts() async -> [String: Double] {
-        await withCheckedContinuation { continuation in
-            let range = HKQuery.predicateForSamples(withStart: start, end: now, options: .strictStartDate)
-            let query = HKWorkoutEffortRelationshipQuery(predicate: range, anchor: nil, options: .mostRelevant) {
-                _, relationships, _, _ in
-                var result = [String: Double]()
-                for link in relationships ?? [] where link.activity == nil {
-                    for case let sample as HKQuantitySample in link.samples ?? [] {
-                        guard sample.quantityType == HKQuantityType(.workoutEffortScore) else { continue }
-                        let rpe = sample.quantity.doubleValue(for: .appleEffortScore())
-                        if (0...10).contains(rpe) { result[link.workout.uuid.uuidString] = rpe }
-                    }
-                }
-                continuation.resume(returning: result)
+        // A relationship query can deliver several updates. This import needs one snapshot.
+        let range = HKQuery.predicateForSamples(withStart: start, end: now, options: .strictStartDate)
+        let query = HKWorkoutEffortRelationshipQueryDescriptor(predicate: range, anchor: nil, option: .mostRelevant)
+        guard let snapshot = try? await query.result(for: store) else { return [:] }
+        var result = [String: Double]()
+        for link in snapshot.relationships where link.activity == nil {
+            for case let sample as HKQuantitySample in link.samples ?? [] {
+                guard sample.quantityType == HKQuantityType(.workoutEffortScore) else { continue }
+                let rpe = sample.quantity.doubleValue(for: .appleEffortScore())
+                if (0...10).contains(rpe) { result[link.workout.uuid.uuidString] = rpe }
             }
-            store.execute(query)
         }
+        return result
     }
 
     func enrich(days: inout [String: [String: Any]], workouts: inout [[String: Any]],

@@ -43,6 +43,8 @@ struct QuestSummary: Decodable {
 
 struct Today {
     var date = Date()
+    var recordedOn: Date?
+    var sharedAt: Date?
     var values: [Metric: Double] = [:]
     var percentages: [String: Int] = [:]
     var bands: [String: String] = [:]
