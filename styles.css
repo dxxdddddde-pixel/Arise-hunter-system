@@ -801,3 +801,14 @@ strong em,.vital em { color:var(--muted); font-size:.73rem; font-weight:500; }
 @media(max-width:420px) { #profileDetails { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
 .brand img { width:clamp(96px,32vw,138px); height:auto; border-radius:9px; background:#090c21; }
+
+.lean-guide { margin:12px 0; color:var(--sub); font-size:.9rem; line-height:1.55; }
+.lean-guide summary { cursor:pointer; padding:9px 0; color:var(--primary); font-weight:650; }
+.lean-guide ol { padding-left:22px; }
+.lean-guide li,.lean-guide p { margin:6px 0; }
+.lean-guide strong { color:var(--text); }
+#leanProgram { padding-block:10px; }
+#leanProgram select { min-width:0; width:100%; }
+#leanPreview { margin:12px 0; }
+#leanUse { margin:6px 0; }
+#planDay .lean-guide,#todayList .lean-guide { grid-column:1/-1; }

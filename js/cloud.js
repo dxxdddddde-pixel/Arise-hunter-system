@@ -997,8 +997,137 @@
     });
   }
 
+  function mountDrive() {
+    const panel = document.createElement("article");
+    panel.className = "panel";
+    panel.innerHTML = `<p class="eyebrow">iPhone &amp; web backups</p><h3>Google Drive</h3>
+      <p class="cloud-note" role="status"></p>
+      <label class="train-field"><span>Recent backups · newest first</span><select style="width:100%;min-width:0" aria-label="Drive backup"></select></label>
+      <div class="link-actions">
+        <button class="btn btn-primary btn-sm" id="driveConnect">Connect Google Drive</button>
+        <button class="btn btn-primary btn-sm" id="driveRestore">Restore selected</button>
+        <button class="btn btn-ghost btn-sm" id="driveList">Refresh</button>
+        <button class="btn btn-ghost btn-sm" id="driveSave">Back up now</button>
+        <button class="btn btn-ghost btn-sm" id="driveDisconnect">Disconnect</button>
+      </div>`;
+    $(".cloud-panel").before(panel);
+    const note = panel.querySelector("p[role]");
+    const list = panel.querySelector("select");
+    const scope = "https://www.googleapis.com/auth/drive.file";
+    let token = "", expiry = 0, busy = false;
+
+    function show(message) {
+      note.textContent = message;
+      if (!token) list.replaceChildren();
+      list.parentElement.hidden = !list.length;
+      list.disabled = busy;
+      for (const button of panel.querySelectorAll("button")) {
+        button.hidden = button.id === "driveConnect" ? !!token : !token;
+        button.disabled = busy || (button.id === "driveRestore" && !list.value);
+      }
+    }
+    function disconnect() {
+      token = "";
+      show("Connect the Google account used on your iPhone. Backups are manual on the web. Access lasts only for this session.");
+    }
+    async function request(path, options = {}) {
+      if (!token || Date.now() >= expiry) {
+        token = "";
+        throw Error("Drive access expired. Connect again.");
+      }
+      const response = await fetch("https://www.googleapis.com/" + path, {
+        ...options, headers: { Authorization: "Bearer " + token, ...options.headers }
+      });
+      if (response.status === 401) {
+        token = "";
+        throw Error("Drive access expired. Connect again.");
+      }
+      if (!response.ok) throw Error(response.status === 403
+        ? "Drive access denied. Check Google Drive API access and permissions."
+        : "Drive request failed (" + response.status + "). Refresh and try again.");
+      return response;
+    }
+    async function run(task) {
+      if (busy) return;
+      busy = true;
+      show("Contacting Google Drive…");
+      let message;
+      try { message = await task(); }
+      catch (error) { message = error instanceof TypeError ? "Could not reach Drive. Check your connection." : error.message; }
+      finally { busy = false; show(message); }
+    }
+    async function refresh() {
+      const query = new URLSearchParams({
+        q: "trashed = false and appProperties has { key='arise' and value='v1' }",
+        orderBy: "modifiedTime desc", fields: "files(id,name,modifiedTime,size)", pageSize: "50"
+      });
+      const { files } = await (await request("drive/v3/files?" + query)).json();
+      list.replaceChildren();
+      for (const file of files) {
+        const option = new Option(new Date(file.modifiedTime).toLocaleString() + " · " + file.name, file.id);
+        option.dataset.size = file.size;
+        list.add(option);
+      }
+      return files.length ? "Connected. Refresh after backing up on iPhone. Restored data may also sync to Firebase if Cloud Link is enabled."
+        : "No ALTAR backups found. Back up on your iPhone with the same Google account, then refresh.";
+    }
+    $("#driveConnect").onclick = () => {
+      const oauth = window.google?.accounts?.oauth2;
+      if (!oauth || !getGoogleClientId()) return show("Google sign-in is unavailable. Check your connection and reload.");
+      const failed = () => { busy = false; show("Google Drive was not connected. Allow pop-ups and grant file access to continue."); };
+      busy = true;
+      show("Choose your Google account…");
+      try {
+        oauth.initTokenClient({
+          client_id: getGoogleClientId(), scope, include_granted_scopes: false,
+          error_callback: failed,
+          callback: result => {
+            if (!result.access_token || !oauth.hasGrantedAllScopes(result, scope)) return failed();
+            token = result.access_token;
+            expiry = Date.now() + Number(result.expires_in) * 1000;
+            busy = false;
+            run(refresh);
+          }
+        }).requestAccessToken({ prompt: "select_account" });
+      } catch { failed(); }
+    };
+    $("#driveDisconnect").onclick = disconnect;
+    $("#driveList").onclick = () => run(refresh);
+    $("#driveRestore").onclick = () => run(async () => {
+      const option = list.selectedOptions[0];
+      if (!option || !/^[\w-]+$/.test(option.value)) throw Error("Select a backup first.");
+      if (+option.dataset.size > MAX_BYTES) throw Error("Backup exceeds the 40 MB web limit.");
+      const file = await (await request("drive/v3/files/" + option.value + "?alt=media")).blob();
+      if (file.size > MAX_BYTES) throw Error("Backup exceeds the 40 MB web limit.");
+      ctx.importBackup(file);
+      return "Review before replacing this browser’s archive. Cloud Link may sync restored data to Firebase if enabled.";
+    });
+    $("#driveSave").onclick = () => UI.openModal({
+      title: "Create a Google Drive backup?",
+      body: "<p>This saves your browser archive, including health and training records, as readable JSON in Drive. It becomes the latest backup available to restore on iPhone. Older files stay intact.</p>",
+      actions: [{ label: "Cancel" }, { label: "Back up", kind: "primary", onClick: () => run(async () => {
+        const { cloud, ...state } = ctx.getState();
+        const exportedAt = new Date().toISOString();
+        const data = JSON.stringify({ app: "ALTAR", version: state.version, exportedAt, state });
+        if (new Blob([data]).size > MAX_BYTES) throw Error("Backup exceeds the 40 MB web limit.");
+        const meta = { name: "ALTAR Web Backup.json", mimeType: "application/json", appProperties: { arise: "v1" } };
+        const boundary = "altar_" + crypto.randomUUID();
+        const part = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n";
+        await request("upload/drive/v3/files?uploadType=multipart", {
+          method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary },
+          body: part + JSON.stringify(meta) + "\r\n" + part + data + "\r\n--" + boundary + "--\r\n"
+        });
+        try { await refresh(); } catch { return "Backup saved. Refresh or reconnect to update the list."; }
+        return "Backup saved to Drive.";
+      }) }]
+    });
+    disconnect();
+  }
+
+
   function mount(options) {
     ctx = options;
+    mountDrive();
     ensure(ctx.getState());
     bindStatic();
     render();

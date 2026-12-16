@@ -1,14 +1,14 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "altar-reader-v43";
+const CACHE = "altar-reader-v45";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=43",
+  "./styles.css?v=45",
   "./assets/night-gate.svg",
   "./manifest.webmanifest",
   "./firebase-config.js?v=43",
@@ -26,10 +26,11 @@ const PRECACHE = [
   "./js/ui.js?v=43",
   "./js/profile.js?v=43",
   "./js/score-details.js?v=43",
-  "./js/training.js?v=43",
+  "./js/lean.js?v=45",
+  "./js/training.js?v=45",
   "./js/body.js?v=43",
   "./js/merge.js?v=43",
-  "./js/cloud.js?v=43",
+  "./js/cloud.js?v=44",
   "./js/app.js?v=43"
 ].map(abs);
 
