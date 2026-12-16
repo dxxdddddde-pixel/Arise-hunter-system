@@ -1,23 +1,27 @@
 import SwiftUI
 import AppIntents
 
-struct AskAriseIntent: AppIntent {
-    static var title: LocalizedStringResource = "Ask ARISE"
+struct AskAdminIntent: AppIntent {
+    static var title: LocalizedStringResource = "Ask Admin"
     static var openAppWhenRun: Bool = true
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Question", requestValueDialog: "What would you like to ask your coach?")
+    @Parameter(title: "Question", requestValueDialog: "What would you like to ask Admin?")
     var question: String
 
+    static var parameterSummary: some ParameterSummary {
+        Summary("Ask Admin about \(\.$question)")
+    }
+
     @MainActor
-    func perform() async throws -> some IntentResult {
-        HealthKitManager.shared.requestCoach(question: question)
-        return .result()
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let answer = await HealthKitManager.shared.askAdmin(question)
+        return .result(value: answer, dialog: IntentDialog("\(answer)"))
     }
 }
 
 struct AriseWorkoutIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start a workout in ARISE"
+    static var title: LocalizedStringResource = "Start a workout in ALTAR"
     static var openAppWhenRun: Bool = true
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
@@ -30,9 +34,9 @@ struct AriseWorkoutIntent: AppIntent {
 
 struct AriseShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: AskAriseIntent(), phrases: [
-            "Ask \(.applicationName)", "Ask my \(.applicationName) coach"
-        ], shortTitle: "Ask ARISE", systemImageName: "bubble.left.and.bubble.right")
+        AppShortcut(intent: AskAdminIntent(), phrases: [
+            "Ask Admin in \(.applicationName)", "Ask \(.applicationName) Admin"
+        ], shortTitle: "Ask Admin", systemImageName: "bubble.left.and.bubble.right")
         AppShortcut(intent: AriseWorkoutIntent(), phrases: [
             "Start a workout in \(.applicationName)", "Start my workout in \(.applicationName)"
         ], shortTitle: "Start workout", systemImageName: "figure.strengthtraining.traditional")

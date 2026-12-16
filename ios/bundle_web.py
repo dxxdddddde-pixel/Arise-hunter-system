@@ -7,6 +7,8 @@ import sys
 root = Path(__file__).resolve().parents[1]
 dest = Path(sys.argv[1])
 (dest / "js").mkdir(parents=True)
+if dest.name == "Web" and dest.parent.suffix == ".app":
+    shutil.copyfile(root / "ios/ARISE/ARISE/PrivacyInfo.xcprivacy", dest.parent / "PrivacyInfo.xcprivacy")
 shutil.copytree(root / "assets", dest / "assets")
 shutil.copyfile(root / "styles.css", dest / "styles.css")
 

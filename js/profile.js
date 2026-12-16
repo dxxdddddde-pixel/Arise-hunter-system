@@ -38,8 +38,55 @@
     return targets.error ? null : {mode:profile.mode,training:modes[profile.mode].training,
       kcal:targets.kcal,protein:targets.protein,carbs:targets.carbs,fat:targets.fat};
   }
+  let health={};
+  function context(state, today=window.SystemData.todayKey()) {
+    const profile=state.goals?.profile || {};
+    const source=state.lastImport?.filename==="demo-archive.json" ? {} : health;
+    const entries=(state.body?.entries || []).filter(e=>e.date<=today);
+    const weight=entries.filter(e=>e.weight>0).at(-1);
+    const waist=entries.filter(e=>e.waist>0).at(-1);
+    const heightCM=source.heightCM || profile.height || null;
+    const weightKG=weight?.weight || source.weightKG || profile.weight || null;
+    const ageYears=source.ageYears || profile.age || null;
+    const sex=source.sex || profile.sex || null;
+    const declared=state.goals?.gender ?? profile.gender;
+    const gender=genders.includes(declared) && declared!==genders[0] ? declared : null;
+    const bmi=heightCM && weightKG ? Math.round(weightKG/(heightCM/100)**2*10)/10 : null;
+    const current=estimate({...profile,age:ageYears,height:heightCM,weight:weightKG,sex});
+    return {heightCM,ageYears,sex,gender,weightKG,waistCM:waist?.waist || null,bmi,
+      weightDate:weight?.date,waistDate:waist?.date,
+      weightSource:weight ? "Body Log" : source.weightKG ? "Apple Health" : weightKG ? "Profile" : null,
+      estimatedMaintenanceKcal:current.maintenance};
+  }
+  function render(state) {
+    const p=context(state);
+    $("profileGender").value=p.gender || genders[0];
+    const rows=[["Height",p.heightCM," cm"],["Age",p.ageYears," years"],["Biological sex",p.sex],
+      ["BMI",p.bmi],["Weight",p.weightKG," kg"],["Waist",p.waistCM," cm"]];
+    $("profileDetails").innerHTML=rows.map(([label,value,unit])=>
+      `<div><dt>${label}</dt><dd>${value ? window.SystemUI.escape(String(value))+(unit||"") : "—"}</dd></div>`).join("");
+    const fields=["heightCM","ageYears","sex"].filter(k=>health[k]).map(k=>({heightCM:"height",ageYears:"age",sex:"sex"})[k]);
+    $("profileOrigin").textContent=[
+      state.lastImport?.filename==="demo-archive.json" ? "Sample mode" : fields.length ? "Apple Health · "+fields.join(", ") : "Connect Apple Health or use your manual profile.",
+      "Gender is optional and entered manually.",
+      p.weightSource ? "Weight · "+p.weightSource+" "+(p.weightDate || "") : "",
+      p.waistDate ? "Waist · "+p.waistDate : "", "Log weight and waist every 14 days."
+    ].filter(Boolean).join("  ");
+  }
+  function mount(ctx) {
+    for (const label of genders) $("profileGender").append(new Option(label,label));
+    $("profileGender").onchange=()=>{
+      ctx.getState().goals.gender=$("profileGender").value;
+      ctx.commit("settings");
+    };
+    $("profileEdit").onclick=()=>edit(ctx);
+    $("profileSync").hidden=!window.webkit?.messageHandlers?.ariseBridge;
+    $("profileSync").onclick=()=>$("syncBtn").click();
+    window.addEventListener("altar:profile",({detail})=>{health=detail || {};render(ctx.getState());});
+  }
   function edit(ctx) {
-    const state=ctx.getState(), p=state.goals.profile || {};
+    const state=ctx.getState(), current=context(state);
+    const p={...state.goals.profile,height:current.heightCM,weight:current.weightKG,age:current.ageYears,sex:current.sex,gender:current.gender};
     const latest=state.body?.entries?.filter(e=>e.weight>0).at(-1);
     const field=(key,name,lo,hi,value,step=1)=>`<label class="train-field"><span>${name}</span>
       <input id="pf-${key}" type="number" min="${lo}" max="${hi}" step="${step}" required value="${Number.isFinite(value)?value:""}"></label>`;
@@ -76,11 +123,11 @@
         for (const input of document.querySelectorAll("#pf-form input,#pf-form select")) if (!input.reportValidity()) return true;
         if (!preview()) return true;
         const profile=read(), {kcal,protein,carbs,fat}=estimate(profile);
-        Object.assign(ctx.getState().goals,{profile,kcal,protein,carbs,fat});
+        Object.assign(ctx.getState().goals,{profile,gender:profile.gender,kcal,protein,carbs,fat});
         return !ctx.commit("settings");
       }}]});
     $("pf-form").oninput=preview;
     preview();
   }
-  window.FitnessProfile={estimate,saved,edit};
+  window.FitnessProfile={estimate,saved,edit,context,render,mount};
 })();

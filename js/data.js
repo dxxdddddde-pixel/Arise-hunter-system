@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // data core
+   ALTAR // data core
    Storage, health data parsing, scoring and game systems.
    Runs entirely client-side. No data leaves the browser.
    ========================================================= */
@@ -14,35 +14,35 @@
      constants
      --------------------------------------------------------- */
   const RANKS = [
-    { min: 1, key: "E", name: "E-RANK" },
-    { min: 5, key: "D", name: "D-RANK" },
-    { min: 10, key: "C", name: "C-RANK" },
-    { min: 16, key: "B", name: "B-RANK" },
-    { min: 24, key: "A", name: "A-RANK" },
-    { min: 34, key: "S", name: "S-RANK" },
-    { min: 50, key: "N", name: "NATIONAL LEVEL" },
-    { min: 70, key: "M", name: "MONARCH" }
+    { min: 1, key: "E", name: "FIRST READER" },
+    { min: 5, key: "D", name: "INCARNATION" },
+    { min: 10, key: "C", name: "WANDERER" },
+    { min: 16, key: "B", name: "PROPHET" },
+    { min: 24, key: "A", name: "STORY WEAVER" },
+    { min: 34, key: "S", name: "CONSTELLATION" },
+    { min: 50, key: "N", name: "NEBULA" },
+    { min: 70, key: "M", name: "OLDEST DREAM" }
   ];
 
   const SHADOWS = [
-    { id: "igris", name: "IGRIS", epithet: "Blood-Red Commander", level: 5, sigil: "I", role: "Knight of the legion. Sharpens strength and shields your recovery." },
-    { id: "iron", name: "IRON", epithet: "Steel Fist", level: 8, sigil: "II", role: "Immovable vanguard. Converts heavy training load into raw power." },
-    { id: "tusk", name: "TUSK", epithet: "High Orc Shaman", level: 12, sigil: "III", role: "Keeper of mana. Rewards deep sleep and steady vital signs." },
-    { id: "kaisel", name: "KAISEL", epithet: "Sky Wyvern", level: 16, sigil: "IV", role: "Winged scout. Amplifies distance covered and cardio output." },
-    { id: "beru", name: "BERU", epithet: "Ant King", level: 20, sigil: "V", role: "Apex predator. Devours fatigue and accelerates adaptation." },
-    { id: "greed", name: "GREED", epithet: "Gatekeeper", level: 25, sigil: "VI", role: "Sentinel of the threshold. Strengthens consistency and streaks." },
-    { id: "bellion", name: "BELLION", epithet: "Grand Marshal", level: 30, sigil: "VII", role: "First shadow soldier. Commands the army in your name." },
-    { id: "kamish", name: "KAMISH", epithet: "Dragon of Ruin", level: 40, sigil: "VIII", role: "Calamity bound to your will. Opens the upper echelons of the legion." },
-    { id: "tank", name: "TANK", epithet: "Ironhide Sentinel", level: 44, sigil: "IX", role: "Unbreakable rear guard. Turns heavy sets into immovable mass." },
-    { id: "cerberus", name: "CERBERUS", epithet: "Hound of the Threshold", level: 48, sigil: "X", role: "Three-headed hunter. Guards every gate you have cleared." },
-    { id: "naberius", name: "NABERIUS", epithet: "Duke of the Abyss", level: 52, sigil: "XI", role: "Abyssal tactician. Rewards precision in every programmed week." },
-    { id: "baran", name: "BARAN", epithet: "Demon Monarch", level: 56, sigil: "XII", role: "A monarch's will, bent to yours. Amplifies your darkest training blocks." },
-    { id: "valtan", name: "VALTAN", epithet: "Beast Sovereign", level: 62, sigil: "XIII", role: "Raw instinct incarnate. Feeds on progressive overload and rising volume." },
-    { id: "rakan", name: "RAKAN", epithet: "Flame Sovereign", level: 68, sigil: "XIV", role: "Eternal fire bound to your banner. Burns away stagnation." },
-    { id: "yogumunt", name: "YOGUMUNT", epithet: "Death General", level: 76, sigil: "XV", role: "Marshal of the fallen. Counts every personal record as a tribute." },
-    { id: "levia", name: "LEVIA", epithet: "Tide Sovereign", level: 84, sigil: "XVI", role: "Master of currents. Keeps recovery flowing through the legion." },
-    { id: "terak", name: "TERAK", epithet: "Stone Sovereign", level: 90, sigil: "XVII", role: "The bedrock of your army. Nothing moves it but your command." },
-    { id: "eternal", name: "ETERNAL SHADOW", epithet: "Apex of the Legion", level: 96, sigil: "XVIII", role: "The final evolution. Every foe you have conquered stands behind you." }
+    { id: "igris", name: "Keeper of the Last Page", epithet: "Constellation I", level: 5, sigil: "I", role: "Records the first chapter of your training." },
+    { id: "iron", name: "Torch of the Eastern Line", epithet: "Constellation II", level: 8, sigil: "II", role: "Carries the light of a consistent routine." },
+    { id: "tusk", name: "The Midnight Librarian", epithet: "Constellation III", level: 12, sigil: "III", role: "Keeps watch over your nights of rest." },
+    { id: "kaisel", name: "Traveller of the First Station", epithet: "Constellation IV", level: 16, sigil: "IV", role: "Follows your path through the city." },
+    { id: "beru", name: "The Silent Navigator", epithet: "Constellation V", level: 20, sigil: "V", role: "Marks the distance between milestones." },
+    { id: "greed", name: "Watcher of the Fourth Wall", epithet: "Constellation VI", level: 25, sigil: "VI", role: "Remembers each day you returned." },
+    { id: "bellion", name: "Master of the Unread Map", epithet: "Constellation VII", level: 30, sigil: "VII", role: "Charts your progress through every scenario." },
+    { id: "kamish", name: "The Bronze Messenger", epithet: "Constellation VIII", level: 40, sigil: "VIII", role: "Carries news of a personal best." },
+    { id: "tank", name: "Keeper of a Thousand Steps", epithet: "Constellation IX", level: 44, sigil: "IX", role: "Follows your footsteps across the Star Stream." },
+    { id: "cerberus", name: "The Unbroken Compass", epithet: "Constellation X", level: 48, sigil: "X", role: "Points the way back after a missed day." },
+    { id: "naberius", name: "Cartographer of Dusk", epithet: "Constellation XI", level: 52, sigil: "XI", role: "Records quiet evenings and early starts." },
+    { id: "baran", name: "Witness of the Empty Throne", epithet: "Constellation XII", level: 56, sigil: "XII", role: "Witnesses your longest training streak." },
+    { id: "valtan", name: "The Patient Sword", epithet: "Constellation XIII", level: 62, sigil: "XIII", role: "Honours careful technique before heavier loads." },
+    { id: "rakan", name: "Morning Star of Seoul", epithet: "Constellation XIV", level: 68, sigil: "XIV", role: "Greets the opening of a new chapter." },
+    { id: "yogumunt", name: "Scribe of the Unwritten End", epithet: "Constellation XV", level: 76, sigil: "XV", role: "Writes down the small gains between records." },
+    { id: "levia", name: "Ferryman of the Milky Way", epithet: "Constellation XVI", level: 84, sigil: "XVI", role: "Follows your journey across the night sky." },
+    { id: "terak", name: "Guardian of the Final Platform", epithet: "Constellation XVII", level: 90, sigil: "XVII", role: "Keeps your place at the end of the line." },
+    { id: "eternal", name: "The Oldest Dream", epithet: "Constellation XVIII", level: 96, sigil: "XVIII", role: "Remembers the whole story, from the first page." }
   ];
 
   const METRIC_LABELS = {
@@ -64,9 +64,9 @@
   };
 
   const GATE_NAMES = [
-    { test: /run|jog|track|sprint/i, name: "Gate of the Swift", type: "cardio" },
+    { test: /run|jog|track|sprint/i, name: "The First Station", type: "cardio" },
     { test: /walk/i, name: "Whispering Path", type: "cardio" },
-    { test: /cycl|bike|spin/i, name: "Windward Gate", type: "cardio" },
+    { test: /cycl|bike|spin/i, name: "Windward Chapter", type: "cardio" },
     { test: /swim/i, name: "Abyssal Basin", type: "cardio" },
     { test: /strength|weight|core|function/i, name: "Iron Hold", type: "strength" },
     { test: /hiit|cross|circuit|jump/i, name: "Crimson Furnace", type: "strength" },
@@ -187,7 +187,7 @@
   function defaultState() {
     return {
       version: 1,
-      hunter: { name: "SUNG JIN-WOO" },
+      hunter: { name: "READER 01" },
       sound: true,
       notifications: true,
       appearance: "dark",
@@ -244,7 +244,7 @@
         typeof m.name === "string" && m.name.length <= 80 &&
         Number.isInteger(m.kcal) && m.kcal >= 0 && m.kcal <= 99999 &&
         Number.isFinite(m.protein) && m.protein >= 0 && m.protein <= 9999) : [],
-      hunter: { ...base.hunter, ...(s.hunter || {}) },
+      hunter: { ...base.hunter, ...(s.hunter || {}), name: s.hunter?.name === "SUNG JIN-WOO" ? base.hunter.name : (s.hunter?.name || base.hunter.name) },
       goals: { ...base.goals, ...(s.goals || {}),
         water: Number.isInteger(water) && water >= 100 && water <= 10000 ? water : base.goals.water },
       notifications: s.notifications !== false,
@@ -285,7 +285,7 @@
       }
     } catch (err) {
       window.ariseReadFailed = true;
-      console.warn("ARISE: could not read save data", err);
+      console.warn("ALTAR: could not read save data", err);
     }
     return defaultState();
   }
@@ -299,7 +299,7 @@
       window.SystemHealth?.saveNative?.(data, state);
       return true;
     } catch (err) {
-      console.warn("ARISE: could not persist save data", err);
+      console.warn("ALTAR: could not persist save data", err);
       return false;
     }
   }
@@ -493,7 +493,7 @@
       out.push({ tone: delta >= 5 ? "good" : "", text: `<strong>Sleep trend.</strong> ${delta ? `${Math.abs(delta)} points ${delta > 0 ? "above" : "below"}` : "Level with"} your average over the previous ${recent.length} readings.` });
     }
     if (dash.streak >= 7) {
-      out.push({ tone: "good", text: "<strong>" + dash.streak + "-day streak confirmed.</strong> Consistency is compounding. The Shadow Army recognizes your discipline." });
+      out.push({ tone: "good", text: "<strong>" + dash.streak + "-day streak confirmed.</strong> Consistency is compounding. The Star Stream recognizes your discipline." });
     }
     if (dash.hrvDelta !== null && dash.hrvDelta >= 0.15) {
       out.push({ tone: "", text: "<strong>Heart rate variability.</strong> HRV is " + Math.round(dash.hrvDelta * 100) + "% above your recent baseline." });
@@ -550,12 +550,12 @@
         available: dataAvailable
       },
       {
-        id: "gate", type: "daily", title: "Clear One Gate",
+        id: "gate", type: "daily", title: "Complete a Chapter",
         desc: "Complete a workout", target: 1, value: todayWorkouts.length, unit: "", xp: 80,
         available: dataAvailable
       },
       {
-        id: "sleep", type: "daily", title: "Mana Recovery",
+        id: "sleep", type: "daily", title: "A Quiet Chapter",
         desc: "Sleep at least 7 hours", target: 7, value: day.sleepHours || 0, unit: "h", xp: 60,
         available: dataAvailable
       },
@@ -579,8 +579,8 @@
 
     const weekly = [
       {
-        id: "gates5", type: "weekly", title: "Legion Maneuvers",
-        desc: "Clear 5 gates this week", target: 5, value: weekWorkouts.length, unit: "gates", xp: 160
+        id: "gates5", type: "weekly", title: "A Week of Stories",
+        desc: "Complete 5 workouts this week", target: 5, value: weekWorkouts.length, unit: "gates", xp: 160
       },
       {
         id: "steps50", type: "weekly", title: "Territory Survey",

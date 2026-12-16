@@ -1,37 +1,37 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "arise-hunter-v41";
+const CACHE = "altar-reader-v42";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=41",
+  "./styles.css?v=42",
   "./assets/night-gate.svg",
   "./manifest.webmanifest",
-  "./firebase-config.js?v=24",
-  "./assets/fonts.css?v=29",
+  "./firebase-config.js?v=42",
+  "./assets/fonts.css?v=42",
   "./assets/fonts/Orbitron-500.woff2",
   "./assets/fonts/Inter-latin.woff2",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/apple-touch-icon.png",
   "./assets/icons/favicon-32.png",
-  "./js/scoring.js?v=37",
-  "./js/health-model.js?v=32",
-  "./js/data.js?v=41",
-  "./js/ui.js?v=38",
-  "./js/profile.js?v=41",
-  "./js/nutrition.js?v=41",
-  "./js/coach.js?v=41",
-  "./js/score-details.js?v=41",
-  "./js/training.js?v=38",
-  "./js/body.js?v=31",
-  "./js/merge.js?v=41",
-  "./js/cloud.js?v=29",
-  "./js/app.js?v=33"
+  "./js/scoring.js?v=42",
+  "./js/health-model.js?v=42",
+  "./js/data.js?v=42",
+  "./js/ui.js?v=42",
+  "./js/profile.js?v=42",
+  "./js/nutrition.js?v=42",
+  "./js/coach.js?v=42",
+  "./js/score-details.js?v=42",
+  "./js/training.js?v=42",
+  "./js/body.js?v=42",
+  "./js/merge.js?v=42",
+  "./js/cloud.js?v=42",
+  "./js/app.js?v=42"
 ].map(abs);
 
 self.addEventListener("install", (event) => {
@@ -45,7 +45,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("arise-hunter-v") && key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith("arise-hunter-v") || key.startsWith("altar-reader-v")) && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

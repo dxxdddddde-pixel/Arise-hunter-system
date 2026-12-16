@@ -3,30 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080f1d" />
-  <meta name="description" content="ARISE — a Solo Leveling inspired health system with Apple Health on iPhone." />
+  <meta name="theme-color" content="#0b0c19" />
+  <meta name="description" content="ALTAR — a Star Stream health system with Apple Health on iPhone." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="ARISE" />
+  <meta name="apple-mobile-web-app-title" content="ALTAR" />
   <meta name="format-detection" content="telephone=no" />
-  <title>ARISE // Hunter System</title>
+  <title>ALTAR // Star Stream</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="assets/icons/apple-touch-icon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/fonts.css?v=29" />
-  <link rel="stylesheet" href="styles.css?v=41" />
+  <link rel="stylesheet" href="assets/fonts.css?v=42" />
+  <link rel="stylesheet" href="styles.css?v=42" />
 </head>
 <body data-rank="E">
   <div class="app-shell" id="app">
     <header class="topbar">
-      <button class="brand" data-view="status" aria-label="ARISE · Open status">
+      <button class="brand" data-view="status" aria-label="ALTAR · Open status">
         <span class="brand-mark" aria-hidden="true">
           <img src="assets/icons/apple-touch-icon.png" alt="" width="34" height="34" style="display:block;">
         </span>
         <span class="brand-text">
-          <strong>ARISE</strong>
-          <small>HUNTER INTERFACE</small>
+          <strong>ALTAR</strong>
+          <small>STAR STREAM</small>
         </span>
       </button>
 
@@ -76,8 +76,8 @@
             </svg>
           </div>
           <div class="hunter-id">
-            <p class="eyebrow">Hunter profile</p>
-            <h2 id="hunterName">SUNG JIN-WOO</h2>
+            <p class="eyebrow">Reader profile</p>
+            <h2 id="hunterName">READER 01</h2>
             <button class="link-btn" id="editName" aria-label="Edit hunter name" title="Edit hunter name">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 15 12-12 5 5L9 20l-6 1zm9-9 5 5"/></svg>
             </button>
@@ -85,7 +85,7 @@
           <div class="level-row">
             <span>LV.</span>
             <strong id="levelNum">1</strong>
-            <span class="rank-label" id="rankName">E-RANK</span>
+            <span class="rank-label" id="rankName">FIRST READER</span>
           </div>
           <div class="xp-bar" aria-hidden="true"><span id="xpFill"></span></div>
           <div class="xp-meta">
@@ -102,7 +102,7 @@
                 <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Status</strong><small>Hunter vitals</small></span>
+            <span class="nav-text"><strong>Status</strong><small>Reader vitals</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="gates">
@@ -111,7 +111,7 @@
                 <path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-7h6v7"/><path d="M12 3v3"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Gates</strong><small>Cleared dungeons</small></span>
+            <span class="nav-text"><strong>Stories</strong><small>Workout history</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="quests">
@@ -120,7 +120,7 @@
                 <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/><path d="m9 9 2 2 4-4"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Quests</strong><small>Daily directives</small></span>
+            <span class="nav-text"><strong>Scenarios</strong><small>Daily directives</small></span>
             <span class="nav-badge quest-badge" id="questBadge">0</span>
             <span class="nav-glow"></span>
           </button>
@@ -131,7 +131,7 @@
                 <path d="M3 10h2M19 10h2M3 14h2M19 14h2"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Training Grounds</strong><small>100× time chamber</small></span>
+            <span class="nav-text"><strong>Training Hall</strong><small>100× time chamber</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="body">
@@ -151,7 +151,7 @@
                 <path d="M16 5.5a3 3 0 0 1 0 5.8"/><path d="M17.5 14.5c2 .8 3.5 2.8 3.5 5.5"/>
               </svg>
             </span>
-            <span class="nav-text"><strong>Shadow Army</strong><small>Summoned allies</small></span>
+            <span class="nav-text"><strong>Constellations</strong><small>Star Stream sponsors</small></span>
             <span class="nav-glow"></span>
           </button>
           <button class="nav-btn" data-view="link">
@@ -199,18 +199,18 @@
             </div>
           </div>
 
-          <div class="score-grid" role="group" aria-label="Hunter readiness scores">
+          <div class="score-grid" role="group" aria-label="Reader readiness scores">
             <button class="score-card" data-score="strain" id="cardStrain" aria-haspopup="dialog">Strain</button>
             <button class="score-card" data-score="recovery" id="cardRecovery" aria-haspopup="dialog">Recovery</button>
             <button class="score-card" data-score="sleep" id="cardSleep" aria-haspopup="dialog">Sleep</button>
           </div>
           <p class="score-hint">Tap a score to see its readings and seven-day trend.</p>
           <article class="panel coach" aria-labelledby="coachTitle">
-            <div class="panel-head"><p class="eyebrow" id="coachDate">Daily coach</p>
+            <div class="panel-head"><p class="eyebrow" id="coachDate">Admin briefing</p>
               <button class="link-btn" id="coachLog" aria-haspopup="dialog">Check in</button></div>
             <h3 id="coachTitle"></h3>
             <p id="coachReason"></p>
-            <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask ARISE</button>
+            <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask Admin</button>
             <div id="coachPlan"></div>
             <details id="coachHistory"><summary>Weekly trends &amp; habit insights</summary>
               <div id="coachInsights"></div>
@@ -244,7 +244,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M5 3h14v18l-7-4-7 4Z"/><path d="m8 9 3 3 5-5"/>
             </svg>
-            <span><strong>Daily quests</strong><span id="briefProgress"></span></span>
+            <span><strong>Daily scenarios</strong><span id="briefProgress"></span></span>
             <span id="briefReward"></span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
@@ -254,7 +254,7 @@
               <div class="panel-head">
                 <div>
                   <p class="eyebrow">ATTRIBUTES</p>
-                  <h3>Hunter Stats</h3>
+                  <h3>Attributes</h3>
                 </div>
                 <span class="panel-code" id="statCode">SYS-01</span>
               </div>
@@ -301,7 +301,7 @@
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <p class="eyebrow">SYSTEM ANALYSIS</p>
+                  <p class="eyebrow">STAR STREAM</p>
                   <h3>Directives</h3>
                 </div>
               </div>
@@ -315,8 +315,8 @@
         <section class="view" id="view-gates" aria-labelledby="gatesTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">DUNGEON RECORDS</p>
-              <h1 id="gatesTitle">Gate Log</h1>
+              <p class="eyebrow">STORY FRAGMENTS</p>
+              <h1 id="gatesTitle">Story Archive</h1>
             </div>
             <div class="segmented" id="gateFilters" role="group" aria-label="Workout period">
               <button class="is-active" data-filter="week">7 DAYS</button>
@@ -327,7 +327,7 @@
 
           <div class="tile-grid">
             <article class="tile">
-              <p class="eyebrow">GATES CLEARED</p>
+              <p class="eyebrow">CHAPTERS COMPLETE</p>
               <strong id="gatesCleared">0</strong>
               <span>in selected window</span>
             </article>
@@ -339,10 +339,10 @@
             <article class="tile">
               <p class="eyebrow">HIGHEST RANK</p>
               <strong id="gatesRank">--</strong>
-              <span>gate classification</span>
+              <span>workout grade</span>
             </article>
             <article class="tile">
-              <p class="eyebrow">TIME IN GATES</p>
+              <p class="eyebrow">TIME IN TRAINING</p>
               <strong id="gatesTime">0h</strong>
               <span>combat duration</span>
             </article>
@@ -357,7 +357,7 @@
               <span class="panel-code" id="gateCount">0 RECORDS</span>
             </div>
             <div class="list-controls">
-              <input id="gateSearch" type="search" aria-label="Search workouts" placeholder="Search workouts or gates">
+              <input id="gateSearch" type="search" aria-label="Search workouts" placeholder="Search workouts or chapters">
               <select id="gateSort" aria-label="Sort workouts">
                 <option value="new">Newest</option><option value="duration">Longest</option>
                 <option value="xp">Most XP</option><option value="energy">Most kcal</option>
@@ -372,7 +372,7 @@
           <div class="view-head">
             <div>
               <p class="eyebrow">SYSTEM DIRECTIVES</p>
-              <h1 id="questsTitle">Quests</h1>
+              <h1 id="questsTitle">Scenarios</h1>
             </div>
             <div class="streak-chip">
               <span class="streak-flame">▲</span>
@@ -389,7 +389,7 @@
               <div class="panel-head">
                 <div>
                   <p class="eyebrow">RESETS AT MIDNIGHT</p>
-                  <h3>Daily Quests</h3>
+                  <h3>Daily Scenarios</h3>
                 </div>
                 <span class="panel-code" id="dailyProgress">0 / 0</span>
               </div>
@@ -410,8 +410,8 @@
 
           <article class="panel reward-panel">
             <div class="reward-copy">
-              <h3>Quest rewards</h3>
-              <p>Claim bonus XP for completed quests. Missed quests carry no penalty.</p>
+              <h3>Scenario rewards</h3>
+              <p>Claim bonus XP for completed scenarios. Missed scenarios carry no penalty.</p>
             </div>
             <div class="reward-total">
               <span>CLAIMED</span>
@@ -425,7 +425,7 @@
         <section class="view" id="view-training" aria-labelledby="trainingTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">Training grounds</p>
+              <p class="eyebrow">Training hall</p>
               <h1 id="trainingTitle">Training</h1>
             </div>
             <div class="training-head-actions">
@@ -450,7 +450,7 @@
             </div>
             <button class="btn btn-ghost" data-train="finish-workout">Finish</button>
           </div>
-          <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask ARISE about this workout</button>
+          <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask Admin about this workout</button>
           <div id="restTimer" hidden class="action-line">
             <div><p class="eyebrow">Rest timer</p><strong role="timer" id="restTime"></strong></div>
             <button class="btn btn-ghost" id="extendRest" aria-label="Add 15 seconds">+15 s</button>
@@ -671,6 +671,14 @@
             </span>
           </div>
 
+          <article class="panel reader-profile">
+            <div class="panel-head"><div><p class="eyebrow">Reader archive</p><h3>Health profile</h3></div>
+            <button class="link-btn" id="profileEdit">Edit profile</button></div>
+            <dl id="profileDetails"></dl>
+            <label class="train-field"><span>Gender · optional</span><select id="profileGender"></select></label>
+            <p class="panel-note" id="profileOrigin"></p>
+            <button class="btn btn-ghost" id="profileSync" hidden>Connect Apple Health</button>
+          </article>
           <div class="tile-grid body-tiles">
             <article class="tile tile-accent">
               <p class="eyebrow">BODY WEIGHT</p>
@@ -746,7 +754,7 @@
               <div class="strength-records" id="strengthRecords"></div>
             </div>
             <div class="chart-caption" id="strengthCaption"></div>
-            <p class="panel-note">Monthly peaks are calculated automatically from the Training Grounds set ledger — the heaviest set, or longest hold, for each exercise and month. Add a manual peak only for lifts that are not in the ledger.</p>
+            <p class="panel-note">Monthly peaks are calculated automatically from the Training Hall set ledger — the heaviest set, or longest hold, for each exercise and month. Add a manual peak only for lifts that are not in the ledger.</p>
           </article>
         </section>
 
@@ -754,21 +762,21 @@
         <section class="view" id="view-army" aria-labelledby="armyTitle">
           <div class="view-head">
             <div>
-              <p class="eyebrow">THE MONARCH'S LEGION</p>
-              <h1 id="armyTitle">Shadow Army</h1>
+              <p class="eyebrow">STAR STREAM · SPONSORS</p>
+              <h1 id="armyTitle">Constellations</h1>
             </div>
             <span class="sync-chip is-static">
               <span class="sync-chip-dot"></span>
-              <span id="armyCount">0 / 18 SUMMONED</span>
+              <span id="armyCount">0 / 18 CONNECTED</span>
             </span>
           </div>
-          <div class="segmented" id="armyFilters" role="group" aria-label="Filter shadows">
+          <div class="segmented" id="armyFilters" role="group" aria-label="Filter constellations">
             <button data-army="all" aria-pressed="true">All</button>
-            <button data-army="unlocked" aria-pressed="false">Summoned</button>
+            <button data-army="unlocked" aria-pressed="false">Connected</button>
             <button data-army="locked" aria-pressed="false">Locked</button>
           </div>
           <div class="army-grid" id="armyGrid"></div>
-          <p class="footnote">Eighteen shadows are bound across eighteen level milestones, from LV. 5 to LV. 96. Each ally answers a harder trial than the last.</p>
+          <p class="footnote">Each milestone from level 5 to 96 connects a new constellation to your story.</p>
         </section>
 
         <!-- LINK -->
@@ -824,8 +832,8 @@
 
               <details class="panel" id="appleHealthGuide" open>
                 <summary style="cursor:pointer;color:var(--cyan)">Apple Health</summary>
-                <p class="cloud-note">Direct access requires the native ARISE iPhone app. Safari and Home Screen web apps cannot read HealthKit.</p>
-                <p class="cloud-note">On your iPhone, open ARISE, tap Sync, and choose which Apple Health categories to share.</p>
+                <p class="cloud-note">Direct access requires the native ALTAR iPhone app. Safari and Home Screen web apps cannot read HealthKit.</p>
+                <p class="cloud-note">On your iPhone, open ALTAR, tap Sync, and choose which Apple Health categories to share.</p>
               </details>
             </div>
 
@@ -917,7 +925,7 @@
 
               <article class="panel note-panel">
                 <p class="eyebrow">TECHNICAL NOTE</p>
-                <p>Apple Health sync is available in the native iPhone app. In a browser, load the demo or import an ARISE backup.</p>
+                <p>Apple Health sync is available in the native iPhone app. In a browser, load the demo or import an ALTAR backup.</p>
               </article>
             </div>
           </div>
@@ -948,7 +956,7 @@
           <div class="next-rank">
             <div class="next-rank-head"><span>NEXT EVOLUTION</span><strong id="nextRankName">D</strong></div>
             <div class="meter"><i id="rankFill"></i></div>
-            <p id="nextRankText">Reach the next rank to expand your shadow army.</p>
+            <p id="nextRankText">Reach the next rank to expand your constellation archive.</p>
           </div>
         </article>
       </aside>
@@ -975,7 +983,7 @@
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-head">
       <div>
-        <p class="eyebrow">HUNTER INTERFACE</p>
+        <p class="eyebrow">STAR STREAM</p>
         <h3>More</h3>
       </div>
       <button class="sheet-close" id="mobileSheetClose" aria-label="Close additional sections">
@@ -998,7 +1006,7 @@
       <p class="eyebrow">SYSTEM NOTIFICATION</p>
       <h2>LEVEL UP</h2>
       <div class="levelup-level"><span>LV.</span><strong id="luLevel">2</strong></div>
-      <p class="levelup-rank" id="luRank">E-RANK HUNTER</p>
+      <p class="levelup-rank" id="luRank">FIRST READER</p>
       <p class="levelup-copy" id="luCopy">Your body has adapted. New strength is available to you.</p>
       <button class="btn btn-primary" id="luClose">CONTINUE</button>
     </div>
@@ -1033,19 +1041,19 @@
   <input type="file" id="backupInput" accept=".json,application/json" hidden />
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="firebase-config.js?v=24"></script>
-  <script src="js/scoring.js?v=37"></script>
-  <script src="js/health-model.js?v=32"></script>
-  <script src="js/data.js?v=41"></script>
-  <script src="js/ui.js?v=38"></script>
-  <script src="js/profile.js?v=41"></script>
-  <script src="js/nutrition.js?v=41"></script>
-  <script src="js/coach.js?v=41"></script>
-  <script src="js/score-details.js?v=41"></script>
-  <script src="js/training.js?v=38"></script>
-  <script src="js/body.js?v=31"></script>
-  <script src="js/merge.js?v=41"></script>
-  <script src="js/cloud.js?v=29"></script>
-  <script src="js/app.js?v=33"></script>
+  <script src="firebase-config.js?v=42"></script>
+  <script src="js/scoring.js?v=42"></script>
+  <script src="js/health-model.js?v=42"></script>
+  <script src="js/data.js?v=42"></script>
+  <script src="js/ui.js?v=42"></script>
+  <script src="js/profile.js?v=42"></script>
+  <script src="js/nutrition.js?v=42"></script>
+  <script src="js/coach.js?v=42"></script>
+  <script src="js/score-details.js?v=42"></script>
+  <script src="js/training.js?v=42"></script>
+  <script src="js/body.js?v=42"></script>
+  <script src="js/merge.js?v=42"></script>
+  <script src="js/cloud.js?v=42"></script>
+  <script src="js/app.js?v=42"></script>
 </body>
 </html>

@@ -42,6 +42,7 @@
   function render(dash) {
     window.DailyCoach.render(ctx.getState(), dash.today);
     window.Nutrition.render(ctx.getState(), dash.today);
+    window.FitnessProfile.render(ctx.getState());
     const data = dash.modelData, date = dash.activeKey, result = data.history.results[date];
     $("#fitnessMetrics").innerHTML = tiles.map(key => {
       const v = reading(data, key, date);
@@ -212,7 +213,7 @@
         ${["strength", "cardio", "other"].map(k => `<option value="${k}" ${w.kind === k ? "selected" : ""}>${k}</option>`).join("")}
         </select></label><label class="train-field"><span>Perceived effort · 0–10</span>
         <input id="effortValue" type="number" min="0" max="10" step="any" inputmode="decimal" required value="${esc(w.rpe ?? "")}"></label>
-        <p>0 is no effort. 10 is maximal. This rating stays in ARISE.</p>`,
+        <p>0 is no effort. 10 is maximal. This rating stays in ALTAR.</p>`,
       actions: [{ label: "Back", onClick: back }, { label: "Save effort", kind: "primary", onClick: () => {
         const input = $("#effortValue");
         if (!input.reportValidity()) return true;
@@ -297,6 +298,7 @@
     ctx = context;
     $("#coachLog").onclick = () => window.DailyCoach.checkIn(ctx);
     window.Nutrition.mount(ctx);
+    window.FitnessProfile.mount(ctx);
     window.DailyCoach.mountAssistant(ctx);
     $("#scoreSettings").onclick = settings;
     $("#fitnessMetrics").onclick = e => {

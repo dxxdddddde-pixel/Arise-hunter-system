@@ -2,11 +2,11 @@ import HealthKit
 import SwiftUI
 
 enum HunterTheme {
-    static let cyan = Color(red: 0.31, green: 0.93, blue: 1)
-    static let blue = Color(red: 0.35, green: 0.61, blue: 1)
+    static let cyan = Color(red: 1, green: 0.84, blue: 0.56)
+    static let blue = Color(red: 0.54, green: 0.79, blue: 1)
     static let violet = Color(red: 0.63, green: 0.54, blue: 1)
     static let ice = Color(red: 0.75, green: 0.89, blue: 1)
-    static let panel = LinearGradient(colors: [Color(red: 0.04, green: 0.13, blue: 0.24),
+    static let panel = LinearGradient(colors: [Color(red: 0.12, green: 0.11, blue: 0.23),
         Color(red: 0.016, green: 0.024, blue: 0.051)], startPoint: .topLeading, endPoint: .bottomTrailing)
 }
 

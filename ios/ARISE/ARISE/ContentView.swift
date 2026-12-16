@@ -11,7 +11,7 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     Image(systemName: "lock.icloud").font(.largeTitle)
                     Text("Archive unavailable").font(.title2.bold())
-                    Text("ARISE couldn’t open your saved data. Unlock your iPhone and try again.")
+                    Text("ALTAR couldn’t open your saved data. Unlock your iPhone and try again.")
                         .multilineTextAlignment(.center)
                     Button("Try again") { storageUnavailable = false }
                         .buttonStyle(.borderedProminent)
@@ -72,7 +72,7 @@ struct AriseWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 4 / 255, green: 6 / 255, blue: 13 / 255, alpha: 1)
+        webView.backgroundColor = UIColor(red: 11 / 255, green: 12 / 255, blue: 25 / 255, alpha: 1)
         webView.scrollView.bounces = false
         webView.scrollView.bouncesZoom = false
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
@@ -117,8 +117,11 @@ struct AriseWebView: UIViewRepresentable {
                 case .unavailable(.modelNotReady): reply("loading"); return
                 default: reply("unavailable"); return
                 }
-                let session = LanguageModelSession(instructions: """
-                You are ARISE, an on-device fitness and nutrition assistant. Answer the newest question directly.
+                let instructions = """
+                You are Admin, ALTAR's on-device fitness and nutrition assistant. Answer the newest question directly.
+                Consider the profile's age, height, biological sex, gender, current weight and waist when relevant.
+                Use the logged measurement dates. Never infer missing measurements or body fat from BMI.
+                Give practical conclusions, not raw calculations. Distinguish estimated maintenance from saved goals.
                 Start with the specific answer, not a daily summary. Match the user's language.
                 Give a daily plan only when asked. Respect the requested exercise, time and equipment.
                 Use earlier messages only to resolve follow-ups. Never recycle a previous answer.
@@ -128,10 +131,23 @@ struct AriseWebView: UIViewRepresentable {
                 For injury or pain suggest stopping the activity and getting qualified help.
                 Never claim to have performed an action. Keep the answer concise.
                 Return only the conversational answer. No internal labels, action codes or tool calls.
-                """)
+                """
                 do {
+                    let session = LanguageModelSession(instructions: instructions)
                     let result = try await session.respond(to: prompt)
-                    let answer = result.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                    var answer = result.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let weak = ["i don't", "i don’t", "unavailable", "no information", "preparing"]
+                    if !Task.isCancelled && (answer.count < 120 || weak.contains(where: { answer.localizedCaseInsensitiveContains($0) })) {
+                        let retry = LanguageModelSession(instructions: instructions + """
+
+                        In two short paragraphs give one concrete example and a useful alternative.
+                        If personal data is missing, offer general guidance without guessing the data.
+                        """)
+                        if let detail = try? await retry.respond(to: prompt).content,
+                           detail.count > answer.count && !weak.contains(where: { detail.localizedCaseInsensitiveContains($0) }) {
+                            answer = detail
+                        }
+                    }
                     reply(answer.isEmpty ? "failed" : "ready", answer)
                 } catch let error as LanguageModelSession.GenerationError {
                     switch error {
@@ -168,7 +184,7 @@ struct AriseWebView: UIViewRepresentable {
                 return
             }
             let file = FileManager.default.temporaryDirectory
-                .appendingPathComponent("ARISE-\(Int(Date().timeIntervalSince1970)).json")
+                .appendingPathComponent("ALTAR-\(Int(Date().timeIntervalSince1970)).json")
             backupFile = file
             do {
                 try Data(json.utf8).write(to: file, options: [.atomic, .completeFileProtection])
@@ -218,6 +234,10 @@ struct AriseWebView: UIViewRepresentable {
                   let body = message.body as? [String: Any] else { return }
 
             switch body["type"] as? String ?? "" {
+            case "adminResult":
+                if let id = body["id"] as? String, let answer = body["answer"] as? String {
+                    HealthKitManager.shared.completeAdmin(id: id, answer: answer)
+                }
             case "coach":
                 if let view = message.webView { askCoach(body, in: view) }
             case "cancelCoach":

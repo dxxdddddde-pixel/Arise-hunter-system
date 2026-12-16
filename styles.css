@@ -1,25 +1,25 @@
 /* ARISE · Night Gate. Semantic colors, fluid layout, then screen-specific components. */
 :root {
   color-scheme: dark;
-  --bg: #080f1d;
-  --panel: #101c2f;
-  --raised: #182841;
-  --tint: #172f50;
-  --line: #23334a;
-  --border: #354a66;
-  --track: #253855;
-  --text: #f1f6ff;
-  --sub: #bdcce1;
-  --muted: #99afca;
-  --cyan: #62e2f4;
-  --blue: #76aeff;
+  --bg: #0b0c19;
+  --panel: #141629;
+  --raised: #20233b;
+  --tint: #302b40;
+  --line: #2c304b;
+  --border: #484c69;
+  --track: #323652;
+  --text: #f7f5ee;
+  --sub: #d3d3e3;
+  --muted: #a5abc8;
+  --cyan: #ffda9b;
+  --blue: #97c8ff;
   --violet: #b59cff;
   --green: #60e0b4;
   --gold: #ffd38a;
   --red: #ff93a6;
-  --primary: #99caff;
-  --on-primary: #061c3a;
-  --glass: rgb(8 15 29 / .92);
+  --primary: #ffdb99;
+  --on-primary: #21182b;
+  --glass: rgb(11 12 25 / .92);
   --shadow: inset 0 1px rgb(255 255 255 / .04), 0 8px 24px rgb(0 5 18 / .2);
   --radius: 19px;
   --gap: clamp(14px, 1.35vw, 22px);
@@ -40,13 +40,13 @@
   --text: #10243e;
   --sub: #384f6f;
   --muted: #536a86;
-  --cyan: #007486;
+  --cyan: #82500a;
   --blue: #165bc3;
   --violet: #7040bb;
   --green: #087351;
   --gold: #955006;
   --red: #b7294a;
-  --primary: #185bcc;
+  --primary: #754505;
   --on-primary: white;
   --glass: rgb(248 251 255 / .92);
   --shadow: 0 3px 10px rgb(37 71 116 / .045);
@@ -168,17 +168,17 @@ button.sync-chip { min-height: 44px; }
 .sidebar,.rightbar { display:grid; gap:var(--gap); min-width:0; }
 .sidebar { position:sticky; top:calc(var(--top) + 20px); }
 .hunter-card {
-  position:relative; isolation:isolate; overflow:hidden; color:#f6faff; border:1px solid #31517b;
-  padding:19px; border-radius:var(--radius); background:#0d2140;
+  position:relative; isolation:isolate; overflow:hidden; color:#f6faff; border:1px solid #60516a;
+  padding:19px; border-radius:var(--radius); background:#15162d;
   display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr); column-gap:12px;
   box-shadow:0 9px 23px rgb(0 25 70 / .09);
 }
 .gate-sky {
   position:absolute; inset:0; z-index:-1;
-  background:linear-gradient(0deg,#0b1a33 1%,transparent 53%),linear-gradient(90deg,#0a2040 6%,#0b2146cf 42%,transparent 83%),
+  background:linear-gradient(0deg,#121325 1%,transparent 53%),linear-gradient(90deg,#131429 6%,#16152ebb 42%,transparent 83%),
     url("assets/night-gate.svg") right top / auto 90% no-repeat;
 }
-.rank-seal { position:relative; width:54px; color:#8feaff; filter:drop-shadow(0 0 9px #54dcff40); }
+.rank-seal { position:relative; width:54px; color:#ffda9b; filter:drop-shadow(0 0 9px #54dcff40); }
 .rank-seal span { position:absolute; inset:0; display:grid; place-items:center; font: 700 1.25rem Orbitron,sans-serif; }
 .rank-seal svg { width:100%; }
 .hunter-id { display:flex; align-items:center; flex-wrap:wrap; width:fit-content; max-width:78%; }
@@ -189,7 +189,7 @@ button.sync-chip { min-height: 44px; }
 .level-row,.xp-bar,.xp-meta { grid-column:1/-1; display:flex; align-items:baseline; gap:4px; }
 .level-row { margin:15px 0 6px; color:#c9ddf7; font-size:.79rem; font-weight:600; }
 .level-row strong { font-size:1rem; color:white; }
-.rank-label { color:#85ecff; letter-spacing:.04em; font-size:.72rem; margin-left:8px; }
+.rank-label { color:#ffda9b; letter-spacing:.04em; font-size:.72rem; margin-left:8px; }
 .xp-meta { justify-content:space-between; font-size:.71rem; font-weight:540; color:#c9ddf7; margin-top:7px; }
 .xp-bar,.meter,.stat-track,.vital-bar,.today-progress,.quest-track,.overload-meter,.onerm-bar {
   overflow:hidden; height:6px; background:var(--track); border-radius:8px;
@@ -198,7 +198,7 @@ button.sync-chip { min-height: 44px; }
 :is(.xp-bar,.meter,.stat-track,.vital-bar,.today-progress,.quest-track,.overload-meter,.onerm-bar)>* {
   display:block; height:100%; border-radius:inherit; background:var(--blue); transition:width .5s var(--ease);
 }
-.xp-bar span { background:linear-gradient(90deg,#509aff,#64f3ff); }
+.xp-bar span { background:linear-gradient(90deg,#b89dfc,#ffda9b); }
 .nav { display:grid; gap:4px; }
 .nav-btn { padding:0 14px; min-height:48px; border-radius:13px; gap:13px; color:var(--sub); font-size:.91rem; text-align:left; }
 .nav-text strong { font-weight:540; }
@@ -825,3 +825,25 @@ strong em,.vital em { color:var(--muted); font-size:.73rem; font-weight:500; }
 .pf-grid .train-field { min-width:0; margin:0; }
 .pf-grid :is(input,select) { min-width:0; width:100%; }
 .food-actions .btn { font-size:.85rem; padding-inline:6px; }
+
+/* ALTAR · Star Stream */
+.brand-text strong { font:700 1.26rem Georgia,serif; letter-spacing:.19em; color:var(--primary); }
+.brand-mark img { border-radius:10px; }
+.view-head h1,.shadow-name,.coach h3 { font-family:Georgia,"Times New Roman",serif; font-weight:500; letter-spacing:-.02em; }
+.view-head h1 { font-size:clamp(1.85rem,4vw,2.45rem); }
+.coach h3 { font-size:1.48rem; }
+.eyebrow { letter-spacing:.13em; }
+:is(.coach,.reader-profile,.shadow-card.is-unlocked) {
+  background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--violet) 12%,transparent),transparent 65%),var(--panel);
+  border-color:color-mix(in srgb,var(--primary) 22%,var(--line));
+}
+.ask-coach { background:linear-gradient(105deg,var(--tint),var(--raised)); color:var(--primary); }
+.ask-coach:before,.shadow-sigil:before { content:"✦"; margin-right:6px; color:var(--primary); }
+.shadow-sigil:before { position:absolute; top:-12px; right:-10px; font-size:1rem; }
+.shadow-name { font-size:1.2rem; line-height:1.2; text-wrap:balance; overflow-wrap:anywhere; }
+#profileDetails { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:16px 0; }
+#profileDetails dt { font-size:.76rem; color:var(--muted); }
+#profileDetails dd { margin:3px 0 0; color:var(--text); font-weight:600; overflow-wrap:anywhere; }
+#profileOrigin { line-height:1.6; }
+#profileSync { margin-top:13px; }
+@media(max-width:420px) { #profileDetails { grid-template-columns:repeat(2,minmax(0,1fr)); } }

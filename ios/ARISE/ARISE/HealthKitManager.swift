@@ -16,6 +16,8 @@ final class HealthKitManager {
     private var ready = false
     private var pendingRoute: String?
     private var pendingCoach: [String: String]?
+    private var readingProfile = false
+    private var waitingForAdmin: (id: String, reply: CheckedContinuation<String, Never>)?
     private var savingWater = false
     private var isSyncing = false
     private var lastWidgetReload = Date.distantPast
@@ -43,8 +45,30 @@ final class HealthKitManager {
 
     func dashboardReady() {
         ready = true
+        refreshProfile()
         if let pendingRoute { openWidget(pendingRoute) }
         deliverCoachRequest()
+    }
+
+    @MainActor func askAdmin(_ question: String) async -> String {
+        guard waitingForAdmin == nil else { return "Please finish your previous question first." }
+        let id = UUID().uuidString
+        return await withCheckedContinuation { reply in
+            waitingForAdmin = (id, reply)
+            pendingCoach = ["id": id, "question": String(question.prefix(600))]
+            if ready { refreshProfile() }
+            deliverCoachRequest()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+                self.completeAdmin(id: id, answer: "Check ALTAR for your answer.")
+            }
+        }
+    }
+
+    func completeAdmin(id: String, answer: String) {
+        guard let waiting = waitingForAdmin, waiting.id == id else { return }
+        waitingForAdmin = nil
+        if pendingCoach?["id"] == id { pendingCoach = nil }
+        waiting.reply.resume(returning: String(answer.prefix(1800)))
     }
 
     func requestCoach(question: String?) {
@@ -54,7 +78,7 @@ final class HealthKitManager {
 
     private func deliverCoachRequest() {
         // Siri can launch the app before the dashboard has mounted its listeners.
-        guard ready, UIApplication.shared.applicationState == .active,
+        guard ready, !readingProfile, UIApplication.shared.isProtectedDataAvailable,
               let webView, let request = pendingCoach else { return }
         pendingCoach = nil
         webView.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('arise:siri', {detail: request}))",
@@ -103,15 +127,52 @@ final class HealthKitManager {
     }
 
     func didBecomeActive() {
+        if ready { refreshProfile() }
         if ready { evaluate(event: "arise:active", detail: [:]) }
         deliverCoachRequest()
+    }
+
+    func refreshProfile() {
+        guard !readingProfile, HKHealthStore.isHealthDataAvailable() else { return }
+        readingProfile = true
+        Task { @MainActor in
+            var details: [String: Any] = [:]
+            if let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth),
+               let age = Calendar.current.dateComponents([.year], from: date, to: Date()).year,
+               (1...120).contains(age) { details["ageYears"] = age }
+            if let sex = try? store.biologicalSex().biologicalSex {
+                switch sex {
+                case .male: details["sex"] = "male"
+                case .female: details["sex"] = "female"
+                case .other: details["sex"] = "other"
+                default: break
+                }
+            }
+            let fields: [(HKQuantityTypeIdentifier, HKUnit, String)] = [
+                (.height, .meterUnit(with: .centi), "heightCM"),
+                (.bodyMass, .gramUnit(with: .kilo), "weightKG")
+            ]
+            for (type, unit, field) in fields {
+                let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(type), predicate: nil)],
+                    sortDescriptors: [SortDescriptor(\HKQuantitySample.endDate, order: .reverse)], limit: 1)
+                if let sample = try? await query.result(for: store).first {
+                    let number = sample.quantity.doubleValue(for: unit)
+                    if number.isFinite && number > 0 { details[field] = (number * 10).rounded() / 10 }
+                }
+            }
+            evaluate(event: "altar:profile", detail: details)
+            DispatchQueue.main.async {
+                self.readingProfile = false
+                self.deliverCoachRequest()
+            }
+        }
     }
 
     private func configureDelivery() {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         if !autoEnabled {
             store.disableAllBackgroundDelivery { _, error in
-                if error != nil { NSLog("ARISE could not disable HealthKit delivery") }
+                if error != nil { NSLog("ALTAR could not disable HealthKit delivery") }
             }
             return
         }
@@ -119,7 +180,7 @@ final class HealthKitManager {
             HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKQuantityType(.dietaryWater)]
         for type in types {
             store.enableBackgroundDelivery(for: type, frequency: .hourly) { success, _ in
-                if !success { NSLog("ARISE could not enable delivery for %@", type.identifier) }
+                if !success { NSLog("ALTAR could not enable delivery for %@", type.identifier) }
             }
         }
     }
@@ -173,7 +234,7 @@ final class HealthKitManager {
         DispatchQueue.main.async { [weak self] in
             self?.webView?.evaluateJavaScript(script) { _, error in
                 if let error = error {
-                    NSLog("ARISE bridge error: \(error.localizedDescription)")
+                    NSLog("ALTAR bridge error: \(error.localizedDescription)")
                 }
             }
         }
@@ -184,6 +245,7 @@ final class HealthKitManager {
     private var readTypes: Set<HKObjectType> {
         var types = Set<HKObjectType>()
         let quantities: [HKQuantityTypeIdentifier] = [
+            .height, .bodyMass,
             .stepCount,
             .dietaryWater,
             .basalEnergyBurned,
@@ -237,6 +299,7 @@ final class HealthKitManager {
                     return
                 }
                 self.configureDelivery()
+                self.refreshProfile()
                 WidgetCenter.shared.reloadAllTimelines()
                 self.sync(exclusions: exclusions)
             }

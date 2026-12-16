@@ -60,7 +60,7 @@
         field("goalCarbs","Carbs · grams","number",info.carbsGrams.goal,'min="0.1" max="9999" step="0.1"')+
         field("goalFat","Fat · grams","number",info.fatGrams.goal,'min="0.1" max="9999" step="0.1"')+
         `<label class="train-field"><span>Food preference</span><select id="goalDiet">${diets.map(d=>`<option ${d===info.preference ? "selected" : ""}>${d}</option>`).join("")}</select></label>
-        <p>Enter your own targets. Leave a field blank to clear that goal. Food logs and goals are included in your ARISE backups.</p>`,
+        <p>Enter your own targets. Leave a field blank to clear that goal. Food logs and goals are included in your ALTAR backups.</p>`,
       actions:[{label:"Cancel"},{label:"Save goals",kind:"primary",onClick:()=>{
         for (const id of ["goalKcal","goalProtein","goalCarbs","goalFat"]) if (!$(id).reportValidity()) return true;
         const goals=ctx.getState().goals;
@@ -107,7 +107,7 @@
         field("mealProtein","Protein · grams","number",meal?.protein,'required min="0" max="9999" step="0.1"')+
         field("mealCarbs","Carbs · grams (optional)","number",meal?.carbs,'min="0" max="9999" step="0.1"')+
         field("mealFat","Fat · grams (optional)","number",meal?.fat,'min="0" max="9999" step="0.1"')+
-        "<p>Use the nutrition values for the portion you ate. ARISE only counts food you log.</p>",actions});
+        "<p>Use the nutrition values for the portion you ate. ALTAR only counts food you log.</p>",actions});
   }
   function mount(ctx) {
     $("foodProfile").onclick=()=>window.FitnessProfile.edit(ctx);

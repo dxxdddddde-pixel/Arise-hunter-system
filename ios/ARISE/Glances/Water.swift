@@ -91,8 +91,8 @@ enum Water {
 
     static func log(_ ml: Int) async throws {
         guard allowed, (1...2000).contains(ml) else {
-            throw NSError(domain: "ARISE", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                "Enable water logging in ARISE → Hydration."])
+            throw NSError(domain: "ALTAR", code: 1, userInfo: [NSLocalizedDescriptionKey:
+                "Enable water logging in ALTAR → Hydration."])
         }
         let now = Date()
         let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: Double(ml)),
@@ -140,7 +140,7 @@ enum Water {
 
     static func remove(_ id: UUID) async throws {
         guard let sample = try await entries().first(where: { $0.uuid == id }), canRemove(sample) else {
-            throw NSError(domain: "ARISE", code: 2, userInfo: [NSLocalizedDescriptionKey:
+            throw NSError(domain: "ALTAR", code: 2, userInfo: [NSLocalizedDescriptionKey:
                 "This entry is unavailable or belongs to another app. Refresh the water log."])
         }
         try await store.delete(sample)

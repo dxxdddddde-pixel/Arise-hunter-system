@@ -85,7 +85,7 @@ final class DriveBackup: NSObject, ASWebAuthenticationPresentationContextProvidi
             } catch Failure.cancelled {
                 message = "Sign-in cancelled."
             } catch Failure.missing {
-                message = "No automatic ARISE backup found in this account."
+                message = "No automatic ALTAR backup found in this account."
             } catch Failure.login {
                 message = connected ? "Disconnect and sign in again." : "Sign-in failed. Check the iOS OAuth client and test users."
             } catch {
@@ -188,7 +188,7 @@ final class DriveBackup: NSObject, ASWebAuthenticationPresentationContextProvidi
         }
         // A new installation or account connection never replaces an older installation's file.
         let boundary = UUID().uuidString
-        let metadata = #"{"name":"ARISE Backup.json","mimeType":"application/json","appProperties":{"arise":"v1"}}"#
+        let metadata = #"{"name":"ALTAR Backup.json","mimeType":"application/json","appProperties":{"arise":"v1"}}"#
         let part = "--\(boundary)\r\nContent-Type: application/json\r\n\r\n"
         let body = part + metadata + "\r\n" + part + json + "\r\n--\(boundary)--\r\n"
         let response = try await drive(URL(string: base + "?uploadType=multipart")!, method: "POST",

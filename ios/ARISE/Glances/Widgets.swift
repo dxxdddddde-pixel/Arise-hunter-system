@@ -28,7 +28,7 @@ enum Glance: String {
         case .overview: return "Today’s personalized strain, recovery and sleep estimates."
         case .hydration: return "Log water directly to Apple Health and track your daily target."
         case .activity: return "Active energy, steps and exercise minutes."
-        case .quests: return "Track daily and weekly quests. Tap to claim available XP in ARISE."
+        case .quests: return "Track daily and weekly scenarios. Tap to claim available XP in ALTAR."
         }
     }
 }
@@ -361,7 +361,7 @@ struct QuestProgress: View {
                 }
             }.frame(height: 6)
         }.accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title) quests")
+            .accessibilityLabel("\(title) scenarios")
             .accessibilityValue(total > 0 ? "\(done) of \(total) complete" : "Awaiting sync")
     }
 
@@ -376,7 +376,7 @@ struct QuestProgress: View {
         if summary.ready > 0 { return "+\(summary.xp) XP ready" }
         if summary.dailyAvailable == 0 { return "Sync today" }
         if summary.dailyDone == summary.dailyAvailable { return "Daily clear" }
-        return "View quests"
+        return "View scenarios"
     }
 
     private var reward: some View {
@@ -400,7 +400,7 @@ struct QuestProgress: View {
                         if let next = summary.next {
                             Text("Next · \(next)")
                         } else {
-                            Text(summary.dailyAvailable == 0 ? "Open ARISE to sync" : "Daily quests complete")
+                            Text(summary.dailyAvailable == 0 ? "Open ALTAR to sync" : "Daily scenarios complete")
                         }
                     }.font(.system(size: 12, weight: .semibold, design: .rounded))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
@@ -419,7 +419,7 @@ struct GlanceView: View {
         if let date = day.recordedOn, !Calendar.current.isDate(date, inSameDayAs: day.date) {
             return date.formatted(.dateTime.month(.abbreviated).day())
         }
-        return glance == .overview ? "TODAY" : glance.rawValue.uppercased()
+        return glance == .overview ? "TODAY" : glance == .quests ? "SCENARIOS" : glance.rawValue.uppercased()
     }
 
     @Environment(\.widgetFamily) var family
@@ -431,7 +431,7 @@ struct GlanceView: View {
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Image(systemName: "diamond.inset.filled").foregroundStyle(HunterTheme.cyan)
-                Text("ARISE").tracking(1).foregroundStyle(.white)
+                Text("ALTAR").tracking(1).foregroundStyle(.white)
                 Text(header)
                     .foregroundStyle(HunterTheme.cyan)
                 Spacer(minLength: 0)
@@ -444,7 +444,7 @@ struct GlanceView: View {
                 } else {
                     Image(systemName: "checklist").foregroundStyle(HunterTheme.cyan)
                     Text("Awaiting sync").font(.caption.bold())
-                    Text("Open ARISE to refresh quests.").font(.caption2).foregroundStyle(HunterTheme.ice)
+                    Text("Open ALTAR to refresh scenarios.").font(.caption2).foregroundStyle(HunterTheme.ice)
                 }
             } else if glance == .hydration {
                 WaterControls(day: day, medium: medium)
@@ -452,7 +452,7 @@ struct GlanceView: View {
                 if day.percentages.isEmpty {
                     Image(systemName: "heart.text.square").foregroundStyle(HunterTheme.cyan)
                     Text("Scores unavailable").font(.caption.bold())
-                    Text("Open ARISE and sync Apple Health.").font(.caption2).foregroundStyle(HunterTheme.ice)
+                    Text("Open ALTAR and sync Apple Health.").font(.caption2).foregroundStyle(HunterTheme.ice)
                 } else {
                     if medium {
                         HStack(spacing: 10) {
@@ -471,7 +471,7 @@ struct GlanceView: View {
             } else if day.values.isEmpty {
                 Image(systemName: "heart.text.square").foregroundStyle(HunterTheme.cyan)
                 Text("No readings yet").font(.caption.bold())
-                Text("Check Apple Health access in ARISE.").font(.caption2).foregroundStyle(HunterTheme.ice)
+                Text("Check Apple Health access in ALTAR.").font(.caption2).foregroundStyle(HunterTheme.ice)
             } else {
                 MetricReadings(day: day, glance: glance, medium: medium)
             }
@@ -503,7 +503,7 @@ extension AriseWidget {
         StaticConfiguration(kind: "ARISE." + glance.rawValue.replacingOccurrences(of: " ", with: ""), provider: DailyProvider(glance: glance)) {
             GlanceView(glance: glance, day: $0)
         }
-        .configurationDisplayName("ARISE · " + glance.rawValue)
+        .configurationDisplayName("ALTAR · " + (glance == .quests ? "Scenarios" : glance.rawValue))
         .description(glance.detail)
         .supportedFamilies([.systemSmall, .systemMedium])
     }

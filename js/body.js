@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // body log + monthly strength ledger
+   ALTAR // body log + monthly strength ledger
    Biometric checkpoints every 14 days and monthly peaks.
    ========================================================= */
 (function () {
@@ -196,7 +196,7 @@
     }, entries[0]);
   }
 
-  /* The Training Grounds set ledger is the source of truth for monthly peaks. */
+  /* The Training Hall set ledger is the source of truth for monthly peaks. */
   function syncFromLogs(state) {
     const t = ensure(state);
     const logs = state.training && Array.isArray(state.training.logs) ? state.training.logs : [];
@@ -637,7 +637,7 @@
     const syncMessage = (peak) => peak
       ? `<strong>ALREADY SYNCED</strong><span>${peak.timed
           ? peak.reps + " SEC · " + peak.weight + " KG"
-          : round1(peak.weight) + " KG × " + peak.reps + " REPS"} · ${esc(D.fmtShort(peak.date))}. Change it by logging or deleting sets in Training Grounds.</span>`
+          : round1(peak.weight) + " KG × " + peak.reps + " REPS"} · ${esc(D.fmtShort(peak.date))}. Change it by logging or deleting sets in Training Hall.</span>`
       : `<strong>MANUAL PEAK</strong><span>Enter the heaviest set for this exercise and month.</span>`;
 
     UI.openModal({
@@ -675,7 +675,7 @@
               return true;
             }
             if (T && T.heaviestFromLedger(s, name, month)) {
-              UI.toast("warn", "ALREADY SYNCED", name + " already has logged sets for " + monthLabel(month) + ". Update them in Training Grounds.");
+              UI.toast("warn", "ALREADY SYNCED", name + " already has logged sets for " + monthLabel(month) + ". Update them in Training Hall.");
               return true;
             }
             const isTimed = overlay.querySelector("#strTimedFlag").value === "1";
@@ -781,7 +781,7 @@
         }
       ]
     });
-    const title = test ? "ARISE // ALERT TEST" : "ARISE // BODY LOG DUE";
+    const title = test ? "ALTAR // ALERT TEST" : "ALTAR // BODY LOG DUE";
     const message = test
       ? "Reminder system active. Real alerts start at the 14-day checkpoint."
       : "Weight + waist checkpoint due. Log it to stop the 2-hour alerts.";

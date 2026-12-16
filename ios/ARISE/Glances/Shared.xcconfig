@@ -1,10 +1,10 @@
 CODE_SIGN_ENTITLEMENTS = ARISE/ARISE.entitlements
 CODE_SIGN_STYLE = Automatic
-CURRENT_PROJECT_VERSION = 7
+CURRENT_PROJECT_VERSION = 8
 MARKETING_VERSION = 1.0
 PRODUCT_NAME = $(TARGET_NAME)
 GENERATE_INFOPLIST_FILE = YES
-INFOPLIST_KEY_CFBundleDisplayName = ARISE
-INFOPLIST_KEY_NSHealthShareUsageDescription = ARISE shows steps, exercise, active energy, sleep and water from Apple Health.
+INFOPLIST_KEY_CFBundleDisplayName = ALTAR
+INFOPLIST_KEY_NSHealthShareUsageDescription = ALTAR shows steps, exercise, active energy, sleep and water from Apple Health.
 SKIP_INSTALL = YES
 SWIFT_VERSION = 5.0

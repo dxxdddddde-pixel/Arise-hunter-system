@@ -84,7 +84,7 @@
   function render(state,today) {
     const p = plan(state,today);
     const demo = state.lastImport?.filename === "demo-archive.json";
-    $("coachDate").textContent = (demo ? "Sample coach" : "Daily coach") + " · " + D.fmtShort(today);
+    $("coachDate").textContent = (demo ? "Sample coach" : "Admin briefing") + " · " + D.fmtShort(today);
     $("coachLog").textContent = state.scoring?.journal?.[today] ? "Edit check-in" : "Check in";
     $("coachTitle").textContent = p.title;
     $("coachReason").textContent = p.reason;
@@ -96,7 +96,7 @@
       <div class="coach-week">${p.trends.map((t,i) => cell(["Recovery","Sleep","Strain"][i],
         t.average == null ? "—" : t.average+"%", t.delta == null ? t.count+"/7 days" : signed(t.delta)+" pts")).join("")}</div>
       <p>Usual strain uses the median of at least five active days in six weeks. Your sleep plan adjusts after seven recorded nights.</p>
-      <p>ARISE suggests a lighter day for low reported energy, an hour below your sleep goal, recovery down 10 points or stress up 15. Comparisons use your 28-day median with at least seven readings. These are coaching estimates.</p>
+      <p>ALTAR suggests a lighter day for low reported energy, an hour below your sleep goal, recovery down 10 points or stress up 15. Comparisons use your 28-day median with at least seven readings. These are coaching estimates.</p>
       <h4>Next-day patterns · 90 days</h4>${p.insights.map(({key,pairs}) =>
         `<div class="coach-habit"><strong>${habits[key]}</strong>${pairs.map((pair,i) =>
           `<span>${i ? "Sleep" : "Recovery"} · ${pair.delta == null ? "" : signed(pair.delta)+" pts · "}${pair.yes} yes / ${pair.no} no</span>`).join("")}</div>`).join("")}
@@ -117,13 +117,13 @@
       for (const k of keys) $("log-"+k).value = typeof entry[k] === "boolean" ? String(Number(entry[k])) : "";
     }
     window.SystemUI.openModal({
-      eyebrow:"Daily coach", title:"Check in",
+      eyebrow:"Admin briefing", title:"Check in",
       body:`<label class="train-field"><span>Day</span><select id="log-day">${days.map((key,i) =>
         `<option value="${key}">${i ? D.fmtFull(key) : "Today"}</option>`).join("")}</select></label>
         ${field("feel","How was your energy?",feelings)}
         ${keys.map(k => field(k,habits[k],["No","Yes"])).join("")}
         <label class="train-field"><span>Usual wake time · all days</span><input type="time" id="log-wake" value="${validWake(prefs.wakeTime) ? prefs.wakeTime : ""}"></label>
-        <p>Save one day at a time. Unanswered items are excluded. Check-ins are included in your ARISE backups.</p>`,
+        <p>Save one day at a time. Unanswered items are excluded. Check-ins are included in your ALTAR backups.</p>`,
       actions:[{label:"Cancel"},{label:"Save",kind:"primary",onClick:() => {
         const s = ctx.getState().scoring, entry = {};
         if ($("log-feel").value) entry.feel = Number($("log-feel").value)+1;
@@ -150,7 +150,7 @@
     today:"Open training", plan:"Review workout plan", progress:"View progress", history:"View set history",
     start:"Start workout", logSet:"Open set form", rest:"Start 90-second rest", checkIn:"Open check-in",
     recovery:"Review recovery", sleep:"Review sleep", strain:"Review strain", hydration:"Open water log",
-    quests:"Review quests", body:"Open body log", gates:"View workouts", status:"View daily activity",
+    quests:"Review scenarios", body:"Open body log", gates:"View workouts", status:"View daily activity",
     sync:"Sync Apple Health", logBody:"Open checkpoint form", food:"Log food", goals:"Set nutrition goals"
   };
   function assistantContext(state, today, water) {
@@ -160,7 +160,7 @@
       const value = window.HealthModel.value(state,today,key);
       return Number.isFinite(value) ? Math.round(value) : null;
     };
-    const entry = state.body?.entries?.at(-1);
+    const profile = window.FitnessProfile.context(state,today);
     const week = Array.from({length:7},(_,i) => state.days[D.keyAdd(today,-i-1)]);
     const average = key => {
       const values = week.map(day => day?.[key]).filter(Number.isFinite);
@@ -175,7 +175,7 @@
       activeKcal:d.activeEnergy ?? null, last7Steps:average("steps"), last7ExerciseMin:average("exerciseMinutes"),
       sleepMin:state.fitnessHistory.inputs[today]?.sleep_min ?? null,
       sleepPlanMin:p.minutes, asleepBy:p.bedtime, waterML:water?.date === today ? water.ml : null,
-      waterGoalML:goals.water, body:entry ? {date:entry.date,kg:entry.weight || null,waistCM:entry.waist || null} : null,
+      waterGoalML:goals.water, profile,
       trends:p.trends.map((t,i) => [["recovery","sleep","strain"][i],t.average,t.delta == null ? null : Math.round(t.delta)]),
       nutrition:window.Nutrition.summary(state,today),
       training:window.SystemTraining.coachSummary(state.training)
@@ -191,10 +191,10 @@
       [/\b(?:rest|break)\b/,"rest"], [/\b(?:start|begin)\b.*\b(?:training|workout|session)\b/,"start"],
       [/\b(?:log|record|add)\b.*\bset\b/,"logSet"], [/\bsync\b/,"sync"], [/\bcheck[ -]?in\b/,"checkIn"],
       [/\b(?:log|record|add)\b.*\b(?:weight|waist|checkpoint)\b/,"logBody"],
-      [/\b(?:water|hydration)\b/,"hydration"], [/\bquests?\b/,"quests"], [/\bbody\b/,"body"],
+      [/\b(?:water|hydration)\b/,"hydration"], [/\b(?:quests?|scenarios?)\b/,"quests"], [/\bbody\b/,"body"],
       [/\brecovery\b/,"recovery"], [/\bsleep\b/,"sleep"], [/\bstrain\b/,"strain"],
       [/\bprogress\b/,"progress"], [/\bplan\b/,"plan"], [/\bset history\b/,"history"],
-      [/\b(?:workout history|workouts|gates)\b/,"gates"], [/\b(?:activity|status)\b/,"status"],
+      [/\b(?:workout history|workouts|gates|stories|story archive)\b/,"gates"], [/\b(?:activity|status)\b/,"status"],
       [/\b(?:workout|training)\b/,"today"]
     ].find(([pattern])=>pattern.test(q));
     return match?.[1] || "none";
@@ -211,7 +211,7 @@
     if (summary.nutrition?.goal) lines.push("The selected training goal is "+summary.nutrition.goal+". For workout advice: gain focuses on progressive strength and muscle building, cut on maintaining strength with manageable volume, recomp on gradual strength progress and consistent activity. Respect recovery, time and the current plan.");
 
     if (nutrition && !/\b(workout|sets?|training|exercises?)\b/i.test(question)) {
-      data={today:summary.today, hour:summary.hour, sampleData:summary.sampleData, nutrition:summary.nutrition,
+      data={today:summary.today, hour:summary.hour, sampleData:summary.sampleData, nutrition:summary.nutrition, profile:summary.profile,
         exerciseMin:summary.exerciseMin, plannedExercises:summary.training?.plannedCount};
       lines.push("Use general food knowledge even without a food log. For meal requests give specific dishes, portions and one practical alternative. Respect preferences and exclusions. For Indian meals consider dal, chana, rajma, tofu, paneer, curd, vegetables, roti or rice as appropriate. Use eggs, fish or meat only if suitable. Give rough estimates only, since portions and oil vary. Do not invent goals. With no entries, ask what was eaten after giving ideas. Logged totals may be incomplete. Never treat activity calories as food eaten. Do not force a full daily target into one meal.");
     }
@@ -241,6 +241,13 @@
     if (!bridge) return;
     let water, id=0, pending=false, timer;
     const turns = [];
+    let voiceID;
+    function answerSiri(answer) {
+      if (!voiceID) return;
+      const id=voiceID;
+      voiceID=null;
+      bridge.postMessage({type:"adminResult",id,answer});
+    }
     window.addEventListener("arise:water", ({detail}) => {
       water = detail.entries?.length ? {date:D.todayKey(), ml:Math.round(detail.entries.reduce((n,e)=>n+e.ml,0))} : null;
     });
@@ -264,6 +271,7 @@
       failed:"Apple Intelligence did not return an answer. Try again."
     };
     function dismiss() {
+      answerSiri("Question cancelled.");
       if (pending) bridge.postMessage({type:"cancelCoach"});
       clearTimeout(timer);
       id++; pending=false;
@@ -299,6 +307,7 @@
       const ok = result.status==="ready" && answer;
       $("answerSource").textContent = ok ? "On-device AI" : "No AI answer";
       $("askReply").textContent = ok ? answer : messages[result.status] || messages.failed;
+      answerSiri($("askReply").textContent);
       if (!ok && !$("askInput").value) $("askInput").value=$("asked").textContent;
       if (ok) {
         turns.push({question:$("asked").textContent,answer:answer.slice(0,900)});
@@ -339,9 +348,9 @@
     }
     function open(voice=false) {
       dismiss();
-      window.SystemUI.openModal({eyebrow:"On-device AI · Private session",title:"Ask ARISE",
+      window.SystemUI.openModal({eyebrow:"On-device AI · Private session",title:"Ask Admin",
         body:`<form id="askForm">
-          <p>Uses activity, sleep, body log, meals, goals and training. Keeps up to three exchanges in memory until ARISE restarts. Never added to backups.</p>
+          <p>Uses activity, sleep, body log, meals, goals and training. Keeps up to three exchanges in memory until ALTAR restarts. Never added to backups.</p>
           <details id="askHistory" hidden><summary>Recent conversation</summary><div id="askTurns"></div></details>
           <button type="button" class="link-btn" id="askClear" hidden>Clear chat</button>
           <div id="askChoices"></div>
@@ -351,7 +360,7 @@
           <input type="text" id="askInput" maxlength="600" autocomplete="off" placeholder="Type your question…" required></label>
           <button class="btn btn-primary" type="submit" id="askSend">Send question</button>
           <small>Check AI suggestions against how you feel. Only tapping an action runs it.</small>
-          <small>With Siri, say “Ask ARISE” and wait for the question prompt. Answers appear here.</small></form>`,
+          <small>Say “Ask Admin in ALTAR” and wait for Siri. For “Ask Admin”, create a shortcut with that name using the Ask Admin action. Siri can speak your answer aloud.</small></form>`,
         actions:[{label:"Close"}]});
       showHistory();
       $("askClear").onclick=()=>{ turns.length=0; open(); };
@@ -376,11 +385,12 @@
       const busy = document.querySelector(".overlay.is-open") &&
         (!$("askForm") || pending || $("askInput").value.trim());
       if (busy) {
+        if (detail.id) bridge.postMessage({type:"adminResult",id:detail.id,answer:"Finish your current task in ALTAR, then ask again."});
         window.SystemUI.toast("warn","Finish your current task","Then ask Siri again.");
         return;
       }
       open(true);
-      if (question) return ask(question);
+      if (question) {voiceID=detail.id;return ask(question);}
       const active = !!ctx.getState().training.activeSession;
       $("answerSource").textContent="Siri shortcut";
       $("askReply").textContent=active ? "You already have a workout in progress." : "Ready to start your workout timer?";

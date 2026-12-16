@@ -355,3 +355,23 @@ test("food logs survive restore and merge independent entries and deletions",()=
   b.deleted.meals[meal.id]=15;
   assert.deepEqual(SystemMerge.merge(merged,b).state.meals.map(m=>m.id),["food-54321"]);
 });
+
+test("Admin uses separate latest checkpoints on every question, including food questions",()=>{
+  const state=D.normalizeState({goals:{profile:{height:180,age:31,weight:70,sex:"male"},gender:"Man"},
+    body:{entries:[{date:"2026-12-01",weight:74,waist:86},{date:"2026-12-15",weight:75,waist:0}]}});
+  const profile=FitnessProfile.context(state,coachDate);
+  assert.equal(profile.weightKG,75);
+  assert.equal(profile.waistCM,86);
+  assert.equal(profile.waistDate,"2026-12-01");
+  assert.equal(profile.bmi,23.1);
+  for(const q of ["What should I eat today?","Plan my workout"]){
+    const prompt=DailyCoach.coachPrompt(q,{today:coachDate,profile},[]);
+    for(const key of ["heightCM","ageYears","sex","gender","weightKG","waistCM"]) assert.ok(prompt.includes(key));
+  }
+});
+test("existing custom reader names and old claim identifiers survive ALTAR rename",()=>{
+  const state=D.normalizeState({hunter:{name:"My reader"},claimed:{"old.gate":true}});
+  assert.equal(state.hunter.name,"My reader");
+  assert.equal(state.claimed["old.gate"],true);
+  assert.equal(D.normalizeState({hunter:{name:"SUNG JIN-WOO"}}).hunter.name,"READER 01");
+});

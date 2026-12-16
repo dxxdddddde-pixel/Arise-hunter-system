@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // training grounds
+   ALTAR // training grounds
    Weekly protocol, set ledger, 1RM, overload and records.
    ========================================================= */
 (function () {

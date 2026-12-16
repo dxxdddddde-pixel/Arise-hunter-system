@@ -89,7 +89,7 @@
       if (action === "save") {
         if (!drive.enabled) return;
         const state = ctx.getState();
-        request.data = JSON.stringify({ app: "ARISE", version: state.version, exportedAt: new Date().toISOString(), state });
+        request.data = JSON.stringify({ app: "ALTAR", version: state.version, exportedAt: new Date().toISOString(), state });
         pending = false;
       }
       drive.busy = true;
@@ -109,7 +109,7 @@
         if (action !== "enable") return send(action);
         SystemUI.openModal({
           title: "Enable automatic Drive backups?",
-          body: `<p>While ARISE is open, changes will save to a readable JSON file in your selected Google Drive account. This includes imported Apple Health records, body measurements, training and hunter progress.</p>
+          body: `<p>While ALTAR is open, changes will save to a readable JSON file in your selected Google Drive account. This includes imported Apple Health records, body measurements, training and reader progress.</p>
             <p>Restore any previous backup first. You can pause uploads or disconnect at any time. Existing Drive files will remain.</p>`,
           actions: [{ label: "CANCEL" }, { label: "ENABLE BACKUP", kind: "primary", onClick: () => send("enable") }]
         });
@@ -127,11 +127,11 @@
       });
       note.textContent = !drive.configured ? "This build needs an iOS Google client ID." :
         (drive.message || (!drive.connected ? "Connect to restore or enable backups." :
-          drive.enabled ? "Automatic backup on while ARISE is open." : "Automatic backup off.")) +
+          drive.enabled ? "Automatic backup on while ALTAR is open." : "Automatic backup off.")) +
         (drive.last ? " Last saved: " + new Date(drive.last).toLocaleString() : "");
       if (!drive.enabled) { clearTimeout(timer); pending = false; }
       else if (!wasEnabled || (pending && !drive.busy)) schedule();
-      if (backup != null) ctx.importBackup(new File([backup], "ARISE Backup.json", { type: "application/json" }));
+      if (backup != null) ctx.importBackup(new File([backup], "ALTAR Backup.json", { type: "application/json" }));
     });
     window.addEventListener("arise:state-changed", schedule);
     window.addEventListener("online", schedule);
@@ -225,7 +225,7 @@
         SystemUI.toast("success", "WATER LOGGED", `${detail.saved} mL saved to Apple Health.`);
       }
       $("#waterMessage").textContent = detail.error || (detail.enabled ?
-        "Choose a serving to log it in Apple Health." : "Allow Water read and write access in Health → Apps and Services → ARISE.");
+        "Choose a serving to log it in Apple Health." : "Allow Water read and write access in Health → Apps and Services → ALTAR.");
       if (!detail.entries) {
         $("#waterEntries").textContent = detail.error || "Refresh to see your water log.";
         total = null;
@@ -288,12 +288,12 @@
   function mount(context) {
     ctx = context;
     window.addEventListener("arise:saveFailed", () => SystemUI.toast("error", "Device save failed",
-      "Keep ARISE open. Unlock your iPhone and check available storage before trying again."));
+      "Keep ALTAR open. Unlock your iPhone and check available storage before trying again."));
     mountWater();
     mountDrive();
     $(".health-panel").hidden = false;
     window.addEventListener("arise:backup", ({ detail }) => {
-      if (detail === "saved") SystemUI.toast("success", "BACKUP SAVED", "Check that the file has finished uploading in Drive before deleting ARISE.");
+      if (detail === "saved") SystemUI.toast("success", "BACKUP SAVED", "Check that the file has finished uploading in Drive before deleting ALTAR.");
       if (detail === "failed") SystemUI.toast("error", "EXPORT FAILED", "Try saving again from Data Link.");
     });
     $("#healthLiveBtn").addEventListener("click", enableLiveSync);
@@ -311,7 +311,7 @@
       refreshTimer = setTimeout(refreshHealth, Math.max(3000, lastAttempt + 61000 - Date.now()));
     });
     $(".note-panel p:last-child").textContent =
-      "After the first sync, Auto Sync refreshes on launch, on return and every 15 minutes while open. Change access in Health → profile → Apps and Services → ARISE.";
+      "After the first sync, Auto Sync refreshes on launch, on return and every 15 minutes while open. Change access in Health → profile → Apps and Services → ALTAR.";
     window.addEventListener("arise:status", ({ detail }) => {
       if (typeof detail.autoEnabled === "boolean") autoEnabled = detail.autoEnabled;
       available = detail.available;
@@ -330,7 +330,7 @@
       autoArchive = null;
       if (automatic && !mayApply) { ctx.render(); return; }
       if (!Object.keys(detail.days).length && !detail.workouts.length) {
-        error = "No readable records in this sync window. Check Health → profile → Apps and Services → ARISE, then sync again.";
+        error = "No readable records in this sync window. Check Health → profile → Apps and Services → ALTAR, then sync again.";
         ctx.render();
         return;
       }

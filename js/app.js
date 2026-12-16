@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // application controller
+   ALTAR // application controller
    ========================================================= */
 (function () {
   "use strict";
@@ -97,7 +97,7 @@
     try {
       result = D.buildLiveResult(snapshot);
     } catch (err) {
-      console.error("ARISE live snapshot failed", err);
+      console.error("ALTAR live snapshot failed", err);
       if (!automatic) UI.toast("error", "SNAPSHOT FAILED", err && err.message ? err.message : "Apple Health returned an unreadable snapshot.");
       return false;
     }
@@ -171,9 +171,9 @@
     const confirm = typeof onConfirm === "function" ? onConfirm : (incoming) => commitResult(incoming, false);
     UI.openModal({
       title: "Replace Active Archive?",
-      body: `<p>An existing archive holds <strong>${oldDays} days</strong> and <strong>${oldGates} gates</strong>.</p>
+      body: `<p>An existing archive holds <strong>${oldDays} days</strong> and <strong>${oldGates} workouts</strong>.</p>
              <p>The incoming archive <strong>${UI.escape(result.meta.source || "health archive")}</strong> contains <strong>${UI.escape(summary.text)}</strong>.</p>
-             <p>Importing will overwrite movement, sleep and workout history. Your hunter identity, claimed quest XP and preferences are preserved.</p>`,
+             <p>Importing will overwrite movement, sleep and workout history. Your reader identity, claimed scenario XP and preferences are preserved.</p>`,
       actions: [
         { label: "CANCEL" },
         { label: "REPLACE ARCHIVE", kind: "primary", onClick: () => { confirm(result); } }
@@ -217,7 +217,7 @@
       UI.working(false);
       commitResult(result, true);
     } catch (err) {
-      console.error("ARISE demo failed", err);
+      console.error("ALTAR demo failed", err);
       UI.working(false);
       sfx.error();
       UI.toast("error", "SIMULATION FAILED", err.message || "Could not generate the demo archive.");
@@ -231,7 +231,7 @@
       UI.openModal({
         title: "Load Simulated Archive?",
         body: `<p>This loads 40 days of realistic health data so you can preview the full interface.</p>
-               <p>Your current archive will be <strong>replaced</strong>. Identity and quest bonuses are preserved.</p>`,
+               <p>Your current archive will be <strong>replaced</strong>. Identity and scenario bonuses are preserved.</p>`,
         actions: [
           { label: "CANCEL" },
           { label: "LOAD DEMO", kind: "primary", onClick: () => runDemo() }
@@ -265,7 +265,7 @@
     UI.haptic("success");
     UI.addLog(state, "good", `${title} claimed (+${xp} XP).`);
     sfx.claim();
-    levelUpIfNeeded(before, "quest clearance");
+    levelUpIfNeeded(before, "scenario completion");
   }
 
   /* ---------------------------------------------------------
@@ -273,9 +273,9 @@
      --------------------------------------------------------- */
   function editName() {
     UI.openModal({
-      title: "Edit Hunter Identifier",
+      title: "Edit Reader Identifier",
       body: `<p>The System will address you by this designation.</p>
-             <input class="modal-input" id="nameInput" maxlength="22" value="${UI.escape(state.hunter.name || "")}" aria-label="Hunter name" />`,
+             <input class="modal-input" id="nameInput" maxlength="22" value="${UI.escape(state.hunter.name || "")}" aria-label="Reader name" />`,
       actions: [
         { label: "CANCEL" },
         {
@@ -291,7 +291,7 @@
             state.hunter.name = value.slice(0, 22);
             if (!commit("settings")) return true;
             UI.toast("success", "IDENTITY UPDATED", "The System will now address you as " + state.hunter.name + ".");
-            UI.addLog(state, "good", "Hunter identifier updated to " + state.hunter.name + ".");
+            UI.addLog(state, "good", "Reader identifier updated to " + state.hunter.name + ".");
             sfx.confirm();
           }
         }
@@ -314,9 +314,9 @@
   function purgeData() {
     const days = Object.keys(state.days).length;
     UI.openModal({
-      title: "Purge Hunter Archive?",
-      body: `<p>This deletes <strong>${days} days</strong> of metrics and <strong>${(state.workouts || []).length} gates</strong>, along with score settings, references, quest claims and local history.</p>
-             <p>Your identifier, audio preference, Training Grounds protocol, Body Log records and link settings are retained. This cannot be undone — export a backup first if you need one.</p>`,
+      title: "Purge Reader Archive?",
+      body: `<p>This deletes <strong>${days} days</strong> of metrics and <strong>${(state.workouts || []).length} workouts</strong>, along with score settings, references, scenario claims and local history.</p>
+             <p>Your identifier, audio preference, Training Hall protocol, Body Log records and link settings are retained. This cannot be undone — export a backup first if you need one.</p>`,
       actions: [
         { label: "CANCEL" },
         {
@@ -329,7 +329,7 @@
             if (!commit("health")) return true;
             UI.setView("status");
             UI.toast("warn", "ARCHIVE PURGED", "The status window has been reset. Awaiting a new sync.");
-            UI.addLog(state, "bad", "Hunter archive purged by operator.");
+            UI.addLog(state, "bad", "Reader archive purged by operator.");
             sfx.error();
           }
         }
@@ -340,31 +340,31 @@
   function exportBackup() {
     if (H?.exportBackup) {
       UI.openModal({
-        title: "Save Hunter Backup?",
+        title: "Save Reader Backup?",
         body: `<p>This JSON file includes your progress, training, body records and imported Apple Health data. Anyone with access to the file can read it.</p>
                <p>Choose a private folder in Google Drive or save on this iPhone.</p>`,
         actions: [
           { label: "CANCEL" },
           { label: "CHOOSE FOLDER", kind: "primary", onClick: () => {
-            H.exportBackup(JSON.stringify({ app: "ARISE", version: state.version, exportedAt: new Date().toISOString(), state }));
+            H.exportBackup(JSON.stringify({ app: "ALTAR", version: state.version, exportedAt: new Date().toISOString(), state }));
           } }
         ]
       });
       return;
     }
     try {
-      const payload = { app: "ARISE", version: state.version, exportedAt: new Date().toISOString(), state };
+      const payload = { app: "ALTAR", version: state.version, exportedAt: new Date().toISOString(), state };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "arise-hunter-backup-" + D.todayKey() + ".json";
+      a.download = "altar-backup-" + D.todayKey() + ".json";
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       UI.toast("success", "BACKUP CREATED", "Your hunter archive was exported as JSON.");
-      UI.addLog(state, "good", "Hunter backup exported.");
+      UI.addLog(state, "good", "Reader backup exported.");
     } catch (err) {
       UI.toast("error", "EXPORT FAILED", "The browser blocked the download.");
     }
@@ -380,7 +380,7 @@
         const payload = JSON.parse(String(reader.result || ""));
         next = payload && typeof payload === "object" && payload.state ? payload.state : payload;
       } catch (err) {
-        UI.toast("error", "INVALID BACKUP", "This is not a valid ARISE JSON backup.");
+        UI.toast("error", "INVALID BACKUP", "This is not a valid ALTAR JSON backup.");
         return;
       }
       const record = value => !!value && typeof value === "object" && !Array.isArray(value);
@@ -393,7 +393,7 @@
           (next.lastImport?.metrics != null && !Array.isArray(next.lastImport.metrics)) ||
           (next.scoring != null && (!record(next.scoring) ||
             [next.scoring.rest, next.scoring.references, next.scoring.efforts].some(v => v != null && !record(v))))) {
-        UI.toast("error", "INVALID BACKUP", "No ARISE archive was found in that file.");
+        UI.toast("error", "INVALID BACKUP", "No ALTAR archive was found in that file.");
         return;
       }
       const restored = D.normalizeState(next);
@@ -407,7 +407,7 @@
       }
       const dayCount = Object.keys(restored.days).length;
       UI.openModal({
-        title: "Restore Hunter Archive?",
+        title: "Restore Reader Archive?",
         body: `<p>This replaces the current archive with <strong>${dayCount} days</strong> of metrics,
                training progress and Body Log records from the backup.</p>
                <p>Your current local data will be overwritten. Export a backup first if you need to keep it.</p>`,
@@ -426,7 +426,7 @@
               UI.render(state);
               UI.setView("status");
               UI.toast("success", "ARCHIVE RESTORED", dayCount + " days recovered from the backup.");
-              UI.addLog(state, "good", "Hunter archive restored from JSON backup: " + dayCount + " days.");
+              UI.addLog(state, "good", "Reader archive restored from JSON backup: " + dayCount + " days.");
               sfx.confirm();
             }
           }
@@ -441,7 +441,7 @@
     const secure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
     if (!secure) return;
     navigator.serviceWorker.register("./sw.js", { scope: "./" })
-      .catch((err) => console.info("ARISE: offline cache unavailable", err));
+      .catch((err) => console.info("ALTAR: offline cache unavailable", err));
   }
 
   /* ---------------------------------------------------------
@@ -631,7 +631,7 @@
   function init() {
     if (window.ariseReadFailed) {
       document.body.innerHTML = `<main class="panel" role="alert"><h1>Archive unavailable</h1>
-        <p class="panel-note">Your saved data could not be opened. Check available storage and reopen ARISE.</p>
+        <p class="panel-note">Your saved data could not be opened. Check available storage and reopen ALTAR.</p>
         <button class="btn btn-primary">Try again</button></main>`;
       $("button").onclick = () => location.reload();
       return;

@@ -1,5 +1,5 @@
 /* =========================================================
-   ARISE // UI renderer
+   ALTAR // UI renderer
    ========================================================= */
 (function () {
   "use strict";
@@ -131,7 +131,7 @@
       })
       .join("");
 
-    return `<svg viewBox="0 0 260 220" role="img" aria-label="Hunter attribute chart">
+    return `<svg viewBox="0 0 260 220" role="img" aria-label="Reader attribute chart">
       ${grid}${axes}
       <polygon class="radar-shape" points="${shapePts}"/>
       ${dots}${labelsOut}
@@ -147,7 +147,7 @@
     document.body.dataset.rank = rank.key;
 
     const nameEl = $("#hunterName");
-    if (nameEl) nameEl.textContent = state.hunter.name || "UNKNOWN HUNTER";
+    if (nameEl) nameEl.textContent = state.hunter.name || "UNKNOWN READER";
     const lv = $("#levelNum");
     if (lv) lv.textContent = String(lvl.level);
     const letter = $("#rankLetter");
@@ -174,7 +174,7 @@
     if (nextText) {
       nextText.textContent = rank.nextLevel
         ? "Reach LV. " + rank.nextLevel + " to ascend to " + rank.nextName + "."
-        : "The Monarch ceiling is yours. Continue to compound power.";
+        : "The Star Stream has recorded your final chapter.";
     }
 
     const left = Math.max(0, dash.quests.dailyAvailable - dash.quests.dailyDone);
@@ -186,7 +186,7 @@
     $("#questActions").hidden = !ready;
     $("#claimSummary").textContent = `${ready} ${ready === 1 ? "reward" : "rewards"} ready`;
     $("#claimAll").textContent = `Claim all · +${reward} XP`;
-    $("#briefReward").textContent = reward ? `${reward} XP ready` : left ? "View quests" : "All claimed";
+    $("#briefReward").textContent = reward ? `${reward} XP ready` : left ? "View scenarios" : "All claimed";
     $$(".quest-badge").forEach((badge) => {
       badge.textContent = String(ready);
       badge.hidden = !ready;
@@ -349,7 +349,7 @@
     const recent = dash.workouts.slice(0, 4);
     if (!recent.length) {
       $("#recentGates").innerHTML = `<div class="recent-gates-title"><span class="eyebrow">RECENT CLEARANCE</span></div>
-        <p class="empty-list">Sync a workout from Apple Health to see your first cleared gate.</p>`;
+        <p class="empty-list">Sync a workout from Apple Health to see your first completed chapter.</p>`;
       return;
     }
     $("#recentGates").innerHTML = `<div class="recent-gates-title">
@@ -483,7 +483,7 @@
   function renderArmy(dash) {
     const level = dash.level.level;
     const unlocked = D.SHADOWS.filter((s) => level >= s.level);
-    $("#armyCount").textContent = unlocked.length + " / " + D.SHADOWS.length + " SUMMONED";
+    $("#armyCount").textContent = unlocked.length + " / " + D.SHADOWS.length + " CONNECTED";
     const visible = D.SHADOWS.filter(s => armyFilter === "all" || (level >= s.level) === (armyFilter === "unlocked"));
     $("#armyGrid").innerHTML = visible.map((s) => {
       const open = level >= s.level;
@@ -493,9 +493,9 @@
         <div class="shadow-name">${esc(s.name)}</div>
         <div class="shadow-epithet">${esc(s.epithet)}</div>
         <p class="shadow-role">${open ? esc(s.role) : "An unknown presence waits beyond your current limit."}</p>
-        <div class="shadow-status">${open ? "BOUND TO YOUR SHADOW" : "REQUIRES LV. " + s.level}</div>
+        <div class="shadow-status">${open ? "SPONSOR CONNECTED" : "REQUIRES LV. " + s.level}</div>
       </article>`;
-    }).join("") || `<p class="empty-list">${armyFilter === "locked" ? "Every shadow has been summoned." : "Reach level 5 to summon your first shadow."}</p>`;
+    }).join("") || `<p class="empty-list">${armyFilter === "locked" ? "Every constellation has connected." : "Reach level 5 to meet your first constellation."}</p>`;
   }
 
   function filterArmy(filter) {
@@ -566,7 +566,7 @@
       } else {
         status.innerHTML = `<div class="import-status-mark">!</div><div>
              <strong>NO ARCHIVE DETECTED</strong>
-              <p>Import a backup or load the demo to initialize scores, stats and quests.</p>
+              <p>Import a backup or load the demo to initialize scores, stats and scenarios.</p>
            </div>`;
       }
     }
@@ -671,13 +671,13 @@
      --------------------------------------------------------- */
   // Keep destinations stable between visits. Only the three middle tabs are editable.
   const destinations = {
-    status: ["Status", "Status", "Hunter vitals"],
+    status: ["Status", "Status", "Reader vitals"],
     hydration: ["Water", "Hydration", "Log water and set your target"],
-    training: ["Train", "Training Grounds", "Workouts and sets"],
-    quests: ["Quests", "Quests", "Daily and weekly rewards"],
+    training: ["Train", "Training Hall", "Workouts and sets"],
+    quests: ["Scenarios", "Scenarios", "Daily and weekly rewards"],
     body: ["Body", "Body Log", "Checkpoints and strength"],
-    gates: ["Gates", "Gate Log", "Workout history"],
-    army: ["Army", "Shadow Army", "Unlocked allies"],
+    gates: ["Stories", "Story Archive", "Workout history"],
+    army: ["Stars", "Constellations", "Unlocked allies"],
     link: ["Link", "Data Link", "Apple Health and backups"]
   };
 
@@ -804,7 +804,7 @@
     if (location.hash !== "#" + view) {
       try { history.replaceState(null, "", "#" + view); } catch (err) { /* file protocol */ }
     }
-    document.title = "ARISE // " + destinations[view][1];
+    document.title = "ALTAR // " + destinations[view][1];
     if (view === "hydration") window.dispatchEvent(new Event("arise:waterRefresh"));
     window.scrollTo(0, restoreY || 0);
   }
@@ -895,14 +895,13 @@
     const overlay = $("#levelup");
     if (!overlay) return;
     $("#luLevel").textContent = String(info.level);
-    const rankName = info.rank.name === "NATIONAL LEVEL" ? "NATIONAL LEVEL HUNTER" :
-      info.rank.name === "MONARCH" ? "SHADOW MONARCH" : info.rank.name + " HUNTER";
+    const rankName = info.rank.name;
     $("#luRank").textContent = rankName;
     if (newShadows && newShadows.length) {
       const names = newShadows.map((s) => s.name).join(" · ");
       $("#luCopy").textContent = (newShadows.length === 1
-        ? "A new shadow answers your call — " + names + ", " + newShadows[0].epithet + "."
-        : "New shadows answer your call — " + names + ".");
+        ? "A constellation is watching — " + names + ", " + newShadows[0].epithet + "."
+        : "New constellations are watching — " + names + ".");
     } else {
       $("#luCopy").textContent = "Your body has adapted. New strength is available to you.";
     }

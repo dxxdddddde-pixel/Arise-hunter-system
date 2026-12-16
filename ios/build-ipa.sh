@@ -45,6 +45,8 @@ test -s "$APP/Web/js/coach.js"
 test -s "$APP/Web/js/nutrition.js"
 test -s "$APP/Web/js/profile.js"
 test -d "$APP/Metadata.appintents"
+test -s "$APP/PrivacyInfo.xcprivacy"
+test "$(plutil -extract CFBundleDisplayName raw "$APP/Info.plist")" = "ALTAR"
 test -s "$WIDGETS/night-gate.png"
 test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$WIDGETS/Info.plist")" = "com.apple.widgetkit-extension"
 for target in "$WIDGETS" "$APP"; do
