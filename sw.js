@@ -1,37 +1,36 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "altar-reader-v42";
+const CACHE = "altar-reader-v43";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=42",
+  "./styles.css?v=43",
   "./assets/night-gate.svg",
   "./manifest.webmanifest",
-  "./firebase-config.js?v=42",
-  "./assets/fonts.css?v=42",
+  "./firebase-config.js?v=43",
+  "./assets/fonts.css?v=43",
   "./assets/fonts/Orbitron-500.woff2",
   "./assets/fonts/Inter-latin.woff2",
+  "./assets/icons/altar-star-stream.png",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/apple-touch-icon.png",
   "./assets/icons/favicon-32.png",
-  "./js/scoring.js?v=42",
-  "./js/health-model.js?v=42",
-  "./js/data.js?v=42",
-  "./js/ui.js?v=42",
-  "./js/profile.js?v=42",
-  "./js/nutrition.js?v=42",
-  "./js/coach.js?v=42",
-  "./js/score-details.js?v=42",
-  "./js/training.js?v=42",
-  "./js/body.js?v=42",
-  "./js/merge.js?v=42",
-  "./js/cloud.js?v=42",
-  "./js/app.js?v=42"
+  "./js/scoring.js?v=43",
+  "./js/health-model.js?v=43",
+  "./js/data.js?v=43",
+  "./js/ui.js?v=43",
+  "./js/profile.js?v=43",
+  "./js/score-details.js?v=43",
+  "./js/training.js?v=43",
+  "./js/body.js?v=43",
+  "./js/merge.js?v=43",
+  "./js/cloud.js?v=43",
+  "./js/app.js?v=43"
 ].map(abs);
 
 self.addEventListener("install", (event) => {

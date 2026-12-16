@@ -40,8 +40,6 @@
     return num(value, units[key] || " AU");
   }
   function render(dash) {
-    window.DailyCoach.render(ctx.getState(), dash.today);
-    window.Nutrition.render(ctx.getState(), dash.today);
     window.FitnessProfile.render(ctx.getState());
     const data = dash.modelData, date = dash.activeKey, result = data.history.results[date];
     $("#fitnessMetrics").innerHTML = tiles.map(key => {
@@ -296,10 +294,7 @@
   }
   function mount(context) {
     ctx = context;
-    $("#coachLog").onclick = () => window.DailyCoach.checkIn(ctx);
-    window.Nutrition.mount(ctx);
     window.FitnessProfile.mount(ctx);
-    window.DailyCoach.mountAssistant(ctx);
     $("#scoreSettings").onclick = settings;
     $("#fitnessMetrics").onclick = e => {
       const b = e.target.closest("[data-metric-detail]");

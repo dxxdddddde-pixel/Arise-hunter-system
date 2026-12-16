@@ -9,13 +9,13 @@ dest = Path(sys.argv[1])
 (dest / "js").mkdir(parents=True)
 if dest.name == "Web" and dest.parent.suffix == ".app":
     shutil.copyfile(root / "ios/ARISE/ARISE/PrivacyInfo.xcprivacy", dest.parent / "PrivacyInfo.xcprivacy")
-shutil.copytree(root / "assets", dest / "assets")
+shutil.copytree(root / "assets", dest / "assets", ignore=shutil.ignore_patterns("*-source.png", "dashboard-logo.png", "*.cjs", "icon.svg"))
 shutil.copyfile(root / "styles.css", dest / "styles.css")
 
 
 # Only bundle the dashboard and the native adapter. No third-party code runs
 # in the WebView that receives HealthKit data.
-scripts = ["scoring", "health-model", "data", "ui", "profile", "nutrition", "coach", "score-details", "training", "body", "apple-health", "app"]
+scripts = ["scoring", "health-model", "data", "ui", "profile", "score-details", "training", "body", "apple-health", "app"]
 for name in scripts:
     folder = "ios" if name == "apple-health" else "js"
     shutil.copyfile(root / folder / f"{name}.js", dest / "js" / f"{name}.js")

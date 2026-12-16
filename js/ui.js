@@ -967,7 +967,6 @@
   }
 
   function closeModal() {
-    if ($("#askForm")) window.dispatchEvent(new Event("arise:coachClosed"));
     const overlay = $("#modal");
     if (!overlay) return;
     overlay.classList.remove("is-open");

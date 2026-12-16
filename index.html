@@ -14,20 +14,14 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="assets/icons/apple-touch-icon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/fonts.css?v=42" />
-  <link rel="stylesheet" href="styles.css?v=42" />
+  <link rel="stylesheet" href="assets/fonts.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=43" />
 </head>
 <body data-rank="E">
   <div class="app-shell" id="app">
     <header class="topbar">
       <button class="brand" data-view="status" aria-label="ALTAR · Open status">
-        <span class="brand-mark" aria-hidden="true">
-          <img src="assets/icons/apple-touch-icon.png" alt="" width="34" height="34" style="display:block;">
-        </span>
-        <span class="brand-text">
-          <strong>ALTAR</strong>
-          <small>STAR STREAM</small>
-        </span>
+        <img src="assets/icons/altar-star-stream.png" width="123" height="41" alt="ALTAR">
       </button>
 
       <div class="topbar-mid">
@@ -205,32 +199,6 @@
             <button class="score-card" data-score="sleep" id="cardSleep" aria-haspopup="dialog">Sleep</button>
           </div>
           <p class="score-hint">Tap a score to see its readings and seven-day trend.</p>
-          <article class="panel coach" aria-labelledby="coachTitle">
-            <div class="panel-head"><p class="eyebrow" id="coachDate">Admin briefing</p>
-              <button class="link-btn" id="coachLog" aria-haspopup="dialog">Check in</button></div>
-            <h3 id="coachTitle"></h3>
-            <p id="coachReason"></p>
-            <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask Admin</button>
-            <div id="coachPlan"></div>
-            <details id="coachHistory"><summary>Weekly trends &amp; habit insights</summary>
-              <div id="coachInsights"></div>
-            </details>
-          </article>
-          <article class="panel" aria-labelledby="foodTitle">
-            <div class="panel-head"><h3 id="foodTitle">Nutrition today</h3>
-              <button class="link-btn" id="foodGoals" aria-haspopup="dialog">Set goals</button></div>
-            <div id="foodTotals"></div>
-            <button id="foodProfile" class="link-btn" aria-haspopup="dialog">Profile &amp; goal calculator</button>
-            <p class="panel-note" id="goalWorkout" hidden></p>
-            <div class="food-actions">
-              <button class="btn btn-ghost" id="foodAdd" aria-haspopup="dialog">+ Log food</button>
-              <button class="btn btn-ghost" id="foodAsk" aria-haspopup="dialog" hidden>Meal ideas</button>
-            </div>
-            <details id="foodHistory"><summary>Food log</summary>
-              <label class="train-field"><span>View date</span><input id="foodDay" type="date"></label>
-              <div id="foodList"></div>
-            </details>
-          </article>
           <article class="panel" id="fitnessPanel">
             <div class="panel-head">
               <div><p class="eyebrow">Personal estimates</p><h3>Daily balance</h3></div>
@@ -450,7 +418,6 @@
             </div>
             <button class="btn btn-ghost" data-train="finish-workout">Finish</button>
           </div>
-          <button class="btn ask-coach" aria-haspopup="dialog" hidden>Ask Admin about this workout</button>
           <div id="restTimer" hidden class="action-line">
             <div><p class="eyebrow">Rest timer</p><strong role="timer" id="restTime"></strong></div>
             <button class="btn btn-ghost" id="extendRest" aria-label="Add 15 seconds">+15 s</button>
@@ -1041,19 +1008,17 @@
   <input type="file" id="backupInput" accept=".json,application/json" hidden />
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="firebase-config.js?v=42"></script>
-  <script src="js/scoring.js?v=42"></script>
-  <script src="js/health-model.js?v=42"></script>
-  <script src="js/data.js?v=42"></script>
-  <script src="js/ui.js?v=42"></script>
-  <script src="js/profile.js?v=42"></script>
-  <script src="js/nutrition.js?v=42"></script>
-  <script src="js/coach.js?v=42"></script>
-  <script src="js/score-details.js?v=42"></script>
-  <script src="js/training.js?v=42"></script>
-  <script src="js/body.js?v=42"></script>
-  <script src="js/merge.js?v=42"></script>
-  <script src="js/cloud.js?v=42"></script>
-  <script src="js/app.js?v=42"></script>
+  <script src="firebase-config.js?v=43"></script>
+  <script src="js/scoring.js?v=43"></script>
+  <script src="js/health-model.js?v=43"></script>
+  <script src="js/data.js?v=43"></script>
+  <script src="js/ui.js?v=43"></script>
+  <script src="js/profile.js?v=43"></script>
+  <script src="js/score-details.js?v=43"></script>
+  <script src="js/training.js?v=43"></script>
+  <script src="js/body.js?v=43"></script>
+  <script src="js/merge.js?v=43"></script>
+  <script src="js/cloud.js?v=43"></script>
+  <script src="js/app.js?v=43"></script>
 </body>
 </html>

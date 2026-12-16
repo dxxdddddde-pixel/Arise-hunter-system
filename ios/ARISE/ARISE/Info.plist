@@ -48,7 +48,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>ALTAR calculates personal scores from activity, workout effort, sleep, heartbeat intervals, heart and breathing rates, blood oxygen, wrist temperature and cardio fitness. Height, weight, age and biological sex personalize your profile and on-device answers. ALTAR tracks water and its Hydration widget logs intake to Apple Health. Optional backups include imported records.</string>
+	<string>ALTAR calculates personal scores from activity, workout effort, sleep, heartbeat intervals, heart and breathing rates, blood oxygen, wrist temperature and cardio fitness. Height, weight, age and biological sex personalize your profile. ALTAR tracks water and its Hydration widget logs intake to Apple Health. Optional backups include imported records.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Save the water you log from ALTAR or its Hydration widget to Apple Health.</string>
 	<key>UILaunchScreen</key>

@@ -41,8 +41,9 @@ for script in scoring health-model data; do
   cmp "$WIDGETS/$script.js" "$APP/Web/js/$script.js"
 done
 test -s "$APP/Web/js/score-details.js"
-test -s "$APP/Web/js/coach.js"
-test -s "$APP/Web/js/nutrition.js"
+test -s "$APP/Web/assets/icons/altar-star-stream.png"
+test ! -e "$APP/Web/js/coach.js"
+test ! -e "$APP/Web/js/nutrition.js"
 test -s "$APP/Web/js/profile.js"
 test -d "$APP/Metadata.appintents"
 test -s "$APP/PrivacyInfo.xcprivacy"

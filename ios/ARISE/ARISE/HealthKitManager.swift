@@ -15,9 +15,8 @@ final class HealthKitManager {
     private weak var webView: WKWebView?
     private var ready = false
     private var pendingRoute: String?
-    private var pendingCoach: [String: String]?
+    private var pendingWorkout = false
     private var readingProfile = false
-    private var waitingForAdmin: (id: String, reply: CheckedContinuation<String, Never>)?
     private var savingWater = false
     private var isSyncing = false
     private var lastWidgetReload = Date.distantPast
@@ -47,42 +46,18 @@ final class HealthKitManager {
         ready = true
         refreshProfile()
         if let pendingRoute { openWidget(pendingRoute) }
-        deliverCoachRequest()
+        deliverWorkout()
     }
 
-    @MainActor func askAdmin(_ question: String) async -> String {
-        guard waitingForAdmin == nil else { return "Please finish your previous question first." }
-        let id = UUID().uuidString
-        return await withCheckedContinuation { reply in
-            waitingForAdmin = (id, reply)
-            pendingCoach = ["id": id, "question": String(question.prefix(600))]
-            if ready { refreshProfile() }
-            deliverCoachRequest()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
-                self.completeAdmin(id: id, answer: "Check ALTAR for your answer.")
-            }
-        }
+    func requestWorkout() {
+        pendingWorkout = true
+        deliverWorkout()
     }
 
-    func completeAdmin(id: String, answer: String) {
-        guard let waiting = waitingForAdmin, waiting.id == id else { return }
-        waitingForAdmin = nil
-        if pendingCoach?["id"] == id { pendingCoach = nil }
-        waiting.reply.resume(returning: String(answer.prefix(1800)))
-    }
-
-    func requestCoach(question: String?) {
-        pendingCoach = question.map { ["question": String($0.prefix(600))] } ?? ["action": "start"]
-        deliverCoachRequest()
-    }
-
-    private func deliverCoachRequest() {
-        // Siri can launch the app before the dashboard has mounted its listeners.
-        guard ready, !readingProfile, UIApplication.shared.isProtectedDataAvailable,
-              let webView, let request = pendingCoach else { return }
-        pendingCoach = nil
-        webView.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('arise:siri', {detail: request}))",
-                                    arguments: ["request": request], in: nil, in: .page, completionHandler: nil)
+    private func deliverWorkout() {
+        guard pendingWorkout, ready, webView != nil, UIApplication.shared.isProtectedDataAvailable else { return }
+        pendingWorkout = false
+        evaluate(event: "arise:siri", detail: ["action": "start"])
     }
 
     func openWidget(_ route: String) {
@@ -129,7 +104,7 @@ final class HealthKitManager {
     func didBecomeActive() {
         if ready { refreshProfile() }
         if ready { evaluate(event: "arise:active", detail: [:]) }
-        deliverCoachRequest()
+        deliverWorkout()
     }
 
     func refreshProfile() {
@@ -163,7 +138,6 @@ final class HealthKitManager {
             evaluate(event: "altar:profile", detail: details)
             DispatchQueue.main.async {
                 self.readingProfile = false
-                self.deliverCoachRequest()
             }
         }
     }

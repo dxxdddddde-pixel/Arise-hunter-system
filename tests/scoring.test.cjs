@@ -227,147 +227,15 @@ test("iOS effort import uses a single snapshot and widget refresh starts from no
 });
 
 require("../js/profile.js");
-require("../js/nutrition.js");
-require("../js/merge.js");
-require("../js/coach.js");
-const coachDate = "2026-12-15";
-function coachState() {
-  return { scoring:{journal:{},wakeTime:"06:30"}, fitnessHistory:{sleepGoalMin:480,inputs:{},results:{}} };
-}
-function coachDay(state,age,recovery,sleep=80,strain=null,stress=null) {
-  const date=D.keyAdd(coachDate,-age);
-  state.fitnessHistory.results[date]={recovery:{score:recovery},sleep:{score:sleep},training:{strain},stress:{score:stress}};
-  return date;
-}
-test("coach excludes stale recovery and includes tonight's latest sleep in the plan",()=>{
-  const s=coachState();
-  for(let i=1;i<=7;i++) coachDay(s,i,75);
-  const p=DailyCoach.plan(s,coachDate);
-  assert.equal(p.bedtime,"22:30");
-  assert.equal(p.title,"Waiting for today’s recovery");
-  for(let i=0;i<7;i++) s.fitnessHistory.inputs[D.keyAdd(coachDate,-i)]={sleep_min:420};
-  assert.equal(DailyCoach.plan(s,coachDate).bedtime,"21:00");
-  s.scoring.wakeTime="24:60";
-  assert.equal(DailyCoach.plan(s,coachDate).bedtime,null);
-});
-test("coach gates personal comparisons and never treats unknown days as rest",()=>{
-  const s=coachState();
-  for(let i=1;i<=6;i++) coachDay(s,i,80,90,i<=4?55:null,30);
-  coachDay(s,0,68);
-  assert.equal(DailyCoach.plan(s,coachDate).usual,null);
-  assert.equal(DailyCoach.plan(s,coachDate).title,"Building your baseline");
-  coachDay(s,7,80,90,30,30);
-  assert.equal(DailyCoach.plan(s,coachDate).title,"Keep today light");
-  coachDay(s,0,80,80,56,30);
-  assert.equal(DailyCoach.plan(s,coachDate).title,"You’ve reached your usual load");
-  coachDay(s,0,80,80,10,50);
-  assert.equal(DailyCoach.plan(s,coachDate).title,"Keep today light");
-});
-test("journal compares next mornings only with five matched yes and no observations",()=>{
-  const s=coachState();
-  for(let i=1;i<=10;i++){
-    s.scoring.journal[D.keyAdd(coachDate,-i)]={walk:i%2===0};
-    coachDay(s,i-1,i%2===0 ? 80:65,i===3 ? null:90);
-  }
-  const insight=()=>DailyCoach.plan(s,coachDate).insights.find(x=>x.key==="walk").pairs;
-  assert.deepEqual(insight()[0],{yes:5,no:5,delta:15});
-  assert.equal(insight()[1].delta,null);
-  delete s.scoring.journal[D.keyAdd(coachDate,-1)];
-  assert.equal(insight()[0].delta,null);
-  assert.deepEqual(D.normalizeState(JSON.parse(JSON.stringify(s))).scoring.journal,s.scoring.journal);
-});
-
-test("AI gets current goals and activity without accounts, credentials, notes or archive data",()=>{
-  const s = D.normalizeState({days:{[coachDate]:{steps:4500,exerciseMinutes:16}},
-    goals:{steps:8000},cloud:{email:"private@example.com",token:"secret"},
-    hunter:{name:"private"},body:{entries:[{date:coachDate,weight:70,notes:"secret"}]}});
-  const saved = global.SystemTraining;
-  try {
-    global.SystemTraining = {coachSummary:()=>({completedSets:3})};
-    const summary = DailyCoach.assistantContext(s,coachDate,{date:D.keyAdd(coachDate,-1),ml:900});
-    assert.equal(summary.steps,4500);
-    assert.equal(summary.stepGoal,8000);
-    assert.equal(summary.waterML,null);
-    assert.equal(summary.training.completedSets,3);
-    assert.doesNotMatch(JSON.stringify(summary),/secret|private|email|token|notes|credentials/);
-  } finally { global.SystemTraining=saved; }
-});
-
-test("typed questions reach the coach without the dashboard's fixed advice",()=>{
-  const s=D.normalizeState({scoring:{journal:{[coachDate]:{feel:1}}}});
-  const original=global.SystemTraining;
-  try {
-    global.SystemTraining={coachSummary:()=>({active:false})};
-    const summary=DailyCoach.assistantContext(s,coachDate,null);
-    const daily=DailyCoach.plan(s,coachDate);
-    const first="How do I do a split squat with a chair?";
-    const second="What if I only have five minutes?";
-    const prompt=DailyCoach.coachPrompt(first,summary,[]);
-    assert.ok(prompt.endsWith(first));
-    assert.ok(!prompt.includes(daily.title) && !prompt.includes(daily.reason));
-    assert.equal(summary.energyCheckIn,"Drained");
-    const follow=DailyCoach.coachPrompt(second,summary,[{question:first,answer:"Use the chair for balance."}]);
-    assert.ok(follow.includes(first) && follow.endsWith(second));
-    assert.ok(!DailyCoach.coachPrompt(second,summary,[]).includes(first));
-  } finally { global.SystemTraining=original; }
-});
-
-test("goal profiles provide distinct, balanced targets and training with conservative limits",()=>{
-  const profile={age:30,weight:70,height:175,sex:"male",activity:1.6};
-  const [gain,cut,recomp]=["gain","cut","recomp"].map(mode=>FitnessProfile.estimate({...profile,mode}));
-  assert.equal(recomp.maintenance,2638);
-  assert.ok(cut.kcal<recomp.kcal && recomp.kcal<gain.kcal);
-  assert.deepEqual([gain.protein,cut.protein,recomp.protein],[112,140,126]);
-  for(const t of [gain,cut,recomp]) assert.ok(Math.abs(9*t.fat+4*(t.carbs+t.protein)-t.kcal)<=3);
-  assert.equal(FitnessProfile.estimate({...profile,sex:"female",mode:"recomp"}).maintenance,2372);
-  assert.ok(FitnessProfile.estimate({...profile,age:16,mode:"cut"}).error);
-  assert.ok(FitnessProfile.estimate({...profile,weight:58,mode:"cut"}).error);
-  assert.ok(FitnessProfile.estimate({...profile,mode:"constructor"}).error);
-  assert.notEqual(FitnessProfile.saved({profile:{...profile,mode:"gain"}}).training,
-    FitnessProfile.saved({profile:{...profile,mode:"cut"}}).training);
-});
-test("food totals count today only and missing macros stay unknown",()=>{
-  const state=D.normalizeState({goals:{kcal:2000,protein:100,carbs:240,diet:"Vegetarian"}});
-  assert.equal(Nutrition.summary(state,coachDate).kcal.remaining,null);
-  state.meals=[{date:coachDate,name:"rajma",kcal:500,protein:18.4},
-    {date:coachDate,name:"curd",kcal:150,protein:9.2,carbs:10},
-    {date:D.keyAdd(coachDate,-1),name:"rice",kcal:200,protein:4}];
-  const n=Nutrition.summary(state,coachDate);
-  assert.equal(n.kcal.remaining,1350);
-  assert.equal(n.proteinGrams.remaining,72.4);
-  assert.equal(n.carbsGrams.remaining,null);
-  assert.equal(n.carbsGrams.partial,true);
-  const q="what indian diet should i take today to complete my nutrition goal";
-  const prompt=DailyCoach.coachPrompt(q,{today:coachDate,nutrition:n,activeKcal:999},[]);
-  assert.ok(prompt.includes("Vegetarian") && prompt.includes("1350") && prompt.includes("72.4") && prompt.endsWith(q));
-  assert.doesNotMatch(prompt,/activeKcal/);
-  assert.equal(DailyCoach.requestedAction(q),"none");
-  assert.equal(DailyCoach.requestedAction("Please start my workout"),"start");
-  assert.equal(DailyCoach.cleanAnswer("Try rajma and roti. action:ask about nutrition goals"),"Try rajma and roti.");
-});
-test("food logs survive restore and merge independent entries and deletions",()=>{
-  const meal={id:"food-12345",name:"Dal",date:coachDate,kcal:250,protein:12,updatedAt:10};
-  const a=D.normalizeState({meals:[meal,{...meal,id:"food-0000",kcal:-1}]});
-  const b=D.normalizeState({meals:[{...meal,id:"food-54321"}]});
-  assert.equal(a.meals.length,1);
-  const merged=SystemMerge.merge(a,b).state;
-  assert.equal(merged.meals.length,2);
-  b.deleted.meals[meal.id]=15;
-  assert.deepEqual(SystemMerge.merge(merged,b).state.meals.map(m=>m.id),["food-54321"]);
-});
-
-test("Admin uses separate latest checkpoints on every question, including food questions",()=>{
+test("Body profile uses independent weight and waist checkpoints",()=>{
   const state=D.normalizeState({goals:{profile:{height:180,age:31,weight:70,sex:"male"},gender:"Man"},
     body:{entries:[{date:"2026-12-01",weight:74,waist:86},{date:"2026-12-15",weight:75,waist:0}]}});
-  const profile=FitnessProfile.context(state,coachDate);
+  const profile=FitnessProfile.context(state,"2026-12-15");
   assert.equal(profile.weightKG,75);
   assert.equal(profile.waistCM,86);
   assert.equal(profile.waistDate,"2026-12-01");
   assert.equal(profile.bmi,23.1);
-  for(const q of ["What should I eat today?","Plan my workout"]){
-    const prompt=DailyCoach.coachPrompt(q,{today:coachDate,profile},[]);
-    for(const key of ["heightCM","ageYears","sex","gender","weightKG","waistCM"]) assert.ok(prompt.includes(key));
-  }
+  assert.equal(profile.gender,"Man");
 });
 test("existing custom reader names and old claim identifiers survive ALTAR rename",()=>{
   const state=D.normalizeState({hunter:{name:"My reader"},claimed:{"old.gate":true}});

@@ -430,7 +430,7 @@ struct GlanceView: View {
         let medium = family == .systemMedium
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
-                Image(systemName: "diamond.inset.filled").foregroundStyle(HunterTheme.cyan)
+                Image("night-gate").resizable().scaledToFit().frame(width: 20, height: 20)
                 Text("ALTAR").tracking(1).foregroundStyle(.white)
                 Text(header)
                     .foregroundStyle(HunterTheme.cyan)

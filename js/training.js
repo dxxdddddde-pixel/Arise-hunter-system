@@ -1113,20 +1113,6 @@
     return t.weeks[t.activeWeek].days[day];
   }
 
-  function coachSummary(t) {
-    const today = D.todayKey();
-    const logs = t.logs.filter(l => t.activeSession ? l.sessionId === t.activeSession.id : l.date === today);
-    const planned = sessionPlan(t);
-    return {
-      active: !!t.activeSession, plannedCount: planned.length, completedSets: logs.length,
-      plan: planned.slice(0, 10).map(ex => ({
-        exercise: ex.name.slice(0, 45), sets: ex.sets, target: setText(ex), restSeconds: ex.rest,
-        logged: logs.filter(l => l.exId ? l.exId === ex.id : l.name === ex.name).length
-      })),
-      recentSets: logs.slice(-4).map(l => [l.name.slice(0, 45), setText(l)])
-    };
-  }
-
   function renderWorkout(t) {
     const logs = t.logs.filter(l => l.sessionId === t.activeSession.id);
     $("#workoutCount").textContent = setCount(logs.length);
@@ -1933,6 +1919,18 @@
   }
 
   function bindStatic() {
+    window.addEventListener("arise:siri", ({detail}) => {
+      if (detail?.action !== "start") return;
+      if (document.querySelector(".overlay.is-open")) {
+        window.SystemUI.toast("warn", "Finish your current task", "Then ask Siri again.");
+        return;
+      }
+      window.SystemUI.setView("training");
+      if (!ctx.getState().training.activeSession) {
+        openSection("today");
+        $("#startWorkout").click();
+      }
+    });
     $("#progressExercise").onchange = event => {
       ctx.getState().training.progressExercise = event.target.value;
       ctx.commit("training");
@@ -2007,7 +2005,7 @@
   }
 
   window.SystemTraining = {
-    coachSummary, openSection, startRest,
+    openSection, startRest,
     mount, render, ensure, logCeiling,
     exerciseNames,
     isExerciseTimed: timedFor,

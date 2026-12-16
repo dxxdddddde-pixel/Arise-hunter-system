@@ -25,7 +25,7 @@
 
   function newSectionTimes(local, remote) {
     const merged = Object.assign({}, local.sync.sections || {}, remote.sync.sections || {});
-    ["settings", "health", "scoring", "claimed", "training", "body", "strength", "logs", "meals"].forEach((key) => {
+    ["settings", "health", "scoring", "claimed", "training", "body", "strength", "logs"].forEach((key) => {
       merged[key] = Math.max(sectionTime(local, key), sectionTime(remote, key));
     });
     return merged;
@@ -33,7 +33,7 @@
 
   function mergeDeleted(localDeleted, remoteDeleted) {
     const out = {};
-    ["trainingLogs", "trainingSessions", "bodyEntries", "strengthEntries", "meals"].forEach((bucket) => {
+    ["trainingLogs", "trainingSessions", "bodyEntries", "strengthEntries"].forEach((bucket) => {
       const a = (localDeleted && localDeleted[bucket]) || {};
       const b = (remoteDeleted && remoteDeleted[bucket]) || {};
       const ids = Array.from(new Set(Object.keys(a).concat(Object.keys(b))));
@@ -62,7 +62,6 @@
       notifications: s.notifications !== false,
       bonusXp: num(s.bonusXp),
       goals: s.goals,
-      meals: s.meals,
       scoring: s.scoring,
       dock: s.dock,
       appearance: s.appearance,
@@ -162,7 +161,6 @@
       sections: times
     };
     out.deleted = mergeDeleted(local.deleted, remote.deleted);
-    out.meals = mergeRecords(local.meals, remote.meals, item => item.id, out.deleted.meals);
 
     const settingsWinner = sectionTime(remote, "settings") > sectionTime(local, "settings") ? remote : local;
     out.hunter = clone(settingsWinner.hunter || local.hunter);
