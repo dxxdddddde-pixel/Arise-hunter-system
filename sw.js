@@ -1,14 +1,14 @@
 /* ARISE // offline app shell. Works from a GitHub Pages subfolder. */
 "use strict";
 
-const CACHE = "arise-hunter-v40";
+const CACHE = "arise-hunter-v41";
 const SCOPE = self.registration.scope;
 const abs = (path) => new URL(path, SCOPE).href;
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=38",
+  "./styles.css?v=41",
   "./assets/night-gate.svg",
   "./manifest.webmanifest",
   "./firebase-config.js?v=24",
@@ -21,13 +21,15 @@ const PRECACHE = [
   "./assets/icons/favicon-32.png",
   "./js/scoring.js?v=37",
   "./js/health-model.js?v=32",
-  "./js/data.js?v=33",
+  "./js/data.js?v=41",
   "./js/ui.js?v=38",
-  "./js/coach.js?v=40",
-  "./js/score-details.js?v=38",
+  "./js/profile.js?v=41",
+  "./js/nutrition.js?v=41",
+  "./js/coach.js?v=41",
+  "./js/score-details.js?v=41",
   "./js/training.js?v=38",
   "./js/body.js?v=31",
-  "./js/merge.js?v=32",
+  "./js/merge.js?v=41",
   "./js/cloud.js?v=29",
   "./js/app.js?v=33"
 ].map(abs);

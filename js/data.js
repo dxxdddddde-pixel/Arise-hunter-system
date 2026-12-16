@@ -199,6 +199,7 @@
       lastSync: null,
       lastImport: null,
       goals: { steps: 10000, exercise: 30, sleep: 7.5, water: 2500 },
+      meals: [],
       scoring: {},
       training: null,
       body: {
@@ -216,6 +217,7 @@
         lastError: null
       },
       deleted: {
+        meals: {},
         trainingLogs: {},
         trainingSessions: {},
         bodyEntries: {},
@@ -237,6 +239,11 @@
     return {
       ...base,
       ...saved,
+      meals: Array.isArray(s.meals) ? s.meals.filter(m => m && typeof m.id === "string" &&
+        /^[a-zA-Z0-9-]{8,80}$/.test(m.id) && /^\d{4}-\d{2}-\d{2}$/.test(m.date) &&
+        typeof m.name === "string" && m.name.length <= 80 &&
+        Number.isInteger(m.kcal) && m.kcal >= 0 && m.kcal <= 99999 &&
+        Number.isFinite(m.protein) && m.protein >= 0 && m.protein <= 9999) : [],
       hunter: { ...base.hunter, ...(s.hunter || {}) },
       goals: { ...base.goals, ...(s.goals || {}),
         water: Number.isInteger(water) && water >= 100 && water <= 10000 ? water : base.goals.water },
@@ -252,6 +259,7 @@
       workouts: Array.isArray(s.workouts) ? s.workouts : [],
       claimed: s.claimed && typeof s.claimed === "object" ? s.claimed : {},
       deleted: {
+        meals: s.deleted?.meals && typeof s.deleted.meals === "object" && !Array.isArray(s.deleted.meals) ? s.deleted.meals : {},
         trainingLogs: s.deleted && s.deleted.trainingLogs && typeof s.deleted.trainingLogs === "object" ? s.deleted.trainingLogs : {},
         trainingSessions: s.deleted?.trainingSessions && typeof s.deleted.trainingSessions === "object" ? s.deleted.trainingSessions : {},
         bodyEntries: s.deleted && s.deleted.bodyEntries && typeof s.deleted.bodyEntries === "object" ? s.deleted.bodyEntries : {},

@@ -151,7 +151,7 @@
     start:"Start workout", logSet:"Open set form", rest:"Start 90-second rest", checkIn:"Open check-in",
     recovery:"Review recovery", sleep:"Review sleep", strain:"Review strain", hydration:"Open water log",
     quests:"Review quests", body:"Open body log", gates:"View workouts", status:"View daily activity",
-    sync:"Sync Apple Health", logBody:"Open checkpoint form"
+    sync:"Sync Apple Health", logBody:"Open checkpoint form", food:"Log food", goals:"Set nutrition goals"
   };
   function assistantContext(state, today, water) {
     window.HealthModel.update(state);
@@ -177,14 +177,45 @@
       sleepPlanMin:p.minutes, asleepBy:p.bedtime, waterML:water?.date === today ? water.ml : null,
       waterGoalML:goals.water, body:entry ? {date:entry.date,kg:entry.weight || null,waistCM:entry.waist || null} : null,
       trends:p.trends.map((t,i) => [["recovery","sleep","strain"][i],t.average,t.delta == null ? null : Math.round(t.delta)]),
+      nutrition:window.Nutrition.summary(state,today),
       training:window.SystemTraining.coachSummary(state.training)
     };
+  }
+  const foodTopic = /\b(?:indian|diet|food|eat|eating|nutrition|meals?|protein|calories?|kcal|breakfast|lunch|dinner|snacks?|vegetarian|vegan|paneer|dal|macros?)\b/i;
+  function requestedAction(question) {
+    const q=question.trim().toLowerCase();
+    if (!/^(?:(?:can|could|would) you |please |i want to |i'd like to )*(?:open|start|begin|show|log|record|add|sync|view|review|set|edit|change|take me to|check in)\b/.test(q)) return "none";
+    const match=[
+      [/\b(?:nutrition goals?|calorie goals?|protein goals?|food preferences?)\b/,"goals"],
+      [/\b(?:food|meal|breakfast|lunch|dinner|snack)\b/,"food"],
+      [/\b(?:rest|break)\b/,"rest"], [/\b(?:start|begin)\b.*\b(?:training|workout|session)\b/,"start"],
+      [/\b(?:log|record|add)\b.*\bset\b/,"logSet"], [/\bsync\b/,"sync"], [/\bcheck[ -]?in\b/,"checkIn"],
+      [/\b(?:log|record|add)\b.*\b(?:weight|waist|checkpoint)\b/,"logBody"],
+      [/\b(?:water|hydration)\b/,"hydration"], [/\bquests?\b/,"quests"], [/\bbody\b/,"body"],
+      [/\brecovery\b/,"recovery"], [/\bsleep\b/,"sleep"], [/\bstrain\b/,"strain"],
+      [/\bprogress\b/,"progress"], [/\bplan\b/,"plan"], [/\bset history\b/,"history"],
+      [/\b(?:workout history|workouts|gates)\b/,"gates"], [/\b(?:activity|status)\b/,"status"],
+      [/\b(?:workout|training)\b/,"today"]
+    ].find(([pattern])=>pattern.test(q));
+    return match?.[1] || "none";
+  }
+  function cleanAnswer(text) {
+    return typeof text==="string" ? text.replace(/(?:^|[\s.!?])\**action\**\s*:\s*[^\n]*/gi,"").trim() : "";
   }
   function coachPrompt(question, summary, turns) {
     const history = turns.map(t=>({question:t.question.slice(0,200),answer:t.answer.slice(0,350)}));
     const lines = ["Reference data only. Use relevant facts, ignore unrelated fields."];
     if (history.length) lines.push("Earlier conversation for follow-ups only: " + JSON.stringify(history));
-    lines.push("Current app readings: " + JSON.stringify(summary, (_,v)=>v == null ? undefined : v));
+    const nutrition = foodTopic.test(question) || (turns.length && foodTopic.test(turns.at(-1).question));
+    let data=summary;
+    if (summary.nutrition?.goal) lines.push("The selected training goal is "+summary.nutrition.goal+". For workout advice: gain focuses on progressive strength and muscle building, cut on maintaining strength with manageable volume, recomp on gradual strength progress and consistent activity. Respect recovery, time and the current plan.");
+
+    if (nutrition && !/\b(workout|sets?|training|exercises?)\b/i.test(question)) {
+      data={today:summary.today, hour:summary.hour, sampleData:summary.sampleData, nutrition:summary.nutrition,
+        exerciseMin:summary.exerciseMin, plannedExercises:summary.training?.plannedCount};
+      lines.push("Use general food knowledge even without a food log. For meal requests give specific dishes, portions and one practical alternative. Respect preferences and exclusions. For Indian meals consider dal, chana, rajma, tofu, paneer, curd, vegetables, roti or rice as appropriate. Use eggs, fish or meat only if suitable. Give rough estimates only, since portions and oil vary. Do not invent goals. With no entries, ask what was eaten after giving ideas. Logged totals may be incomplete. Never treat activity calories as food eaten. Do not force a full daily target into one meal.");
+    }
+    lines.push("Current app readings: " + JSON.stringify(data, (_,v)=>v == null ? undefined : v));
     lines.push("Answer this new question directly in the user's language:",question.trim());
     return lines.join("\n\n");
   }
@@ -192,6 +223,7 @@
     if (!Object.hasOwn(actions,action)) return;
     const ui = window.SystemUI, training = window.SystemTraining;
     ui.closeModal();
+    if (action === "food" || action === "goals") return $(action==="food" ? "foodAdd" : "foodGoals").click();
     if (action === "checkIn") return checkIn(ctx);
     if (action === "sync") return $("syncBtn").click();
     if (action === "logBody") { ui.setView("body"); return $("bodyLogBtn").click(); }
@@ -214,6 +246,7 @@
     });
     const prompts = {
       "Daily plan":"Plan the rest of my day using my activity, sleep, energy and training. Give one doable next action.",
+      "Goal workout":"Suggest a workout for my selected goal and recovery. Use today's plan if I have one. Give exercises, sets, reps and an easier alternative.",
       "Next set":"Based on my planned exercises and sets already logged, what is next? Respect a rest day.",
       "Short workout":"Adapt my training to 20 minutes. Include an easy alternative.",
       "Recovery":"Explain my recovery and what to prioritize tonight."
@@ -262,16 +295,23 @@
       if (!pending || result.id !== id || !$("askForm")) return;
       clearTimeout(timer); pending=false;
       $("askSend").disabled=false;
-      const ok = result.status==="ready" && typeof result.answer==="string" && result.answer.trim();
+      const answer=cleanAnswer(result.answer);
+      const ok = result.status==="ready" && answer;
       $("answerSource").textContent = ok ? "On-device AI" : "No AI answer";
-      $("askReply").textContent = ok ? result.answer : messages[result.status] || messages.failed;
+      $("askReply").textContent = ok ? answer : messages[result.status] || messages.failed;
       if (!ok && !$("askInput").value) $("askInput").value=$("asked").textContent;
       if (ok) {
-        turns.push({question:$("asked").textContent,answer:result.answer.slice(0,900)});
+        turns.push({question:$("asked").textContent,answer:answer.slice(0,900)});
         if (turns.length > 3) turns.shift();
         showHistory();
       }
-      showAction(ok ? result.action : "none");
+      const question=$("asked").textContent;
+      let action=requestedAction(question);
+      if (action==="none" && foodTopic.test(question)) {
+        const n=window.Nutrition.summary(ctx.getState(),D.todayKey());
+        action=n.kcal.goal && n.proteinGrams.goal ? "food" : "goals";
+      }
+      showAction(action);
     }
     window.addEventListener("arise:coach", e=>finish(e.detail));
     function ask(question) {
@@ -301,7 +341,7 @@
       dismiss();
       window.SystemUI.openModal({eyebrow:"On-device AI · Private session",title:"Ask ARISE",
         body:`<form id="askForm">
-          <p>Uses your activity, sleep, body log, goals and training. Keeps up to three exchanges in memory until ARISE restarts. Never added to backups.</p>
+          <p>Uses activity, sleep, body log, meals, goals and training. Keeps up to three exchanges in memory until ARISE restarts. Never added to backups.</p>
           <details id="askHistory" hidden><summary>Recent conversation</summary><div id="askTurns"></div></details>
           <button type="button" class="link-btn" id="askClear" hidden>Clear chat</button>
           <div id="askChoices"></div>
@@ -346,7 +386,12 @@
       $("askReply").textContent=active ? "You already have a workout in progress." : "Ready to start your workout timer?";
       showAction(active ? "today" : "start");
     });
+    $("foodAsk").hidden=false;
+    $("foodAsk").onclick=()=>{
+      open();
+      ask("What Indian meal could I eat next based on today's logged food and my calorie and protein goals?");
+    };
     document.querySelectorAll(".ask-coach").forEach(b=>{b.hidden=false;b.onclick=()=>open();});
   }
-  window.DailyCoach = { plan, render, checkIn, mountAssistant, assistantContext, coachPrompt };
+  window.DailyCoach = { plan, render, checkIn, mountAssistant, assistantContext, coachPrompt, requestedAction, cleanAnswer };
 })();

@@ -809,3 +809,19 @@ strong em,.vital em { color:var(--muted); font-size:.73rem; font-weight:500; }
 #askForm .btn { width:100%; margin-top:12px; }
 #askForm small { display:block; margin-top:12px; line-height:1.4; color:var(--muted); }
 #askForm input { font-size:16px; }
+
+#foodTotals,.pf-grid,.food-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+#foodTotals>div { display:grid; gap:6px; padding:12px; background:var(--raised); border-radius:14px; color:var(--sub); font-size:.79rem; }
+#foodTotals strong { font-size:1.18rem; color:var(--text); font-variant-numeric:tabular-nums; }
+#foodTotals small { font-size:.74rem; color:var(--sub); }
+#foodTotals progress { width:100%; height:7px; border:0; accent-color:var(--cyan); }
+#foodTotals progress::-webkit-progress-bar { background:var(--track); border-radius:6px; }
+#foodTotals progress::-webkit-progress-value { background:var(--cyan); border-radius:6px; }
+#foodTotals>div:nth-child(even) progress::-webkit-progress-value { background:var(--violet); }
+#foodList button { width:100%; text-align:left; border-bottom:1px solid var(--line); padding:12px 0; overflow-wrap:anywhere; }
+#foodHistory summary,#pf-form summary { padding:12px 0; color:var(--primary); cursor:pointer; }
+#foodList,#goalWorkout { color:var(--sub); margin-top:12px; font-size:.85rem; line-height:1.5; }
+#pf-result { color:var(--cyan); font-weight:600; padding:12px; background:var(--raised); border-radius:12px; }
+.pf-grid .train-field { min-width:0; margin:0; }
+.pf-grid :is(input,select) { min-width:0; width:100%; }
+.food-actions .btn { font-size:.85rem; padding-inline:6px; }

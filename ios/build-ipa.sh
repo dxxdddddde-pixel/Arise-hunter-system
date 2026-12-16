@@ -42,6 +42,8 @@ for script in scoring health-model data; do
 done
 test -s "$APP/Web/js/score-details.js"
 test -s "$APP/Web/js/coach.js"
+test -s "$APP/Web/js/nutrition.js"
+test -s "$APP/Web/js/profile.js"
 test -d "$APP/Metadata.appintents"
 test -s "$WIDGETS/night-gate.png"
 test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$WIDGETS/Info.plist")" = "com.apple.widgetkit-extension"

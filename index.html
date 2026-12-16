@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" href="assets/icons/apple-touch-icon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="assets/fonts.css?v=29" />
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="styles.css?v=41" />
 </head>
 <body data-rank="E">
   <div class="app-shell" id="app">
@@ -214,6 +214,21 @@
             <div id="coachPlan"></div>
             <details id="coachHistory"><summary>Weekly trends &amp; habit insights</summary>
               <div id="coachInsights"></div>
+            </details>
+          </article>
+          <article class="panel" aria-labelledby="foodTitle">
+            <div class="panel-head"><h3 id="foodTitle">Nutrition today</h3>
+              <button class="link-btn" id="foodGoals" aria-haspopup="dialog">Set goals</button></div>
+            <div id="foodTotals"></div>
+            <button id="foodProfile" class="link-btn" aria-haspopup="dialog">Profile &amp; goal calculator</button>
+            <p class="panel-note" id="goalWorkout" hidden></p>
+            <div class="food-actions">
+              <button class="btn btn-ghost" id="foodAdd" aria-haspopup="dialog">+ Log food</button>
+              <button class="btn btn-ghost" id="foodAsk" aria-haspopup="dialog" hidden>Meal ideas</button>
+            </div>
+            <details id="foodHistory"><summary>Food log</summary>
+              <label class="train-field"><span>View date</span><input id="foodDay" type="date"></label>
+              <div id="foodList"></div>
             </details>
           </article>
           <article class="panel" id="fitnessPanel">
@@ -1021,13 +1036,15 @@
   <script src="firebase-config.js?v=24"></script>
   <script src="js/scoring.js?v=37"></script>
   <script src="js/health-model.js?v=32"></script>
-  <script src="js/data.js?v=33"></script>
+  <script src="js/data.js?v=41"></script>
   <script src="js/ui.js?v=38"></script>
-  <script src="js/coach.js?v=40"></script>
-  <script src="js/score-details.js?v=38"></script>
+  <script src="js/profile.js?v=41"></script>
+  <script src="js/nutrition.js?v=41"></script>
+  <script src="js/coach.js?v=41"></script>
+  <script src="js/score-details.js?v=41"></script>
   <script src="js/training.js?v=38"></script>
   <script src="js/body.js?v=31"></script>
-  <script src="js/merge.js?v=32"></script>
+  <script src="js/merge.js?v=41"></script>
   <script src="js/cloud.js?v=29"></script>
   <script src="js/app.js?v=33"></script>
 </body>
